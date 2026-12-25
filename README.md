@@ -73,7 +73,7 @@ Everything below is for developers.
 
 ### Setup
 
-Requires Python 3.12+, [uv](https://docs.astral.sh/uv/) **0.11 or newer**,
+Requires Python 3.14, [uv](https://docs.astral.sh/uv/) **0.11 or newer**,
 and `ffmpeg` on `PATH` (pydub shells out to it
 for anything that is not a `.wav`). `uv self update` if yours is older: the
 project sets `exclude-newer = "7 days"` in `pyproject.toml`, and relative

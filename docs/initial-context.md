@@ -694,7 +694,7 @@ layer can catch them without depending on click.
 
 ## Constraints
 
-- **Python 3.12+, `uv` 0.11+ for everything.** Dependency resolution is bounded
+- **Python 3.14, `uv` 0.11+ for everything.** Dependency resolution is bounded
   by `exclude-newer = "7 days"` in `pyproject.toml`: a rolling window, so a
   release a few days old is never picked up, and — being project-level — it
   overrides whatever fixed stamp a developer keeps in their own uv config.
