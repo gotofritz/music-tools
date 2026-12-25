@@ -14,7 +14,7 @@ wall clock happens to say when it runs.
 import difflib
 import random
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -534,7 +534,7 @@ def done(
             rng=random.Random(),
             notes=notes,
         )
-    except (UnknownEntry, EntryClosed):  # pragma: no cover - just looked it up
+    except UnknownEntry, EntryClosed:  # pragma: no cover - just looked it up
         raise click.ClickException("nothing to finish") from None
 
     entry = result.closed
@@ -693,14 +693,18 @@ def _now(ctx: click.Context) -> datetime:
 
 
 def _connect(ctx: click.Context) -> sqlite3.Connection:
-    """Open the database named on the command line, and migrate it."""
+    """Open the database named on the command line, and migrate it.
+
+    It is closed when the command ends, however it ends.
+    """
     conn = open_db(ctx.obj.db_path)
+    ctx.call_on_close(conn.close)
     migrate(conn)
     return conn
 
 
 @contextmanager
-def _reporting() -> Iterator[None]:
+def _reporting() -> Generator[None]:
     """Turn the domain's refusals into click's, so they read as messages."""
     try:
         yield

@@ -5,11 +5,13 @@ about what the player sees, not about the schedule, which is pinned in
 `test_scheduling.py`.
 """
 
+import sqlite3
 from datetime import date, datetime, timedelta
 
 import pytest
 from click.testing import CliRunner
 
+from music_tools import cli
 from music_tools.cli import practice
 
 # The clock every command in this suite runs against, pinned through `--now`.
@@ -65,6 +67,27 @@ def test_module_add_and_add(run):
 
     assert result.exit_code == 0
     assert "Stomp!" in result.output
+
+
+@pytest.mark.parametrize(
+    ("args", "exit_code"), [(["next"], 0), (["start", "no such tune"], 1)]
+)
+def test_a_command_closes_its_connection(stocked, monkeypatch, args, exit_code):
+    """Whether it succeeds or refuses."""
+    opened = []
+
+    def open_db(*args):
+        opened.append(cli_open_db(*args))
+        return opened[-1]
+
+    cli_open_db = cli.open_db
+    monkeypatch.setattr(cli, "open_db", open_db)
+
+    assert stocked(*args).exit_code == exit_code
+
+    (conn,) = opened
+    with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
+        conn.execute("SELECT 1")
 
 
 def test_next_orders_by_due_date_and_says_how_overdue(stocked, run):

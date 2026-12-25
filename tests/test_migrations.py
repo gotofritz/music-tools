@@ -153,6 +153,7 @@ def test_open_db_turns_foreign_keys_on_and_uses_wal(tmp_path):
 
     assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    conn.close()
 
 
 def test_deleting_a_module_with_exercises_fails_on_the_foreign_key(db):

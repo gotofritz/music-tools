@@ -234,7 +234,7 @@ schema is eight tables by the end and the queries are all
 Adding SQLAlchemy would be more new surface than the app it holds.
 
 **Backups.** The spreadsheet gave version history for free and a local SQLite
-file does not. `uv run poe db:dump` writes `practice.sql` (`sqlite3 .dump`, stable
+file does not. `make db-dump` writes `practice.sql` (`sqlite3 .dump`, stable
 line ordering) into a backup directory, so the practice history can live in a
 git repo and diff row by row. Run it from the app on shutdown too.
 

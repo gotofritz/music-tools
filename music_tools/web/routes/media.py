@@ -16,7 +16,7 @@ a mistake to fix, not an error to hide.
 """
 
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -329,7 +329,7 @@ def label_set(
 
 
 @contextmanager
-def _rendering(path: Path) -> Iterator[None]:
+def _rendering(path: Path) -> Generator[None]:
     """A file the roots allow and ffmpeg cannot read is a 409 naming it."""
     try:
         yield
@@ -342,7 +342,7 @@ def _rendering(path: Path) -> Iterator[None]:
 
 
 @contextmanager
-def _reporting() -> Iterator[None]:
+def _reporting() -> Generator[None]:
     """Turn the domain's refusals into status codes, here and only here.
 
     A path that is wrong or missing is something the player typed and can

@@ -9,7 +9,8 @@
 ## Project Rules
 
 - Use `gh` for all GitHub operations
-- Use `poe` (poethepoet) for workflow discovery: `uv run poe`
+- Use `make` for workflow discovery (`make help` lists every target); the shared
+  ones live in `mk/`, managed by frip, and this repository's own in `Makefile`
 - Run commands from project root
 
 ## Plans
@@ -40,7 +41,7 @@ Required flow:
 2. Confirm correct failure
 3. Implement minimal fix
 4. Refactor with tests green
-5. Run `uv run poe qa` before PR
+5. Run `make qa` before PR
 
 ## Decision Order
 
