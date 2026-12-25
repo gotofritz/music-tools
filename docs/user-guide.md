@@ -490,7 +490,7 @@ not:
 uv run practice db dump    # writes backups/practice.sql
 ```
 
-(or `uv run poe db:dump`, which is the same thing)
+(or `make db-dump`, which is the same thing)
 
 That is plain text, one line per row, so it can live in a git repository and be
 read in a diff.

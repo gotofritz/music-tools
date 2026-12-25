@@ -9,8 +9,9 @@ wheels/
 # Virtual environments
 .venv
 
-# Coverage: written by `poe test`, uploaded by CI, never committed
+# Coverage: written by `make test-cov`, uploaded by CI, never committed
 .coverage
 coverage.svg
 badge/
 htmlcov/
+badge-out/

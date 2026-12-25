@@ -103,8 +103,9 @@ uv run rearrange -c job.yml         # cut a backing track into practice files (o
 ```
 
 Three commands are installed — `practice`, `loop` and `rearrange` — and the
-dev tasks run through [poethepoet](https://poethepoet.natn.io/): `uv run poe`
-lists them. There are no other scripts.
+dev tasks run through `make`: `make help` lists them. The targets every Python
+repository shares are in `mk/`, kept in step by
+[frip](https://github.com/gotofritz/fripouille). There are no other scripts.
 
 The practice database lives at `~/.local/share/music-tools/practice.db`.
 `MUSIC_TOOLS_DB` moves it, and `--db` overrides both — which is how the tests
@@ -146,14 +147,16 @@ works, and saying so in the commit.
 ### Workflow
 
 ```bash
-uv run poe qa       # lint, types, tests — run this before opening a PR
-uv run poe test     # pytest, with a coverage report
-uv run poe lint     # ruff check + ruff format --check
-uv run poe types    # ty check
-uv run poe db:dump  # back the practice database up to backups/practice.sql
+make setup      # install the dependencies from uv.lock
+make qa         # lint, types, tests — run this before opening a PR
+make test       # pytest; narrow it with ARGS="tests/test_cli.py -k name"
+make test-cov   # pytest, failing under 95% coverage, with a report in htmlcov/
+make lint       # ruff check + ruff format --check
+make typecheck  # ty check
+make db-dump    # back the practice database up to backups/practice.sql
 ```
 
-CI runs `uv run poe qa` on every push to `main` and every pull request
+CI runs `make qa` on every push to `main` and every pull request
 (`.github/workflows/qa.yml`). A push to `main` also uploads `.coverage` and
 regenerates the coverage badge onto the `badges` branch — generated output,
 kept off `main`. Coverage measures `music_tools/` less the `rearrange`
