@@ -8,7 +8,7 @@ way.
 
 import os
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -43,7 +43,7 @@ def open_db(path: str | Path, *, check_same_thread: bool = True) -> sqlite3.Conn
 
 
 @contextmanager
-def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+def transaction(conn: sqlite3.Connection) -> Generator[sqlite3.Connection]:
     """Run a block as one transaction, rolling back if it raises."""
     conn.execute("BEGIN")
     try:

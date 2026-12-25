@@ -320,5 +320,5 @@ def duration_seconds(path: Path, /) -> float:
     """The length of a file, read from its header rather than by decoding it."""
     try:
         return float(mediainfo(str(path))["duration"])
-    except (KeyError, ValueError):
+    except KeyError, ValueError:
         raise RenderError(f"{path}: length cannot be read") from None
