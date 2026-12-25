@@ -30,7 +30,7 @@ loop="music_tools.loop:main"
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28.1",
+    "httpx2>=2.18.1",
     "pytest>=8.3.4",
     "pytest-cov>=6.0",
     "ruff>=0.9.0",
