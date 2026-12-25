@@ -693,8 +693,12 @@ def _now(ctx: click.Context) -> datetime:
 
 
 def _connect(ctx: click.Context) -> sqlite3.Connection:
-    """Open the database named on the command line, and migrate it."""
+    """Open the database named on the command line, and migrate it.
+
+    It is closed when the command ends, however it ends.
+    """
     conn = open_db(ctx.obj.db_path)
+    ctx.call_on_close(conn.close)
     migrate(conn)
     return conn
 

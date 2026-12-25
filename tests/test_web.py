@@ -162,7 +162,9 @@ def test_the_root_page_is_the_practice_day(client):
 def test_two_apps_do_not_share_a_database(tmp_path, le_freak, db_path):
     """`create_app(db_path)` is a factory, not a module-level singleton."""
     other = tmp_path / "other.db"
-    migrate(open_db(other))
+    conn = open_db(other)
+    migrate(conn)
+    conn.close()
 
     assert "le freak" in TestClient(create_app(db_path)).get("/modules/songs").text
     assert TestClient(create_app(other)).get("/modules/songs").status_code == 404
