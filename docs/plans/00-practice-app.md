@@ -325,7 +325,8 @@ steps as its phase starts, and is expected to bend on contact with reality.
 | 5 | Playback | `../archive/2026-10-10-2032-ed876f9-05-playback.md` (done) | The tune plays in the page: waveform, playhead, speed, pitch — then 3–8 stems from one transport, with a mixer |
 | 6 | Markers | `06-markers.md` | Markers placed, edited, guessed, exported — no Transcribe! |
 | 7 | Segments | `07-segments.md` | `loop.py`'s output built by pointing, no YAML in sight |
-| 8 | Loop editor | `08-loop-editor.md` (parked) | The YAML grid editor, if it is ever missed |
+| 8 | Loop editor | `08-loop-editor.md` (parked, superseded by 11) | The YAML grid editor, if it is ever missed |
+| 11 | Loop scripts | `11-loop-script.md` | Loops written as short scripts over markers and tracks; the `loop` CLI retired |
 
 **Phase 1 — Foundations.** `loop.py` is a PEP 723 single-file script, so nothing
 can import `Score` or `parse_markers` from it, and there is no suite at all.
@@ -385,6 +386,14 @@ format; the browser never shows it.
 be this plan's Phase 4. The CLI covers hand-written configs and Phase 7
 rebuilds the useful output in the page, so the editor waits at the back of
 the queue until it is missed — which it may never be.
+
+**Phase 11 — Loop scripts.** Loops written in a small parsed language against
+the group's markers and up to four tracks — passages, repeats, per-track level,
+mute and solo per pass, loop variables — instead of named drills or YAML. It
+replaces Phase 7's segment tables and UI (its render-through-the-cache half
+stays), supersedes Phase 8, adds track offsets and two marker kinds (phrase,
+off beat) with seeded generation, and ends with the `loop` CLI running scripts
+and its YAML retired.
 
 ## Out of scope
 
