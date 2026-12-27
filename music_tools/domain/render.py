@@ -1,6 +1,6 @@
 """The render cache: derived audio, keyed by what it was derived from.
 
-Extractions, speed renders, pitch renders and Phase 7's outputs are pure
+Extractions, speed renders, pitch renders and rendered loops are pure
 functions of (file, parameters). So a cached file is named by a hash of both,
 lives under the app data directory, and may be deleted at any time — the next
 request regenerates it. Nothing in the database points at it, which is what
@@ -64,15 +64,31 @@ def render_or_hit(
     `produce(source, out)` writes the render to `out`. A hit refreshes the
     file's mtime, which is what eviction reads as "recently used".
     """
+    return cached(
+        cache_key(source, **params),
+        cache=cache,
+        suffix=suffix,
+        produce=lambda out: produce(source, out),
+    )
+
+
+def cached(
+    key: str, /, *, cache: Path, suffix: str, produce: Callable[[Path], None]
+) -> Path:
+    """The cache entry named `key`, made by `produce(out)` if it is missing.
+
+    For a render of more than one file — a loop mixed from a set — whose key
+    the caller builds from every member's `cache_key`.
+    """
     cache.mkdir(parents=True, exist_ok=True)
-    target = cache / f"{cache_key(source, **params)}{suffix}"
+    target = cache / f"{key}{suffix}"
     if target.is_file():
         os.utime(target)
         return target
 
     partial = cache / f"{target.stem}.{uuid.uuid4().hex}{_PARTIAL}{suffix}"
     try:
-        produce(source, partial)
+        produce(partial)
         partial.replace(target)
     finally:
         partial.unlink(missing_ok=True)

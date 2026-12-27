@@ -724,6 +724,14 @@ the page and any preview will read. Four rules are load-bearing:
 - **Every error has a line and a column** (`ScriptError`), and its message is
   the interface, so the tests pin each one verbatim.
 
+`domain/loop_render.py` turns a timeline into one wav: each member fetched
+at the loop's speed and pitch through `render.playable_audio`, cut into the
+clips at its own level and `offset_ms`, faded 5 ms at every cut that is not
+a straight continuation, and summed. It counts in sample frames, so hundreds
+of clips do not drift, and the result is a `render.cached` entry keyed by
+every member's content and mix plus the clips — the render cache's one
+multi-file key. `origin` is where score 0.0 falls in the files.
+
 It reuses `Score` for the bars, beats and cues, but none of `Score`'s
 addressing: `address`/`resolve` keep the CLI's exclusive ends for as long as
 the CLI exists.

@@ -274,7 +274,7 @@ hand, as Phase 5 does. Fixtures are a marker `.txt` and
    N:`, per-passage `track=level`, `mute`, `solo`, the header. The timeline
    for every example above asserted clip by clip. Error messages asserted
    verbatim, since they are the interface. No database, no audio.
-4. **Render.** `render_timeline` mixes the members' audio through the
+4. **Render** *(done)*. `render_timeline` mixes the members' audio through the
    timeline — offsets, level curves with their ramps, speed and pitch through
    the existing cache renders of each member — into one wav in the render
    cache, keyed by the timeline's hash and the members' content hashes. A
