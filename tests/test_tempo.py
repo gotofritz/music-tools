@@ -1,6 +1,5 @@
 """The speed column is a small language; this is its grammar.
 
-Step 2 of docs/plans/02-domain.md, specified in 00-practice-app.md, "Tempo".
 Pure, total, never raises: the column has years of free text in it.
 """
 
@@ -9,6 +8,9 @@ import pytest
 from music_tools.domain.tempo import Tempo, format_tempo, parse_tempo, write_ratio
 
 
+# @openspec tempo#bpm-with-a-divisor
+# @openspec tempo#percentage-of-a-target
+# @openspec tempo#faster-than-the-target
 @pytest.mark.parametrize(
     "written,target,bpm,ratio",
     [
@@ -40,11 +42,13 @@ def test_the_grammar(written, target, bpm, ratio):
         assert tempo.ratio == pytest.approx(ratio, abs=0.0001)
 
 
+# @openspec tempo#kept-as-typed
 @pytest.mark.parametrize("written", ["  80 % ", "\t66/1\n", "medium-ish", ""])
 def test_written_survives_byte_for_byte(written):
     assert parse_tempo(written, target_bpm=100.0).written == written
 
 
+# @openspec tempo#percentage-of-a-target
 def test_spaces_do_not_stop_a_percentage_parsing():
     tempo = parse_tempo("  80 % ", target_bpm=100.0)
 
@@ -59,6 +63,7 @@ def test_zero_percent_is_a_ratio_of_zero_not_an_unknown():
     assert tempo.ratio == 0.0
 
 
+# @openspec tempo#not-a-speed
 @pytest.mark.parametrize("written", ["123/0", "-4", "123/-2", "12/3/4", "%"])
 def test_nonsense_parses_to_unknown_rather_than_raising(written):
     tempo = parse_tempo(written, target_bpm=133.0)
@@ -67,6 +72,7 @@ def test_nonsense_parses_to_unknown_rather_than_raising(written):
     assert tempo.ratio is None
 
 
+# @openspec tempo#no-usable-target
 def test_a_target_of_zero_leaves_the_ratio_unknown():
     tempo = parse_tempo("100", target_bpm=0.0)
 
@@ -74,6 +80,7 @@ def test_a_target_of_zero_leaves_the_ratio_unknown():
     assert tempo.ratio is None
 
 
+# @openspec tempo#two-notations-one-ratio
 def test_the_two_dialects_agree_against_the_same_target():
     percent = parse_tempo("66%", target_bpm=133.0)
     absolute = parse_tempo("87.78", target_bpm=133.0)
@@ -86,6 +93,7 @@ def test_tempo_is_frozen():
         parse_tempo("100").bpm = 200.0  # ty: ignore[invalid-assignment]
 
 
+# @openspec tempo#percentage-with-a-target
 @pytest.mark.parametrize(
     "written,target,shown",
     [
@@ -106,9 +114,10 @@ def test_a_tempo_can_be_built_without_parsing():
     assert Tempo(written="66%", bpm=88.0, target_bpm=133.0, ratio=0.66).ratio == 0.66
 
 
-# --- writing a ratio back (the speed slider, Phase 5a step 6) ----------------
+# --- writing a ratio back (the speed slider) ----------------
 
 
+# @openspec tempo#notation-kept
 @pytest.mark.parametrize(
     ("written", "target", "ratio", "expected"),
     [
@@ -129,6 +138,7 @@ def test_a_ratio_is_written_in_the_dialect_the_exercise_already_uses(
     assert write_ratio(written, ratio=ratio, target_bpm=target) == expected
 
 
+# @openspec tempo#written-and-read-back
 def test_what_is_written_reads_back_as_the_ratio_it_was_written_from():
     for written in ("66%", "88", "60/2", ""):
         out = write_ratio(written, ratio=0.75, target_bpm=120)
@@ -136,11 +146,13 @@ def test_what_is_written_reads_back_as_the_ratio_it_was_written_from():
         assert parse_tempo(out, target_bpm=120).ratio == pytest.approx(0.75, abs=0.01)
 
 
+# @openspec tempo#nothing-to-write-against
 def test_there_is_no_ratio_to_write_without_a_target():
     with pytest.raises(ValueError, match="target"):
         write_ratio("66%", ratio=0.8, target_bpm=None)
 
 
+# @openspec tempo#ratio-out-of-range
 @pytest.mark.parametrize("ratio", [0, -0.5, 1.01])
 def test_a_ratio_outside_zero_to_one_is_refused(ratio):
     with pytest.raises(ValueError, match="ratio"):

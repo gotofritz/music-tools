@@ -1,7 +1,6 @@
 """Stored loop scripts, and the pages that edit and render them.
 
-Step 5 of docs/plans/11-loop-script.md. Until Phase 6 stores markers, a loop
-reads them from a Transcribe! `.txt` beside the audio, named on the loop.
+A loop reads its markers from a Transcribe! `.txt` beside the audio, named on the loop.
 """
 
 from datetime import datetime
@@ -123,12 +122,14 @@ def loop(conn, stems, marker_file):
 # The domain
 
 
+# @openspec loops#new-loop
 def test_a_loop_belongs_to_a_group_and_starts_empty(conn, stems, loop, marker_file):
     assert (loop.group_id, loop.name, loop.source) == (stems, "verse", "")
     assert loop.marker_path == str(marker_file)
     assert [found.id for found in loops.for_group(conn, group_id=stems)] == [loop.id]
 
 
+# @openspec loops#no-name
 def test_a_loop_needs_a_name(conn, stems, marker_file):
     with pytest.raises(loops.BadLoop, match="name"):
         loops.create(
@@ -136,6 +137,7 @@ def test_a_loop_needs_a_name(conn, stems, marker_file):
         )
 
 
+# @openspec loops#file-refused
 def test_the_marker_file_is_held_to_the_roots(conn, stems, tmp_path):
     outside = tmp_path / "elsewhere.txt"
     outside.write_text(markers(0.0))
@@ -144,6 +146,7 @@ def test_the_marker_file_is_held_to_the_roots(conn, stems, tmp_path):
         loops.create(conn, group_id=stems, name="v", marker_path=str(outside), now=NOW)
 
 
+# @openspec loops#file-refused
 def test_the_marker_file_must_be_there(conn, stems, roots):
     gone = roots / "le freak" / "gone.txt"
 
@@ -158,6 +161,7 @@ def test_an_unknown_group_has_no_loops(conn, marker_file):
         )
 
 
+# @openspec loops#broken-script
 def test_a_script_is_saved_even_when_it_does_not_compile(conn, loop):
     saved = loops.save(conn, loop_id=loop.id, source="[BAR19]", now=LATER)
 
@@ -173,6 +177,7 @@ def test_renaming_keeps_the_script(conn, loop):
     assert (renamed.name, renamed.source) == ("chorus", "[BAR1]")
 
 
+# @openspec loops#valid
 def test_a_check_compiles_against_the_markers_and_the_tracks(conn, loop):
     result = loops.check(conn, loop_id=loop.id, source="[BAR1:BAR2] * 2 drums=0")
 
@@ -190,6 +195,7 @@ def test_a_check_reports_the_scripts_error(conn, loop):
     assert "BAR19" in result.error.message
 
 
+# @openspec loops#pass-with-levels-in-it
 def test_a_pass_split_by_a_lane_is_still_one_pass(conn, loop):
     result = loops.check(
         conn, loop_id=loop.id, source="[BAR1:BAR2]\n    bass each bar: [B3:B4]=0"
@@ -198,6 +204,7 @@ def test_a_pass_split_by_a_lane_is_still_one_pass(conn, loop):
     assert [p.opens for p in result.passes] == [True, False, False, False]
 
 
+# @openspec loops#pass-with-levels-in-it
 def test_the_editor_counts_passes_not_pieces(client, conn, loop):
     loops.save(
         conn, loop_id=loop.id, source="[BAR1:BAR2] * 2\n    drums: [BAR2]=0", now=LATER
@@ -206,12 +213,14 @@ def test_the_editor_counts_passes_not_pieces(client, conn, loop):
     assert "2 passes" in client.get(f"/loops/{loop.id}").text
 
 
+# @openspec loops#valid
 def test_a_silent_pass_is_marked_silent(conn, loop):
     result = loops.check(conn, loop_id=loop.id, source="[BAR1] silent")
 
     assert [p.silent for p in result.passes] == [True]
 
 
+# @openspec loops#what-can-be-named
 def test_a_check_describes_the_score_for_the_page(conn, loop):
     result = loops.check(conn, loop_id=loop.id, source="")
 
@@ -219,6 +228,7 @@ def test_a_check_describes_the_score_for_the_page(conn, loop):
     assert result.cues == []
 
 
+# @openspec loops#markers-gone
 def test_a_missing_marker_file_is_a_problem_not_a_crash(conn, loop, marker_file):
     marker_file.unlink()
 
@@ -228,6 +238,7 @@ def test_a_missing_marker_file_is_a_problem_not_a_crash(conn, loop, marker_file)
     assert "markers.txt" in result.problem
 
 
+# @openspec loops#speed
 def test_the_render_is_a_wav_at_the_exercises_speed(conn, loop):
     loops.save(conn, loop_id=loop.id, source="[BAR1:BAR2]", now=LATER)
 
@@ -237,6 +248,7 @@ def test_the_render_is_a_wav_at_the_exercises_speed(conn, loop):
     assert len(AudioSegment.from_file(path)) == pytest.approx(2000 / 0.66, abs=30)
 
 
+# @openspec loops#speed
 def test_the_scripts_own_speed_wins(conn, loop):
     loops.save(conn, loop_id=loop.id, source="speed 100%\n[BAR1:BAR2]", now=LATER)
 
@@ -252,6 +264,7 @@ def test_rendering_a_script_that_does_not_compile_says_why(conn, loop):
         loops.render(conn, loop_id=loop.id)
 
 
+# @openspec loops#tune-with-an-intro
 def test_score_time_starts_at_the_first_marker(conn, stems, roots):
     late = roots / "le freak" / "late.txt"
     late.write_text(markers(1.0, 2.0, 3.0))
@@ -265,12 +278,14 @@ def test_score_time_starts_at_the_first_marker(conn, stems, roots):
     assert result.duration == pytest.approx(3.0)
 
 
+# @openspec loops#set-removed
 def test_a_loop_goes_with_its_group(conn, stems, loop):
     repo.delete_media_group(conn, stems)
 
     assert repo.get_loop_script(conn, loop.id) is None
 
 
+# @openspec loops#deleted
 def test_a_loop_can_be_deleted(conn, stems, loop):
     loops.delete(conn, loop_id=loop.id)
 
@@ -280,6 +295,7 @@ def test_a_loop_can_be_deleted(conn, stems, loop):
 # The pages
 
 
+# @openspec today-page#loops
 def test_the_running_card_links_to_its_loops(client, conn, le_freak, stems):
     client.post(f"/exercises/{le_freak.id}/start", headers={"HX-Request": "true"})
 
@@ -301,6 +317,7 @@ def test_an_unknown_groups_loops_are_a_404(client, conn):
     assert client.get("/groups/404/loops").status_code == 404
 
 
+# @openspec loops#new-loop
 def test_creating_a_loop_opens_its_editor(client, conn, stems, marker_file):
     response = client.post(
         f"/groups/{stems}/loops",
@@ -313,6 +330,7 @@ def test_creating_a_loop_opens_its_editor(client, conn, stems, marker_file):
     assert response.headers["location"] == f"/loops/{created[0].id}"
 
 
+# @openspec loops#file-refused
 def test_a_refused_marker_file_is_a_message(client, stems, roots):
     response = client.post(
         f"/groups/{stems}/loops",
@@ -323,6 +341,7 @@ def test_a_refused_marker_file_is_a_message(client, stems, roots):
     assert "not there" in response.text
 
 
+# @openspec loops#what-can-be-named
 def test_the_editor_shows_the_script_and_what_it_can_name(client, conn, loop):
     loops.save(conn, loop_id=loop.id, source="[BAR1] * 2", now=LATER)
 
@@ -335,6 +354,7 @@ def test_the_editor_shows_the_script_and_what_it_can_name(client, conn, loop):
     assert f'href="/loops/{loop.id}/audio"' in page
 
 
+# @openspec loops#broken-script
 def test_the_editor_shows_a_saved_scripts_error(client, conn, loop):
     loops.save(conn, loop_id=loop.id, source="[BAR19]", now=LATER)
 
@@ -368,6 +388,7 @@ def test_saving_from_script_is_a_204(client, conn, loop):
     assert response.status_code == 204
 
 
+# @openspec loops#valid
 def test_the_check_answers_in_json(client, loop):
     good = client.post(f"/loops/{loop.id}/check", data={"source": "[BAR1] * 3"})
     bad = client.post(f"/loops/{loop.id}/check", data={"source": "[BAR1] bass=150"})
@@ -392,6 +413,7 @@ def test_the_audio_is_the_rendered_loop(client, conn, loop):
     assert response.headers["content-type"] == "audio/wav"
 
 
+# @openspec loops#cannot-be-rendered
 def test_audio_for_a_script_that_does_not_compile_is_a_422(client, conn, loop):
     loops.save(conn, loop_id=loop.id, source="[BAR19]", now=LATER)
 
@@ -401,6 +423,7 @@ def test_audio_for_a_script_that_does_not_compile_is_a_422(client, conn, loop):
     assert "BAR19" in response.text
 
 
+# @openspec loops#cannot-be-rendered
 def test_audio_with_the_markers_gone_is_a_409(client, conn, loop, marker_file):
     loops.save(conn, loop_id=loop.id, source="[BAR1]", now=LATER)
     marker_file.unlink()
@@ -411,6 +434,7 @@ def test_audio_with_the_markers_gone_is_a_409(client, conn, loop, marker_file):
     assert "markers.txt" in response.text
 
 
+# @openspec loops#deleted
 def test_deleting_goes_back_to_the_groups_loops(client, conn, loop, stems):
     response = client.post(f"/loops/{loop.id}/delete", follow_redirects=False)
 

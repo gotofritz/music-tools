@@ -1,4 +1,4 @@
-"""The render cache, from `docs/plans/05-playback.md` step 1.
+"""The render cache.
 
 Renders are pure functions of (file, parameters), so the cache is keyed by a
 hash of both and every file in it is disposable.
@@ -44,6 +44,7 @@ def test_the_key_is_stable_for_the_same_content_and_parameters(source):
     assert first == second
 
 
+# @openspec playback#same-request
 def test_the_key_does_not_depend_on_where_the_file_is(source, tmp_path):
     copy = tmp_path / "elsewhere.wav"
     copy.write_bytes(source.read_bytes())
@@ -51,6 +52,7 @@ def test_the_key_does_not_depend_on_where_the_file_is(source, tmp_path):
     assert render.cache_key(source, op="speed") == render.cache_key(copy, op="speed")
 
 
+# @openspec playback#file-changed
 def test_the_key_changes_with_the_content(source):
     before = render.cache_key(source, op="speed")
     source.write_bytes(b"two")
@@ -74,6 +76,7 @@ def test_the_order_parameters_are_written_in_does_not_matter(source):
     )
 
 
+# @openspec playback#same-request
 def test_a_miss_renders_into_the_cache_and_a_hit_does_not(source, cache):
     produce = Producer()
 
@@ -91,6 +94,7 @@ def test_a_miss_renders_into_the_cache_and_a_hit_does_not(source, cache):
     assert produce.calls == 1
 
 
+# @openspec playback#entry-deleted
 def test_a_file_deleted_underneath_is_rendered_again(source, cache):
     produce = Producer()
     cached = render.render_or_hit(
@@ -107,6 +111,7 @@ def test_a_file_deleted_underneath_is_rendered_again(source, cache):
     assert produce.calls == 2
 
 
+# @openspec playback#render-fails
 def test_a_render_that_fails_leaves_nothing_behind_to_be_mistaken_for_one(
     source, cache
 ):
@@ -162,6 +167,7 @@ def test_a_hit_counts_as_use_so_eviction_spares_it(source, cache):
     assert not other.exists()
 
 
+# @openspec playback#same-request
 def test_the_cache_lives_beside_the_database(monkeypatch, tmp_path):
     monkeypatch.setenv("MUSIC_TOOLS_DB", str(tmp_path / "data" / "practice.db"))
 
@@ -187,6 +193,7 @@ def video(tmp_path) -> Path:
     return path
 
 
+# @openspec playback#sound-at-a-speed-and-a-pitch#video
 def test_a_video_is_extracted_to_cached_audio_with_no_picture(video, cache):
     from pydub.utils import mediainfo
 
@@ -252,6 +259,7 @@ def dominant_hz(path: Path) -> float:
     return crossings / audio.duration_seconds
 
 
+# @openspec playback#unchanged
 def test_zero_semitones_is_the_file_itself_so_nothing_is_rendered(tmp_path, cache):
     path = sine(tmp_path / "a.wav")
 
@@ -259,6 +267,7 @@ def test_zero_semitones_is_the_file_itself_so_nothing_is_rendered(tmp_path, cach
     assert not cache.exists()
 
 
+# @openspec playback#transposed
 def test_an_octave_up_doubles_the_frequency_and_keeps_the_length(tmp_path, cache):
     path = sine(tmp_path / "a.wav")
 
@@ -281,6 +290,7 @@ def test_down_a_fifth_is_a_ratio_of_two_thirds(tmp_path, cache):
     assert dominant_hz(shifted) == pytest.approx(440 * 2 ** (-7 / 12), rel=0.03)
 
 
+# @openspec playback#transposed
 def test_the_fallback_without_rubberband_keeps_pitch_and_length_too(
     tmp_path, cache, monkeypatch
 ):
@@ -316,6 +326,7 @@ def length_of(path: Path) -> float:
     return AudioSegment.from_file(path).duration_seconds
 
 
+# @openspec playback#unchanged
 def test_full_speed_at_no_shift_is_the_file_itself(tmp_path, cache):
     path = sine(tmp_path / "a.wav")
 
@@ -323,6 +334,7 @@ def test_full_speed_at_no_shift_is_the_file_itself(tmp_path, cache):
     assert not cache.exists()
 
 
+# @openspec playback#slower
 def test_a_slower_render_is_longer_and_keeps_its_pitch(tmp_path, cache):
     path = sine(tmp_path / "a.wav")
 
@@ -343,6 +355,7 @@ def test_speed_and_pitch_are_one_render(tmp_path, cache):
     assert len(list(cache.iterdir())) == 1
 
 
+# @openspec playback#slower
 @pytest.mark.parametrize("semitones", [0, 12, -12])
 def test_the_fallback_slows_down_without_rubberband_too(
     tmp_path, cache, monkeypatch, semitones
@@ -363,6 +376,7 @@ def test_atempo_is_chained_to_stay_inside_its_range():
     assert render.atempo_chain(3.0) == ["atempo=2.0", "atempo=1.5"]
 
 
+# @openspec playback#track-of-a-set
 def test_a_set_member_is_rendered_mono(tmp_path, cache):
     from pydub import AudioSegment
 
@@ -386,6 +400,7 @@ def test_speeds_are_cached_to_the_slider_step(tmp_path, cache):
     assert render.render_audio(path, speed=0.81, cache=cache) != first
 
 
+# @openspec playback#out-of-range
 @pytest.mark.parametrize("speed", [0.49, 1.01])
 def test_a_speed_off_the_slider_is_refused(tmp_path, cache, speed):
     path = sine(tmp_path / "a.wav", seconds=0.2)
@@ -394,6 +409,7 @@ def test_a_speed_off_the_slider_is_refused(tmp_path, cache, speed):
         render.render_audio(path, speed=speed, cache=cache)
 
 
+# @openspec playback#file-attached
 def test_the_ladder_is_the_common_speeds_plus_the_exercises_own():
     assert render.speed_ladder(None) == (0.6, 0.7, 0.8, 0.9)
     assert render.speed_ladder(0.75) == (0.6, 0.7, 0.75, 0.8, 0.9)
@@ -416,6 +432,7 @@ def test_prerendering_fills_the_cache_so_the_slider_hits_it(
     assert len(made) == 3  # both speeds, and mono at full speed
 
 
+# @openspec playback#unreadable-file
 def test_prerendering_skips_a_file_it_cannot_read(tmp_path, cache):
     junk = tmp_path / "junk.mp4"
     junk.write_bytes(b"not a video")

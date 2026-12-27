@@ -1,4 +1,4 @@
-"""Peaks, from `docs/plans/05-playback.md` step 4: a waveform as min/max pairs."""
+"""Peaks: a waveform as min/max pairs."""
 
 from array import array
 from pathlib import Path
@@ -25,6 +25,7 @@ def wav(path: Path, samples: list[int], *, channels: int = 1) -> Path:
     return path
 
 
+# @openspec playback#peaks
 def test_each_bucket_is_the_min_and_max_of_its_samples(tmp_path, cache):
     path = wav(tmp_path / "a.wav", [0, 16384, -16384, 8192, -8192, 0, 32767, 0])
 
@@ -50,6 +51,7 @@ def test_stereo_gives_the_same_shape_as_mono(tmp_path, cache):
     )
 
 
+# @openspec playback#peaks
 def test_a_clip_shorter_than_the_bucket_count_still_returns_every_bucket(
     tmp_path, cache
 ):
@@ -83,6 +85,7 @@ def test_a_different_bucket_count_is_a_different_cache_entry(tmp_path, cache):
     assert len(list(cache.glob("*.json"))) == 2
 
 
+# @openspec playback#not-decodable
 def test_a_file_that_cannot_be_decoded_is_a_render_error(tmp_path, cache):
     junk = tmp_path / "junk.mp3"
     junk.write_bytes(b"not audio")

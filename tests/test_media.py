@@ -1,6 +1,6 @@
 """Media attached to an exercise: rows in, files left where they are.
 
-`docs/plans/04-exercise-media.md`. The storage half is two tables; the
+The storage half is two tables; the
 decisions — which kind carries which column, what a path is allowed to be, and
 what makes several files one thing to play — live in `domain/media.py`, the way
 `domain/catalogue.py` holds the decisions about the catalogue.
@@ -62,6 +62,7 @@ def test_a_path_inside_the_roots_resolves_to_itself(audio_file):
     assert media.resolve_within_roots(str(path)) == path
 
 
+# @openspec media#pasted-with-quotes
 @pytest.mark.parametrize("quote", ["'", '"'])
 def test_a_quoted_path_resolves_like_the_bare_one(audio_file, quote):
     """Finder's copy-as-pathname hands over the path in single quotes."""
@@ -71,6 +72,7 @@ def test_a_quoted_path_resolves_like_the_bare_one(audio_file, quote):
     assert media.resolve_within_roots(f"  {quote}{path}{quote}\n") == path
 
 
+# @openspec media#pasted-with-quotes
 def test_only_a_matching_pair_of_quotes_is_trimmed(roots):
     with pytest.raises(media.OutsideRoots):
         media.resolve_within_roots(f"'{roots}/loop.wav\"")  # mismatched
@@ -78,6 +80,7 @@ def test_only_a_matching_pair_of_quotes_is_trimmed(roots):
     assert media.resolve_within_roots(f"{roots}/it's.wav'") == roots / "it's.wav'"
 
 
+# @openspec media#outside
 def test_a_path_outside_the_roots_is_refused(roots, tmp_path):
     outside = tmp_path / "elsewhere.wav"
     outside.write_bytes(b"")
@@ -86,11 +89,13 @@ def test_a_path_outside_the_roots_is_refused(roots, tmp_path):
         media.resolve_within_roots(str(outside))
 
 
+# @openspec media#outside
 def test_climbing_out_of_a_root_is_refused(roots):
     with pytest.raises(media.OutsideRoots):
         media.resolve_within_roots(str(roots / ".." / "etc" / "passwd"))
 
 
+# @openspec media#relative
 def test_a_relative_path_is_refused_rather_than_guessed_at(roots):
     with pytest.raises(media.OutsideRoots):
         media.resolve_within_roots("loop.wav")
@@ -99,6 +104,7 @@ def test_a_relative_path_is_refused_rather_than_guessed_at(roots):
 # --- attaching one thing at a time ------------------------------------------
 
 
+# @openspec media#each-kind
 def test_an_audio_file_is_attached_by_path_and_gets_a_group_of_its_own(
     db, le_freak, audio_file
 ):
@@ -115,6 +121,7 @@ def test_an_audio_file_is_attached_by_path_and_gets_a_group_of_its_own(
     assert Path(source.path).exists()  # referenced, never copied
 
 
+# @openspec media#outside
 def test_a_file_outside_the_roots_is_not_attached(db, le_freak, roots, tmp_path):
     outside = tmp_path / "elsewhere.wav"
     outside.write_bytes(b"")
@@ -127,6 +134,7 @@ def test_a_file_outside_the_roots_is_not_attached(db, le_freak, roots, tmp_path)
     assert media.exercise_media(db, exercise_id=le_freak.id) == []
 
 
+# @openspec media#same-file-again
 def test_the_same_file_is_not_attached_twice_to_one_exercise(db, le_freak, audio_file):
     path = audio_file("S/le freak/loop.wav")
     media.attach(db, exercise_id=le_freak.id, kind="file", path=str(path), now=NOW)
@@ -138,6 +146,7 @@ def test_the_same_file_is_not_attached_twice_to_one_exercise(db, le_freak, audio
     assert len(media.exercise_media(db, exercise_id=le_freak.id)) == 1
 
 
+# @openspec media#same-file-again
 def test_a_quoted_or_dotted_spelling_of_the_same_file_is_still_the_same_file(
     db, le_freak, audio_file, roots
 ):
@@ -151,6 +160,7 @@ def test_a_quoted_or_dotted_spelling_of_the_same_file_is_still_the_same_file(
             )
 
 
+# @openspec media#same-file-again
 def test_the_same_file_cannot_join_its_own_track_set_either(db, le_freak, audio_file):
     path = audio_file("S/le freak/loop.wav")
     first = media.attach(
@@ -168,6 +178,7 @@ def test_the_same_file_cannot_join_its_own_track_set_either(db, le_freak, audio_
         )
 
 
+# @openspec media#same-file-again
 def test_a_score_is_not_attached_twice_either(db, le_freak, roots):
     score = roots / "le freak.pdf"
     score.write_bytes(b"%PDF")
@@ -179,6 +190,7 @@ def test_a_score_is_not_attached_twice_either(db, le_freak, roots):
         )
 
 
+# @openspec media#another-exercise
 def test_another_exercise_may_use_the_same_file(db, songs, le_freak, audio_file):
     other = repo.create_exercise(db, module_id=songs.id, name="espresso")
     path = audio_file("S/shared/loop.wav")
@@ -189,6 +201,7 @@ def test_another_exercise_may_use_the_same_file(db, songs, le_freak, audio_file)
     assert len(media.exercise_media(db, exercise_id=other.id)) == 1
 
 
+# @openspec media#after-removal
 def test_a_removed_file_can_be_attached_again(db, le_freak, audio_file):
     path = audio_file("S/le freak/loop.wav")
     source = media.attach(
@@ -201,6 +214,7 @@ def test_a_removed_file_can_be_attached_again(db, le_freak, audio_file):
     assert len(media.exercise_media(db, exercise_id=le_freak.id)) == 1
 
 
+# @openspec media#nothing-there
 def test_a_file_that_is_not_there_is_refused(db, le_freak, roots):
     with pytest.raises(media.MissingFile):
         media.attach(
@@ -212,6 +226,7 @@ def test_a_file_that_is_not_there_is_refused(db, le_freak, roots):
         )
 
 
+# @openspec media#each-kind
 def test_a_youtube_url_is_attached_as_a_url_and_has_no_group(db, le_freak):
     source = media.attach(
         db,
@@ -225,6 +240,7 @@ def test_a_youtube_url_is_attached_as_a_url_and_has_no_group(db, le_freak):
     assert source.group_id is None  # an embed cannot be sample-locked to anything
 
 
+# @openspec media#each-kind
 def test_a_score_file_is_attached_by_path_without_a_group(db, le_freak, audio_file):
     path = audio_file("S/Stomp/stomp.mscz")
 
@@ -236,6 +252,7 @@ def test_a_score_file_is_attached_by_path_without_a_group(db, le_freak, audio_fi
     assert source.group_id is None
 
 
+# @openspec media#each-kind
 def test_text_is_attached_as_text(db, le_freak):
     source = media.attach(
         db,
@@ -251,11 +268,13 @@ def test_text_is_attached_as_text(db, le_freak):
     assert source.group_id is None
 
 
+# @openspec media#unknown-or-incomplete
 def test_a_kind_nobody_knows_is_refused(db, le_freak):
     with pytest.raises(media.BadMedia):
         media.attach(db, exercise_id=le_freak.id, kind="hologram", body="x", now=NOW)
 
 
+# @openspec media#unknown-or-incomplete
 @pytest.mark.parametrize(
     "kind,fields",
     [
@@ -278,6 +297,7 @@ def test_media_cannot_be_attached_to_an_exercise_that_is_not_there(db, roots):
 # --- what the page reads ----------------------------------------------------
 
 
+# @openspec media#moved-up
 def test_attachments_come_back_in_the_order_they_were_added(db, le_freak, audio_file):
     media.attach(
         db,
@@ -315,6 +335,7 @@ def test_a_file_card_carries_its_group_and_its_one_track(db, le_freak, audio_fil
 # --- removing and reordering ------------------------------------------------
 
 
+# @openspec media#removed
 def test_detaching_a_source_leaves_the_file_alone(db, le_freak, audio_file):
     path = audio_file("loop.wav")
     source = media.attach(
@@ -327,6 +348,7 @@ def test_detaching_a_source_leaves_the_file_alone(db, le_freak, audio_file):
     assert path.exists()
 
 
+# @openspec media#last-track-removed
 def test_detaching_the_last_track_takes_the_empty_group_with_it(
     db, le_freak, audio_file
 ):
@@ -348,6 +370,7 @@ def test_detaching_something_that_is_not_there_is_an_error(db):
         media.detach(db, source_id=404)
 
 
+# @openspec media#moved-up
 def test_a_card_can_be_moved_up_and_down_the_exercise(db, le_freak, audio_file):
     first = media.attach(
         db,
@@ -379,6 +402,7 @@ def test_a_card_can_be_moved_up_and_down_the_exercise(db, le_freak, audio_file):
     ]
 
 
+# @openspec media#already-first
 def test_moving_the_end_of_the_list_further_is_a_no_op(db, le_freak, audio_file):
     only = media.attach(db, exercise_id=le_freak.id, kind="text", body="x", now=NOW)
 
@@ -399,6 +423,7 @@ def test_a_direction_nobody_knows_is_refused(db, le_freak):
 # --- media goes when the exercise goes --------------------------------------
 
 
+# @openspec exercise-catalogue#never-practised
 def test_deleting_an_exercise_takes_its_media_with_it(db, le_freak, audio_file):
     source = media.attach(
         db,
@@ -417,6 +442,7 @@ def test_deleting_an_exercise_takes_its_media_with_it(db, le_freak, audio_file):
 # --- track sets: several files that are one thing to play -------------------
 
 
+# @openspec media#second-track
 def test_a_second_file_added_to_a_group_makes_a_track_set(db, le_freak, audio_file):
     bass = media.attach(
         db,
@@ -445,6 +471,7 @@ def test_a_second_file_added_to_a_group_makes_a_track_set(db, le_freak, audio_fi
     assert drums.position == 1  # order down the mixer strip
 
 
+# @openspec media#full
 def test_a_set_is_at_most_eight_members(db, le_freak, audio_file):
     first = media.attach(
         db,
@@ -477,6 +504,7 @@ def test_a_set_is_at_most_eight_members(db, le_freak, audio_file):
     assert len(card.sources) == 8
 
 
+# @openspec media#another-length
 def test_a_member_that_disagrees_on_length_is_named_and_refused(
     db, le_freak, audio_file
 ):
@@ -503,6 +531,7 @@ def test_a_member_that_disagrees_on_length_is_named_and_refused(
     assert len(media.exercise_media(db, exercise_id=le_freak.id)[0].sources) == 1
 
 
+# @openspec media#another-length
 def test_a_member_within_the_tolerance_is_allowed(db, le_freak, audio_file):
     first = media.attach(
         db,
@@ -524,6 +553,7 @@ def test_a_member_within_the_tolerance_is_allowed(db, le_freak, audio_file):
     assert len(media.exercise_media(db, exercise_id=le_freak.id)[0].sources) == 2
 
 
+# @openspec media#length-unreadable
 def test_a_file_whose_length_cannot_be_read_is_not_added_to_a_set(
     db, le_freak, audio_file, roots
 ):
@@ -560,6 +590,7 @@ def test_a_group_that_is_not_there_cannot_be_added_to(db, le_freak, audio_file):
         )
 
 
+# @openspec media#named-and-mixed
 def test_a_track_can_be_named_and_mixed(db, le_freak, audio_file):
     track = media.attach(
         db,
@@ -581,6 +612,7 @@ def test_a_track_can_be_named_and_mixed(db, le_freak, audio_file):
     )
 
 
+# @openspec media#gain-out-of-range
 def test_the_mix_stays_inside_what_a_mixer_can_mean(db, le_freak, audio_file):
     track = media.attach(
         db,
@@ -596,6 +628,7 @@ def test_the_mix_stays_inside_what_a_mixer_can_mean(db, le_freak, audio_file):
         media.describe(db, source_id=track.id, gain=-1.0)
 
 
+# @openspec media#shifted
 def test_a_track_can_be_shifted_against_the_others(db, le_freak, audio_file):
     track = media.attach(
         db,
@@ -612,6 +645,7 @@ def test_a_track_can_be_shifted_against_the_others(db, le_freak, audio_file):
     assert (later.offset_ms, earlier.offset_ms) == (20, -35)
 
 
+# @openspec media#shifted
 def test_a_shift_stays_within_a_few_seconds(db, le_freak, audio_file):
     track = media.attach(
         db,
@@ -627,6 +661,7 @@ def test_a_shift_stays_within_a_few_seconds(db, le_freak, audio_file):
         media.describe(db, source_id=track.id, offset_ms=-media.MAX_OFFSET_MS - 1)
 
 
+# @openspec media#named-and-mixed
 def test_a_set_can_be_labelled_as_a_whole(db, le_freak, audio_file):
     track = media.attach(
         db,
@@ -641,6 +676,7 @@ def test_a_set_can_be_labelled_as_a_whole(db, le_freak, audio_file):
     assert media.exercise_media(db, exercise_id=le_freak.id)[0].label == "stems"
 
 
+# @openspec media#last-track-removed
 def test_detaching_one_member_leaves_the_set_behind(db, le_freak, audio_file):
     bass = media.attach(
         db,
@@ -668,6 +704,7 @@ def test_detaching_one_member_leaves_the_set_behind(db, le_freak, audio_file):
 # --- reading a YouTube link -------------------------------------------------
 
 
+# @openspec media#embedded
 @pytest.mark.parametrize(
     "url,embed",
     [
@@ -682,6 +719,7 @@ def test_the_shapes_youtube_hands_out_all_resolve_to_an_embed(url, embed):
     assert media.youtube_embed(url) == f"https://www.youtube.com/embed/{embed}"
 
 
+# @openspec media#another-site
 @pytest.mark.parametrize(
     "url",
     [
@@ -696,6 +734,7 @@ def test_anything_else_is_left_as_a_plain_link(url):
     assert media.youtube_embed(url) is None
 
 
+# @openspec media#default-folders
 def test_the_default_roots_are_the_home_and_app_data_directories(monkeypatch):
     monkeypatch.delenv("MUSIC_TOOLS_MEDIA_ROOTS", raising=False)
 
@@ -707,6 +746,7 @@ def test_the_default_roots_are_the_home_and_app_data_directories(monkeypatch):
     assert any(root.name == "music-tools" for root in roots)
 
 
+# @openspec media#default-folders
 def test_a_path_outside_the_home_is_still_refused_by_default(monkeypatch):
     monkeypatch.delenv("MUSIC_TOOLS_MEDIA_ROOTS", raising=False)
 
@@ -714,6 +754,7 @@ def test_a_path_outside_the_home_is_still_refused_by_default(monkeypatch):
         media.resolve_within_roots("/etc/passwd")
 
 
+# @openspec media#not-a-file
 def test_a_kind_that_carries_no_group_cannot_be_given_one(db, le_freak):
     with pytest.raises(media.BadMedia):
         media.attach(
@@ -746,6 +787,7 @@ def test_a_set_that_is_not_there_cannot_be_labelled(db):
 # --- replacing what an attachment points at ---------------------------------
 
 
+# @openspec media#new-file-for-a-track
 def test_a_file_is_replaced_in_place_keeping_its_label_and_mix(
     db, le_freak, audio_file
 ):
@@ -767,6 +809,7 @@ def test_a_file_is_replaced_in_place_keeping_its_label_and_mix(
     )
 
 
+# @openspec media#refused
 def test_a_replacement_is_held_to_the_roots_and_must_exist(
     db, le_freak, audio_file, roots
 ):
@@ -784,6 +827,7 @@ def test_a_replacement_is_held_to_the_roots_and_must_exist(
         media.replace(db, source_id=source.id, path=str(roots / "nope.wav"))
 
 
+# @openspec media#refused
 def test_a_replacement_cannot_be_a_file_already_on_the_exercise(
     db, le_freak, audio_file
 ):
@@ -800,6 +844,7 @@ def test_a_replacement_cannot_be_a_file_already_on_the_exercise(
     assert media.replace(db, source_id=source.id, path=str(first)).path == str(first)
 
 
+# @openspec media#refused
 def test_a_set_members_replacement_must_still_match_the_set(db, le_freak, audio_file):
     first = media.attach(
         db,
@@ -825,6 +870,7 @@ def test_a_set_members_replacement_must_still_match_the_set(db, le_freak, audio_
     assert media.replace(db, source_id=drums.id, path=str(same)).path == str(same)
 
 
+# @openspec media#new-file-for-a-track
 def test_a_url_or_a_text_is_replaced_by_its_own_kind_of_value(db, le_freak):
     video = media.attach(
         db,
@@ -851,6 +897,7 @@ def test_replacing_media_that_is_not_there_is_unknown(db):
         media.replace(db, source_id=404, body="x")
 
 
+# @openspec media#kind-worked-out
 @pytest.mark.parametrize(
     ("value", "kind"),
     [

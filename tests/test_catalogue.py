@@ -82,6 +82,7 @@ def stocked(db, slap, songs):
 # --- reading the catalogue --------------------------------------------------
 
 
+# @openspec exercise-catalogue#overview
 def test_the_overview_counts_each_module_on_its_own(db, stocked):
     overview = module_overview(db, today=TODAY)
 
@@ -93,6 +94,7 @@ def test_the_overview_counts_each_module_on_its_own(db, stocked):
     assert overview[1].next_due == date(2026, 12, 3)
 
 
+# @openspec exercise-catalogue#overview
 def test_a_module_with_no_rows_is_still_a_module(db, slap):
     overview = module_overview(db, today=TODAY)
 
@@ -101,6 +103,7 @@ def test_a_module_with_no_rows_is_still_a_module(db, slap):
     assert overview[0].next_due is None
 
 
+# @openspec exercise-catalogue#overview
 def test_archived_rows_are_not_counted(db, slap):
     kept = repo.create_exercise(
         db, module_id=slap.id, name="kept", next_due=date(2026, 7, 1)
@@ -116,6 +119,7 @@ def test_archived_rows_are_not_counted(db, slap):
     ]
 
 
+# @openspec exercise-catalogue#module-archived
 def test_an_archived_module_drops_out_of_the_overview_and_out_of_next(db, stocked):
     slap, _ = stocked
 
@@ -128,6 +132,7 @@ def test_an_archived_module_drops_out_of_the_overview_and_out_of_next(db, stocke
     )
 
 
+# @openspec exercise-catalogue#module-restored
 def test_restoring_a_module_brings_its_rows_back(db, stocked):
     slap, _ = stocked
     archive_module(db, slap.id, now=NOW)
@@ -143,6 +148,7 @@ def test_restoring_a_module_brings_its_rows_back(db, stocked):
 # --- editing ----------------------------------------------------------------
 
 
+# @openspec exercise-catalogue#renamed
 def test_renaming_a_module_moves_its_slug_too(db, slap):
     renamed = rename_module(db, slap.id, "BASS SLAP")
 
@@ -151,6 +157,7 @@ def test_renaming_a_module_moves_its_slug_too(db, slap):
     assert loaded(repo.find_module(db, "bass-slap")).id == slap.id
 
 
+# @openspec exercise-catalogue#name-taken
 def test_a_module_cannot_be_renamed_over_another(db, slap, songs):
     with pytest.raises(InUse):
         rename_module(db, slap.id, "SONGS")
@@ -158,6 +165,7 @@ def test_a_module_cannot_be_renamed_over_another(db, slap, songs):
     assert loaded(repo.get_module(db, slap.id)).name == "SLAP"
 
 
+# @openspec exercise-catalogue#log-group-and-position
 def test_a_module_can_be_retagged_and_reordered(db, slap):
     updated = update_module(db, slap.id, log_group="REPERTOIRE", position=9)
 
@@ -165,6 +173,7 @@ def test_a_module_can_be_retagged_and_reordered(db, slap):
     assert updated.position == 9
 
 
+# @openspec practice-log#snapshot
 def test_editing_a_row_leaves_the_log_alone(db, slap, steady_rng):
     exercise = repo.create_exercise(db, module_id=slap.id, name="Stomp!", speed="80%")
     result = practised(db, exercise.id, steady_rng)
@@ -175,6 +184,7 @@ def test_editing_a_row_leaves_the_log_alone(db, slap, steady_rng):
     assert loaded(repo.get_exercise(db, exercise.id)).name == "Stomp! (Godsmack)"
 
 
+# @openspec exercise-catalogue#taken
 def test_a_row_cannot_be_renamed_over_a_sibling(db, slap):
     one = repo.create_exercise(db, module_id=slap.id, name="Stomp!")
     repo.create_exercise(db, module_id=slap.id, name="Skips")
@@ -183,6 +193,7 @@ def test_a_row_cannot_be_renamed_over_a_sibling(db, slap):
         update_exercise(db, one.id, name="Skips")
 
 
+# @openspec exercise-catalogue#used-by-an-archived-row
 def test_a_row_may_take_the_name_of_an_archived_one(db, slap):
     gone = repo.create_exercise(db, module_id=slap.id, name="Stomp!")
     archive_exercise(db, gone.id, now=NOW)
@@ -192,6 +203,7 @@ def test_a_row_may_take_the_name_of_an_archived_one(db, slap):
     assert revived.id != gone.id
 
 
+# @openspec exercise-catalogue#restored-over-a-live-row
 def test_restoring_a_row_whose_name_is_taken_is_refused(db, slap):
     gone = repo.create_exercise(db, module_id=slap.id, name="Stomp!")
     archive_exercise(db, gone.id, now=NOW)
@@ -204,12 +216,14 @@ def test_restoring_a_row_whose_name_is_taken_is_refused(db, slap):
 # --- deleting ---------------------------------------------------------------
 
 
+# @openspec exercise-catalogue#empty-module
 def test_an_empty_module_can_be_deleted(db, slap):
     delete_module(db, slap.id)
 
     assert repo.get_module(db, slap.id) is None
 
 
+# @openspec exercise-catalogue#module-with-rows
 def test_a_module_with_rows_is_not_deleted_by_accident(db, stocked):
     slap, _ = stocked
 
@@ -219,6 +233,7 @@ def test_a_module_with_rows_is_not_deleted_by_accident(db, stocked):
     assert repo.get_module(db, slap.id) is not None
 
 
+# @openspec exercise-catalogue#module-with-rows
 def test_a_module_with_rows_can_be_deleted_on_purpose(db, slap):
     exercise = repo.create_exercise(db, module_id=slap.id, name="Stomp!")
 
@@ -228,6 +243,7 @@ def test_a_module_with_rows_can_be_deleted_on_purpose(db, slap):
     assert repo.get_exercise(db, exercise.id) is None
 
 
+# @openspec exercise-catalogue#module-in-the-log
 def test_a_module_whose_rows_are_in_the_log_is_never_hard_deleted(db, slap, steady_rng):
     exercise = repo.create_exercise(db, module_id=slap.id, name="Stomp!")
     practised(db, exercise.id, steady_rng)
@@ -238,6 +254,7 @@ def test_a_module_whose_rows_are_in_the_log_is_never_hard_deleted(db, slap, stea
     assert repo.get_exercise(db, exercise.id) is not None
 
 
+# @openspec exercise-catalogue#never-practised
 def test_a_row_with_no_history_can_be_deleted(db, slap):
     exercise = repo.create_exercise(db, module_id=slap.id, name="Stomp!")
 
@@ -246,6 +263,7 @@ def test_a_row_with_no_history_can_be_deleted(db, slap):
     assert repo.get_exercise(db, exercise.id) is None
 
 
+# @openspec exercise-catalogue#in-the-log
 def test_a_row_in_the_day_log_is_archived_rather_than_deleted(db, slap, steady_rng):
     exercise = repo.create_exercise(db, module_id=slap.id, name="Stomp!")
     practised(db, exercise.id, steady_rng)
@@ -260,6 +278,7 @@ def test_a_row_in_the_day_log_is_archived_rather_than_deleted(db, slap, steady_r
 # --- moving rows between modules --------------------------------------------
 
 
+# @openspec exercise-catalogue#moved
 def test_a_row_moves_with_its_schedule_and_its_media(db, slap, songs):
     exercise = repo.create_exercise(
         db,
@@ -287,6 +306,7 @@ def test_a_row_moves_with_its_schedule_and_its_media(db, slap, songs):
     ] == [source.id]
 
 
+# @openspec exercise-catalogue#log-unchanged
 def test_moving_a_row_leaves_the_day_log_as_it_was_written(db, slap, songs, steady_rng):
     exercise = repo.create_exercise(db, module_id=slap.id, name="Stomp!")
     result = practised(db, exercise.id, steady_rng)
@@ -297,6 +317,7 @@ def test_moving_a_row_leaves_the_day_log_as_it_was_written(db, slap, songs, stea
     assert (entry.exercise_id, entry.log_group) == (exercise.id, "TECHNIQUE")
 
 
+# @openspec exercise-catalogue#moved
 def test_several_rows_move_at_once(db, stocked):
     slap, songs = stocked
     rows = repo.exercises_due(db, module_id=slap.id)
@@ -307,6 +328,7 @@ def test_several_rows_move_at_once(db, stocked):
     assert len(repo.exercises_due(db, module_id=songs.id)) == 4
 
 
+# @openspec exercise-catalogue#name-clash
 def test_a_name_the_target_already_uses_stops_the_whole_move(db, slap, songs):
     keeper = repo.create_exercise(db, module_id=slap.id, name="Skips")
     clashing = repo.create_exercise(db, module_id=slap.id, name="le freak")
@@ -322,6 +344,7 @@ def test_a_name_the_target_already_uses_stops_the_whole_move(db, slap, songs):
     ]
 
 
+# @openspec exercise-catalogue#name-clash
 def test_two_rows_of_the_same_name_cannot_land_in_one_module(db, slap, songs):
     one = repo.create_exercise(db, module_id=slap.id, name="Stomp!")
     other = repo.create_exercise(db, module_id=songs.id, name="Stomp!")
@@ -333,6 +356,7 @@ def test_two_rows_of_the_same_name_cannot_land_in_one_module(db, slap, songs):
     assert repo.exercises_due(db, module_id=target.id) == []
 
 
+# @openspec exercise-catalogue#archived-name-in-the-target
 def test_an_archived_name_in_the_target_does_not_block_the_move(db, slap, songs):
     gone = repo.create_exercise(db, module_id=songs.id, name="le freak")
     archive_exercise(db, gone.id, now=NOW)
@@ -356,6 +380,7 @@ def test_moving_nothing_is_not_an_error(db, songs):
     assert move_exercises(db, [], module_id=songs.id) == []
 
 
+# @openspec exercise-catalogue#archived-row-or-target
 def test_an_archived_row_is_restored_before_it_is_moved(db, slap, songs):
     exercise = repo.create_exercise(db, module_id=slap.id, name="Stomp!")
     archive_exercise(db, exercise.id, now=NOW)
@@ -366,6 +391,7 @@ def test_an_archived_row_is_restored_before_it_is_moved(db, slap, songs):
     assert loaded(repo.get_exercise(db, exercise.id)).module_id == slap.id
 
 
+# @openspec exercise-catalogue#archived-row-or-target
 def test_rows_are_not_moved_into_an_archived_module(db, slap, songs):
     exercise = repo.create_exercise(db, module_id=slap.id, name="Stomp!")
     archive_module(db, songs.id, now=NOW)

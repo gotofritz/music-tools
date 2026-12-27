@@ -1,6 +1,6 @@
 """The click group, thin over the domain.
 
-Step 8 of docs/plans/02-domain.md. Every command is a few lines; this suite is
+Every command is a few lines; this suite is
 about what the player sees, not about the schedule, which is pinned in
 `test_scheduling.py`.
 """
@@ -62,6 +62,7 @@ def stocked(run):
     return run
 
 
+# @openspec command-line#modules
 def test_module_add_and_add(run):
     assert run("module", "add", "SLAP", "--log-group", "TECHNIQUE").exit_code == 0
 
@@ -71,6 +72,7 @@ def test_module_add_and_add(run):
     assert "Stomp!" in result.output
 
 
+# @openspec practice-database#closed
 @pytest.mark.parametrize(
     ("args", "exit_code"), [(["next"], 0), (["start", "no such tune"], 1)]
 )
@@ -92,6 +94,7 @@ def test_a_command_closes_its_connection(stocked, monkeypatch, args, exit_code):
         conn.execute("SELECT 1")
 
 
+# @openspec command-line#overdue-first
 def test_next_orders_by_due_date_and_says_how_overdue(stocked, run):
     result = run("next")
 
@@ -106,6 +109,7 @@ def test_next_orders_by_due_date_and_says_how_overdue(stocked, run):
     assert "love me jeje" in lines[2]  # undated rows come last
 
 
+# @openspec command-line#one-module
 def test_next_takes_a_module(stocked, run):
     run("module", "add", "SLAP", "--log-group", "TECHNIQUE")
     run("add", "SLAP", "Stomp!")
@@ -123,6 +127,7 @@ def test_tempo_renders_in_both_dialects_and_falls_back_to_the_raw_text(stocked, 
     assert "fast" in result.output
 
 
+# @openspec command-line#finished
 def test_done_prints_the_new_due_date_and_the_log_line(stocked, run):
     result = run("done", "le freak")
 
@@ -133,6 +138,7 @@ def test_done_prints_the_new_due_date_and_the_log_line(stocked, run):
     assert "REPERTOIRE" in result.output
 
 
+# @openspec command-line#finished
 def test_done_takes_an_algorithm(stocked, run):
     result = run("done", "le freak", "--rotate")
 
@@ -142,6 +148,7 @@ def test_done_takes_an_algorithm(stocked, run):
     assert any(day in result.output for day in rotated)
 
 
+# @openspec command-line#misspelt
 def test_done_on_an_unknown_exercise_lists_near_matches(stocked, run):
     result = run("done", "le freek")
 
@@ -149,6 +156,7 @@ def test_done_on_an_unknown_exercise_lists_near_matches(stocked, run):
     assert "le freak" in result.output
 
 
+# @openspec command-line#in-two-modules
 def test_a_name_in_two_modules_has_to_be_disambiguated(stocked, run):
     run("module", "add", "SLAP", "--log-group", "TECHNIQUE")
     run("add", "SLAP", "le freak")
@@ -162,6 +170,7 @@ def test_a_name_in_two_modules_has_to_be_disambiguated(stocked, run):
     assert run("done", "SONGS/le freak").exit_code == 0
 
 
+# @openspec command-line#exercises
 def test_speed_retunes_an_exercise(stocked, run):
     result = run("speed", "le freak", "85%")
 
@@ -169,6 +178,7 @@ def test_speed_retunes_an_exercise(stocked, run):
     assert "113 BPM (85%)" in result.output  # 85% of 133, to one decimal
 
 
+# @openspec command-line#day-opened
 def test_day_new_opens_todays_block(run):
     result = run("day", "new")
 
@@ -176,6 +186,7 @@ def test_day_new_opens_todays_block(run):
     assert TODAY.isoformat() in result.output
 
 
+# @openspec command-line#today
 def test_log_defaults_to_today(stocked, run):
     run("done", "le freak")
 
@@ -185,11 +196,13 @@ def test_log_defaults_to_today(stocked, run):
     assert "le freak" in result.output
 
 
+# @openspec command-line#nothing-there
 def test_an_empty_database_says_so_rather_than_printing_nothing(run):
     assert "nothing" in run("next").output.lower()
     assert "nothing" in run("log").output.lower()
 
 
+# @openspec practice-database#dumped
 def test_db_dump_writes_a_backup_that_can_live_in_git(stocked, run, tmp_path):
     out = tmp_path / "backups" / "practice.sql"
 
@@ -201,6 +214,7 @@ def test_db_dump_writes_a_backup_that_can_live_in_git(stocked, run, tmp_path):
     assert "le freak" in dumped
 
 
+# @openspec command-line#started
 def test_start_puts_an_exercise_in_the_log_and_leaves_it_running(stocked, run):
     result = run("start", "le freak")
 
@@ -219,6 +233,7 @@ def test_start_needs_an_exercise_or_some_words(run):
     assert "--ad-hoc" in result.output
 
 
+# @openspec command-line#started
 def test_start_takes_something_the_catalogue_does_not_know_about(run):
     result = run("start", "--ad-hoc", "warm-up", "--log-group", "TECHNIQUE")
 
@@ -226,6 +241,7 @@ def test_start_takes_something_the_catalogue_does_not_know_about(run):
     assert "warm-up" in run("log").output
 
 
+# @openspec command-line#next-one-started
 def test_starting_the_next_one_closes_the_one_before_it(stocked, run):
     run("start", "le freak")
 
@@ -236,6 +252,7 @@ def test_starting_the_next_one_closes_the_one_before_it(stocked, run):
     assert log.count("(running)") == 1
 
 
+# @openspec command-line#next-one-started
 def test_the_one_it_closed_is_scheduled_the_normal_way(stocked, run):
     run("start", "le freak")
 
@@ -249,6 +266,7 @@ def test_the_one_it_closed_is_scheduled_the_normal_way(stocked, run):
     assert TODAY.isoformat() not in line
 
 
+# @openspec command-line#finished
 def test_done_finishes_whatever_is_running(stocked, run):
     run("start", "le freak")
 
@@ -259,6 +277,7 @@ def test_done_finishes_whatever_is_running(stocked, run):
     assert "(running)" not in run("log").output
 
 
+# @openspec command-line#nothing-running
 def test_done_with_nothing_running_says_so(run):
     result = run("done")
 
@@ -266,6 +285,7 @@ def test_done_with_nothing_running_says_so(run):
     assert "nothing is running" in result.output
 
 
+# @openspec command-line#another-one-is-running
 def test_done_refuses_to_finish_a_different_exercise(stocked, run):
     run("start", "le freak")
 
@@ -275,6 +295,7 @@ def test_done_refuses_to_finish_a_different_exercise(stocked, run):
     assert "le freak is running" in result.output
 
 
+# @openspec command-line#discarded
 def test_a_false_start_is_discarded(stocked, run):
     run("start", "le freak")
 
@@ -289,6 +310,7 @@ def test_a_false_start_is_discarded(stocked, run):
 # --- the module is the unit --------------------------------------------------
 
 
+# @openspec command-line#modules
 def test_module_list_shows_each_queue_on_its_own(stocked, run):
     run("module", "add", "SLAP", "--log-group", "TECHNIQUE")
     run("add", "SLAP", "Stomp!", "--due", YESTERDAY.isoformat())
@@ -301,6 +323,7 @@ def test_module_list_shows_each_queue_on_its_own(stocked, run):
     assert "SLAP" in slap and "1 row" in slap
 
 
+# @openspec command-line#overdue-first
 def test_next_without_a_module_is_grouped_by_module(stocked, run):
     run("module", "add", "SLAP", "--log-group", "TECHNIQUE")
     run("add", "SLAP", "Stomp!", "--due", YESTERDAY.isoformat())
@@ -313,6 +336,7 @@ def test_next_without_a_module_is_grouped_by_module(stocked, run):
     assert "SONGS/le freak" not in result.output
 
 
+# @openspec command-line#modules
 def test_module_show_lists_the_whole_queue_due_or_not(stocked, run):
     result = run("module", "show", "SONGS")
 
@@ -322,6 +346,7 @@ def test_module_show_lists_the_whole_queue_due_or_not(stocked, run):
     assert "REPERTOIRE" in result.output
 
 
+# @openspec command-line#modules
 def test_module_edit_retags_and_renames(stocked, run):
     assert run("module", "edit", "SONGS", "--log-group", "TUNES").exit_code == 0
     assert run("module", "rename", "SONGS", "REPERTOIRE").exit_code == 0
@@ -331,6 +356,7 @@ def test_module_edit_retags_and_renames(stocked, run):
     assert "SONGS" not in listed
 
 
+# @openspec command-line#modules
 def test_module_archive_takes_the_whole_queue_out_and_restore_brings_it_back(
     stocked, run
 ):
@@ -341,6 +367,7 @@ def test_module_archive_takes_the_whole_queue_out_and_restore_brings_it_back(
     assert "le freak" in run("next").output
 
 
+# @openspec command-line#refusal
 def test_module_delete_refuses_while_it_has_rows(stocked, run):
     result = run("module", "delete", "SONGS")
 
@@ -350,6 +377,7 @@ def test_module_delete_refuses_while_it_has_rows(stocked, run):
     assert "SONGS" not in run("module", "list").output
 
 
+# @openspec command-line#exercises
 def test_a_row_can_be_edited_archived_and_deleted(stocked, run):
     assert (
         run("edit", "espresso", "--name", "Espresso", "--speed", "72%").exit_code == 0
@@ -364,6 +392,7 @@ def test_a_row_can_be_edited_archived_and_deleted(stocked, run):
     assert "Espresso" not in run("module", "show", "SONGS").output
 
 
+# @openspec command-line#move
 def test_a_row_moves_to_another_module(stocked, run):
     run("module", "add", "SLAP", "--log-group", "TECHNIQUE")
 
@@ -374,6 +403,7 @@ def test_a_row_moves_to_another_module(stocked, run):
     assert "espresso" not in run("module", "show", "SONGS").output
 
 
+# @openspec command-line#move
 def test_several_rows_move_in_one_go(stocked, run):
     run("module", "add", "SLAP", "--log-group", "TECHNIQUE")
 
@@ -385,6 +415,7 @@ def test_several_rows_move_in_one_go(stocked, run):
     assert "love me jeje" in shown
 
 
+# @openspec command-line#move
 def test_a_moved_row_keeps_its_schedule(stocked, run):
     run("module", "add", "SLAP", "--log-group", "TECHNIQUE")
     run("done", "le freak")
@@ -414,6 +445,7 @@ def test_a_name_the_target_already_uses_is_a_message(stocked, run):
     assert "espresso" in run("module", "show", "SONGS").output
 
 
+# @openspec command-line#refusal
 def test_a_row_in_the_log_is_not_deleted(stocked, run):
     run("done", "le freak")
 
@@ -437,6 +469,7 @@ def uvicorn_run(monkeypatch):
     return calls
 
 
+# @openspec browser-app#served
 def test_serve_runs_the_app_over_the_named_database(run, uvicorn_run, tmp_path):
     result = run("serve", "--no-browser")
 
@@ -446,6 +479,7 @@ def test_serve_runs_the_app_over_the_named_database(run, uvicorn_run, tmp_path):
     assert (kwargs["host"], kwargs["port"]) == ("127.0.0.1", 8567)
 
 
+# @openspec browser-app#served
 def test_serve_opens_a_browser_unless_told_not_to(run, uvicorn_run, monkeypatch):
     opened = []
     monkeypatch.setattr("webbrowser.open", opened.append)
@@ -457,6 +491,7 @@ def test_serve_opens_a_browser_unless_told_not_to(run, uvicorn_run, monkeypatch)
     assert opened == ["http://127.0.0.1:9001/"]
 
 
+# @openspec browser-app#requests-logged
 def test_serve_logs_every_request(run, uvicorn_run):
     """At `warning` uvicorn drops the access log, so a save left no trace."""
     run("serve", "--no-browser")
@@ -465,6 +500,7 @@ def test_serve_logs_every_request(run, uvicorn_run):
     assert kwargs["log_level"] == "info"
 
 
+# @openspec browser-app#served
 def test_serve_says_which_database_it_writes_to(run, uvicorn_run, tmp_path):
     result = run("serve", "--no-browser")
 
@@ -488,7 +524,7 @@ def test_subcommands_take_the_short_help_too(run):
     assert "close the line" in result.output
 
 
-# practice loop: a script file rendered from the terminal (Phase 11, step 7)
+# practice loop: a script file rendered from the terminal
 
 
 def _snippet(folder, name: str, seconds: float = 4.0):
@@ -520,6 +556,7 @@ def loop_files(tmp_path, monkeypatch):
     return tmp_path, script, bass, drums, markers
 
 
+# @openspec loops#rendered
 def test_loop_renders_a_script_file(run, loop_files):
     folder, script, bass, drums, markers = loop_files
     script.write_text("repeat 2:\n    [BAR1:BAR2]\n    [BAR1:BAR2] bass=0\n")
@@ -543,6 +580,7 @@ def test_loop_renders_a_script_file(run, loop_files):
     assert str(out) in result.output
 
 
+# @openspec loops#rendered
 def test_loop_writes_where_it_is_told(run, loop_files):
     folder, script, bass, _, markers = loop_files
     script.write_text("[BAR1]")
@@ -563,6 +601,7 @@ def test_loop_writes_where_it_is_told(run, loop_files):
     assert out.is_file()
 
 
+# @openspec loops#script-error
 def test_loop_reports_a_script_error_with_its_place(run, loop_files):
     _, script, bass, _, markers = loop_files
     script.write_text("[BAR1]\n[BAR9]\n")
@@ -573,6 +612,7 @@ def test_loop_reports_a_script_error_with_its_place(run, loop_files):
     assert "verse.loop, line 2, column 2: no bar called BAR9" in result.output
 
 
+# @openspec loops#whole-file
 def test_loop_with_whole_files_reads_marker_times_as_the_files_own(run, loop_files):
     folder, script, bass, _, _ = loop_files
     markers = _markers(folder, 1.0, 2.0, 3.0)  # 1 s into a 4 s file
@@ -592,6 +632,7 @@ def test_loop_with_whole_files_reads_marker_times_as_the_files_own(run, loop_fil
     assert len(AudioSegment.from_file(folder / "verse.wav")) == 3000
 
 
+# @openspec loops#no-audio
 def test_loop_needs_audio(run, loop_files):
     _, script, _, _, markers = loop_files
     script.write_text("[BAR1]")

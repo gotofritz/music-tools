@@ -1,12 +1,10 @@
 """Every pattern and drill the retired `loop` CLI had, written as a loop script.
 
-Step 7 of docs/plans/11-loop-script.md. `fixtures/cli_parity.json` is what the
-CLI itself produced over `d51.txt` before it was removed — its spans, repeats
-expanded, as (start, end, silent) — so these tests hold the scripts to the
-CLI's own output, not to a re-reading of it. Runs of contiguous spans with the
-same silence are merged on both sides before comparing: `[1][2]` and `[1-3]`
-are the same audio, cut differently.
-"""
+`fixtures/cli_parity.json` is what the CLI itself produced over `d51.txt` before it was
+removed — its spans, repeats expanded, as (start, end, silent) — so these tests hold the
+scripts to the CLI's own output, not to a re-reading of it. Runs of contiguous spans
+with the same silence are merged on both sides before comparing: `[1][2]` and `[1-3]`
+are the same audio, cut differently."""
 
 import json
 from pathlib import Path
@@ -127,10 +125,12 @@ def score() -> Score:
     return Score.build(parse_markers(FIXTURES / "d51.txt"), 8.0)
 
 
+# @openspec loop-scripts#same-spans
 def test_every_recorded_case_has_a_script():
     assert set(SCRIPTS) == set(EXPECTED)
 
 
+# @openspec loop-scripts#same-spans
 @pytest.mark.parametrize("case", sorted(SCRIPTS))
 def test_the_script_plays_what_the_cli_played(score, case):
     timeline = compile_script(SCRIPTS[case], score=score, tracks=("audio",))
