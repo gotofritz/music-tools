@@ -17,6 +17,7 @@ _PATTERNS = [
     # A name may carry `{…}` arithmetic on loop variables: `B{5-n}`.
     ("NAME", r"[A-Za-z_](?:[A-Za-z0-9_.]|\{[^}\n]*\})*"),
     ("PUNCT", r"\.\.|[\[\]:*=,]"),
+    ("BRACE", r"\{[^}\n]*\}"),  # a loop bound worked out from an outer loop
     ("SPACE", r"[ \t]+"),
     ("COMMENT", r"#.*"),
 ]
@@ -26,7 +27,7 @@ _NUMBER = re.compile(r"([+-]?\d+(?:\.\d+)?)(%|dB|ms|m|s)?$")
 
 @dataclass(frozen=True)
 class Token:
-    kind: str  # NAME STRING NUMBER PUNCT NEWLINE INDENT DEDENT EOF
+    kind: str  # NAME STRING NUMBER PUNCT BRACE NEWLINE INDENT DEDENT EOF
     text: str
     line: int
     column: int

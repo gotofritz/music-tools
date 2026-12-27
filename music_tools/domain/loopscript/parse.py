@@ -7,13 +7,14 @@ whether BAR19 exists, or a track is called piano, is `compile`'s question.
     script    := header* statement*
     header    := 'speed' NUMBER | 'pitch' NUMBER | 'tracks' NAME (',' NAME)*
     statement := 'let' NAME '=' range
-               | 'repeat' (count | NAME 'in' NUMBER '..' NUMBER) ':' block
+               | 'repeat' (count | NAME 'in' bound '..' bound) ':' block
                | (range | NAME) word* (NEWLINE INDENT lane+ DEDENT)?
     word      := '*' count | 'silent' | ('mute' | 'solo') NAME (',' NAME)*
                | NAME '=' level
     lane      := NAME ('each' 'bar')? ':' (range '=' level)+
     range     := '[' address (':' address)? ']'
     address   := NAME | STRING     # a NAME may hold {…}: B{5-n}
+    bound     := NUMBER | BRACE    # {5-w}: worked out from an outer loop
 """
 
 from dataclasses import dataclass, field
@@ -139,11 +140,17 @@ class Let:
 
 @dataclass(frozen=True)
 class Variable:
-    """`repeat n in 1..4`: the name, and the values it takes, in order."""
+    """`repeat n in 1..4`: the name, and the bounds it counts between.
+
+    A bound is a whole number as written, or `{…}` arithmetic on the loops
+    around it, worked out each time the loop starts.
+    """
 
     name: str
-    values: list[int]
+    first: str
+    last: str
     where: Where
+    bounds: tuple[Where, Where]
 
 
 @dataclass(frozen=True)
@@ -287,7 +294,7 @@ class _Parser:
         count: Count | Variable
         if self.looking_at("NAME"):
             count = self.variable()
-            said = f"repeat {count.name} in {count.values[0]}..{count.values[-1]}"
+            said = f"repeat {count.name} in {count.first}..{count.last}"
         else:
             count = self.count("repeat")
             said = f"repeat {count.text}"
@@ -303,22 +310,27 @@ class _Parser:
     def variable(self) -> Variable:
         token = self.take()
         self.expect("NAME", "in", after=f"repeat {token.text}")
-        first = self.whole()
+        first, at_first = self.bound()
         self.expect("PUNCT", "..", after=f"repeat {token.text} in {first}")
-        last = self.whole()
-        step = 1 if last >= first else -1
+        last, at_last = self.bound()
         return Variable(
             token.text,
-            list(range(first, last + step, step)),
+            first,
+            last,
             Where(token.line, token.column),
+            (at_first, at_last),
         )
 
-    def whole(self) -> int:
+    def bound(self) -> tuple[str, Where]:
         token = self.token
+        where = Where(token.line, token.column)
+        if token.kind == "BRACE":
+            self.take()
+            return token.text, where
         if token.kind != "NUMBER" or token.unit or token.value != int(token.value):
             raise self.fail(f"a loop runs between whole numbers, not {token.text}")
         self.take()
-        return int(token.value)
+        return str(int(token.value)), where
 
     def count(self, after: str) -> Count:
         token = self.token
