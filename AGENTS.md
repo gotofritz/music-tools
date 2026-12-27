@@ -1,5 +1,10 @@
 # AGENTS.md
 
+@.agents/rules/common.md
+@.agents/rules/tdd.md
+@.agents/rules/openspec.md
+@.agents/rules/python.md
+
 ## Read First
 
 - `README.md` — project overview
@@ -152,4 +157,3 @@ source .venv/bin/activate
 - Pre-commit enabled
 - CI via GitHub Actions
 - All checks must pass before merge Project Info
-
