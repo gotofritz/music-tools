@@ -3,16 +3,17 @@
 This guide is for playing, not programming. It assumes you can open a
 Terminal window and type into it, and nothing else.
 
-There are two tools, and they are heading towards being one:
+There are two halves, and they are heading towards being one:
 
 - **`practice`** keeps track of *what* to play — every exercise, how fast you
   are playing it, when you last did it, and when it comes back. It is the
   spreadsheet, as a program. It has two doors into the same file: the commands
   below, and a page in your browser (`practice serve`, further down).
-- **`loop`** builds the practice track itself: a passage over and over with
-  bits of it replaced by silence.
+- **Loops** build the practice track itself: a passage over and over with
+  bits of it — a bar, a beat, a track — taken out. A loop is a short script,
+  written on the loops page or run with `practice loop`.
 
-Part 1 below is `practice`. Part 2 is `loop`. Read whichever you need.
+Part 1 below is keeping track. Part 2 is loops. Read whichever you need.
 
 Ask a developer to do the one-off setup in [README.md](../README.md#setup)
 first.
@@ -544,30 +545,30 @@ read in a diff.
 
 # Part 2 — Building a practice track
 
-## What the tool does
+## What a loop is for
 
 You have a tricky four bars. You can play them slowly. You cannot play them
 in time, and you cannot play them without looking.
 
-`loop` takes a short piece of audio and builds a practice track from it: the
-same passage, over and over, with bits of it replaced by silence. The silence
-is the point. Where the recording stops, you keep playing, and the next time
-it comes back in you find out whether you were still in the right place.
+A loop is the same passage, over and over, with bits of it taken out — a
+bar, a beat, one track of a set. The silence is the point. Where the
+recording stops, you keep playing, and the next time it comes back in you
+find out whether you were still in the right place. Nothing is stretched:
+silence is exactly as long as the audio it replaces, so the pulse never moves.
 
-Nothing is stretched or slowed down. Silence is exactly as long as the audio
-it replaces, so the pulse never moves.
+A loop is written as a short **script**. The loops page (Part 1, "Loops,
+written as scripts") is the easy way in: it checks the script as you type and
+plays the result. This part is the same thing from Terminal, with the whole
+language and a recipe for every drill the old `loop` command had.
 
 ## What you need
 
-- **A snippet.** A few seconds of the tune, cut out as a `.wav` or `.mp3`.
-- **A marker file** (optional, but it is what makes everything below work).
-  This is a text file exported from
+- **The audio.** A snippet of the tune, or the whole tune, as `.wav` or
+  `.mp3` — or up to four stems of it.
+- **A marker file**, exported from
   [Transcribe!](https://www.seventhstring.com/xscribe/overview.html), saying
-  where each bar and each beat falls in your snippet.
-- **A settings file.** A short text file, ending in `.yml`, where you say
-  what you want. This guide is mostly about writing that.
-
-After the one-off setup you only ever type one command.
+  where each bar and each beat falls.
+- **A script.** A short text file, say `verse.loop`, saying what to play.
 
 ## Marking up the snippet
 
@@ -576,12 +577,12 @@ beat. Then **File → Export markers** to a `.txt` file next to your audio.
 
 Three things are worth knowing:
 
-- **Mark the pickup.** The tool lines the first bar up with the very start of
+- **Mark the pickup.** A loop lines the first bar up with the very start of
   the snippet. Any audio *before* your first marker cannot be reached, and it
   pushes everything else out of place. If your snippet starts on an upbeat,
   put a marker on that upbeat.
 - **A short first bar is a pickup.** If the first bar has fewer beats than the
-  rest, the tool treats it as an upbeat rather than a bar, and calls it bar
+  rest, it is treated as an upbeat rather than a bar, and calls it bar
   **0**. Bar **1** is still the first full bar. Beat markers before your first
   barline count as that pickup too, so a snippet that starts mid-bar needs no
   barline of its own on the upbeat.
@@ -589,209 +590,133 @@ Three things are worth knowing:
   dropped a marker on the closing barline, it closes the last bar and is never
   played, and you can end a span on it. It does not cut the snippet short: a
   marker dropped by hand sits a little before the audio stops, and that tail
-  is played as the end of the last bar. The tool says how long it is, and
-  warns when it is longer than a beat — that means your markers cover less
-  than your audio.
+  is played as the end of the last bar. 
 
 You can name markers whatever you like — `A1`, `D51`, `CHORUS`. Those names
-become the names you use below.
+become names a script can use: `[CHORUS]`.
 
-## Writing the settings file
+## Writing a script
 
-Make a file called something like `practice.yml`, in the same folder as your
-audio, and put this in it:
+A script is a list of **passages**, played top to bottom. A passage is a
+range of the tune in square brackets:
 
-```yaml
-snippet: I Want You Back - loop 1.wav
-marker_file: I Want You Back - loop 1.txt
-output: I Want You Back - practice 1.wav
-
-sections:
-  - name: The whole thing, twice
-    repeat: 2
-    bars: "1111"
+```
+[BAR2:BAR6] * 8          bars 2 to 6, the end of bar 6 included, eight times
+[BAR2:BAR8] * 2m         as many whole passes as fill two minutes (or 90s)
+[BAR3] silent            bar 3's length of silence
+[BAR2.B1:BAR2.B3]        beats 1 to 3 of bar 2
+[START:CHORUS]           from the top to the marker named CHORUS
+[CHORUS:END]             from CHORUS to the end
 ```
 
-Read that as: take this snippet, take these markers, and write the result to
-that file. Then play one **section**: all four bars, twice through.
+A bar or beat is a stretch of time, so a range runs from the start of the
+first to the end of the last; a named cue (a text block) is a point. A bar
+can also be named by its label — `[A2]`, `[D51]` — and a label with spaces
+in quotes: `["big hit":END]`.
 
-If you keep everything in one folder, you can name the folder once at the top
-and then use only file names:
+With a set of stems, a passage can change how loud each track is, from 0 to
+100 (or in dB, like `-6dB`). A track is called by its name in the set, or its
+file name without the extension, or `t1`, `t2`…; `all` is every track:
 
-```yaml
-root: ~/Music/Jacksons 5
-snippet: I Want You Back - loop 1.wav
+```
+[BAR2:BAR8] bass=0       one pass without the bass
+[BAR2:BAR8] solo drums   one pass with only the drums
+[BAR2:BAR8] mute keys, click
 ```
 
-## Sections
+A track a passage does not mention plays as it is. A line indented under a
+passage sets one track over **part** of it — some bars, or the same beats of
+every bar:
 
-The file is a list of sections, played one after another, top to bottom. Each
-section says how many times to `repeat` it, and gives a **pattern**.
-
-There are four kinds of pattern, and each section uses exactly one.
-
-### `sequence` — one character per pass
-
-```yaml
-  - name: Play it, imagine it, play it
-    repeat: 1
-    sequence: "1x1x"
+```
+[BAR1:BAR4]
+    bass: [BAR4]=0               the bass drops out for bar 4
+    all each bar: [B3:B4]=0      everything stops on beats 3 and 4 of every bar
 ```
 
-`1` plays the whole snippet. `x` replaces the whole snippet with silence of
-the same length. So this is: play, silence, play, silence.
+To save typing, name a range with `let`, and repeat a group of lines with
+`repeat`; `repeat n in 1..4` counts, and `{…}` works a sum out inside a name:
 
-### `bars` — one character per bar
-
-```yaml
-  - name: Lose the last bar
-    repeat: 4
-    bars: "111x"
+```
+let verse = [BAR2:BAR8]
+repeat 8:
+    verse
+    verse bass=0
+repeat n in 1..4:
+    [BAR2:BAR8]  drums=100
+        bass each bar: [B1:B{5-n}]=100  [B{6-n}:B4]=0
 ```
 
-One character per bar of your snippet, in order. Four bars, four characters.
+The last one plays the bass on all four beats of every bar, then beats 1–3,
+then 1–2, then beat 1 alone. At the top of a script, `speed 80%` slows the
+whole loop down at the same pitch, and `pitch -2` moves it in semitones. A
+set of more than four tracks starts with `tracks bass, drums, keys, click`,
+naming the four the loop uses. `#` starts a comment.
 
-### `beats` — one character per beat
+`config/example.loop` is a real one, thinning a four-bar passage out a beat
+at a time.
 
-```yaml
-  - name: Lose the end of every bar
-    repeat: 4
-    beats: "1111 1111 1111 11xx"
+## Drills, as scripts
+
+The old `loop` command had named drills. Each one is a few lines of script,
+here over a four-bar phrase with bar 1 kept and the rest drilled (the old
+`keep: 1`), the plain phrase before each step (`reference: 1`) and each
+drilled pass twice (`repeat: 2`):
+
+| Drill | What it does | As a script |
+| --- | --- | --- |
+| `each` | one bar at a time | `repeat k in 2..4:` then `[BAR1:BAR4]` and `[BAR1:BAR4] * 2` with `all: [BAR{k}]=0` under it |
+| `head` | a growing hole after bar 1 | the same, `repeat w in 1..3:` and `all: [BAR2:BAR{1+w}]=0` |
+| `tail` | a growing hole at the end | `repeat w in 1..3:` and `all: [BAR{5-w}:BAR4]=0` |
+| `build` | the phrase growing back | `repeat w in 3..1:` and `all: [BAR{5-w}:BAR4]=0` |
+| `widen` | a hole that slides, widens, slides | `repeat w in 1..3:`, inside it `repeat s in 2..{5-w}:`, and `all: [BAR{s}:BAR{s+w-1}]=0` |
+| `solo` | each bar alone | `repeat k in 1..4:`, `[BAR1:BAR4] silent * 2` with `all: [BAR{k}]=100` under it |
+
+Written out, `each` is:
+
+```
+repeat k in 2..4:
+    [BAR1:BAR4]
+    [BAR1:BAR4] * 2
+        all: [BAR{k}]=0
 ```
 
-One character per beat. Spaces are ignored, so group them by bar to keep them
-readable. This is the one that gets you playing through the gaps.
-
-### `markers` — pick out any span you like
-
-The first three chop the snippet up on a grid. `markers` lets you say
-"from here to there", in any order, as many times as you want:
-
-```yaml
-  - name: Drill bar 1, then run into bar 3
-    repeat: 3
-    markers: "[1-2][1-2][1-2] [JOHN-3]"
-```
-
-Each `[...]` is one span. What can go inside:
-
-| Written | Means |
-| --- | --- |
-| `[4]` | bar 4 |
-| `[D51]` | the bar or beat you named D51 |
-| `[1.4]` | bar 1, beat 4 |
-| `[JOHN]` | the text block you called JOHN |
-| `[1-3]` | from bar 1 up to where bar 3 starts |
-| `[1.4-3]` | from bar 1 beat 4 up to bar 3 |
-| `[4-END]` | bar 4 through to the end of the snippet |
-| `[4-93]` | bar 4 up to the closing barline, stopping short of its tail |
-| `[4x]` | bar 4, silent |
-
-Four rules cover the rest:
-
-- **An end is where the named thing begins.** `[1-3]` is bars 1 and 2. Bar 3
-  is where it stops, not something it includes.
-- **A span with no end of its own runs to wherever the next one starts**, or
-  to the end of the snippet if nothing follows. That is what lets
-  `[1.1][UP1][UP2]` cut the snippet into three consecutive pieces.
-- **To repeat or reorder, give each span its own end.** `[1][1]` is two spans
-  of nothing, because the first is closed by the second. `[1-2][1-2]` is bar 1
-  played twice.
-- **`END` always means the end of the snippet**, wherever you write it.
-- **A mark past the end of the snippet can close a span, but not open one.**
-  Cut a loop on a barline and the hit just after it is still in the marker
-  file. `[M6-M7]` is fine — it stops where the audio does. `[M7]` on its own
-  has no audio in front of it, so it is skipped, with a warning naming it,
-  and the rest of the pattern plays as written.
-
-A trailing `x` silences a span — unless a bar really is *called* `D51x`, in
-which case `[D51x]` plays it. Names win.
-
-## Drills
-
-A **drill** is one line that stands for a whole run of sections. You name the
-regions of the phrase, and the tool takes them away one at a time:
-
-```yaml
-  - name: heaven
-    drill: "[START][M1.1][M2.1][M3.1-END]"
-    steps: [widen, solo]
-    reference: 1
-    repeat: 3
-    keep: 1
-```
-
-With four regions called A, B, C and D, and `keep: 1` holding A:
-
-| Step | What it does |
-| --- | --- |
-| `each` | one region at a time: Bx, then Cx, then Dx |
-| `head` | a growing head: Bx, then BxCx, then BxCxDx |
-| `tail` | a growing tail: Dx, then CxDx, then BxCxDx |
-| `build` | a shrinking tail, so the phrase grows back a region at a time |
-| `widen` | a window that slides along, widens by one, and slides again |
-| `solo` | each region in turn as the only one still sounding |
-
-The other settings:
-
-- `steps` — which drills to run, in the order given. The default is
-  `[widen, solo]`.
-- `keep` — how many regions at the front to leave alone, so you always get a
-  run-up. `keep: 0` lets the silence reach everything, so `tail` finishes on
-  total silence.
-- `repeat` — how many times each silenced version is played.
-- `reference` — how many times the plain, unsilenced phrase is played before
-  each step, so you hear what you are aiming at.
-- `cycle` — how many times the regions are laid down to make one pass. With
-  `cycle: 2` the phrase keeps turning while the hole moves through it, so you
-  hear the silence in time rather than as a gap.
-
-To see exactly what a drill will produce before you commit to it, run it with
-`--expand` (below). It prints the sections the drill stands for and stops. You
-can paste those back in its place and edit them by hand.
+Change the numbers to drill beats instead of bars, two bars at a time, or
+anything the named drills never offered.
 
 ## Running it
 
 Open Terminal, go to the project folder, and run:
 
 ```bash
-uv run loop ~/Music/Jacksons\ 5/practice.yml
+uv run practice loop verse.loop --audio "loop 1.wav" --markers "loop 1.txt"
 ```
 
-Or, to see what a drill stands for without building any audio:
-
-```bash
-uv run loop --expand ~/Music/Jacksons\ 5/practice.yml
-```
-
-It prints what it found in your marker file — the bars, the beats, the text
-blocks — and then what it is doing for each section. On a Mac it opens the
-result in Transcribe! when it is done. On anything else that very last step
-fails with a "no such file" — the practice file has already been written by
-then, so ignore it.
+Give `--audio` once per track for a set. It writes `verse.wav` beside the
+script (or wherever `-o` says), and prints the tracks, how many passes and
+how long. Markers exported against a snippet assume the snippet starts at the
+first marker, as Transcribe! cuts one; if the markers' times are the audio
+file's own — the whole tune, marked up — add `--whole`.
 
 ## When it complains
 
-The messages are meant to be read. A few common ones:
+Every message starts with the line and column it is about, and is meant to
+be read:
 
-- **"no such bar, beat or text block: X"** — you named something that is not
-  in the marker file. The end of the message names exactly the part that did
-  not resolve. Scroll up: the tool prints the whole score as it read it, with
-  every address you *can* use.
-- **"X has 3 beats, expected 4"** — a bar in the middle of the snippet has an
-  odd number of beat markers. Usually a missed or a doubled tap. The tool
-  prints the beat times so you can see which. It is a warning, not an error.
-- **"has nowhere to run"** — a span is closed by the one after it, and the one
-  after it starts earlier. Either put the spans in time order, or give this
-  one an end of its own.
-- **"Skipped [M7]: past the end of the score"** — a warning, not an error. The
-  block is written after the snippet stops, so that one span is dropped and
-  everything else plays. Re-export the snippet a little longer if you meant to
-  include it. Where a pattern has nothing else in it, it is an error instead.
+- **"no bar called BAR19; the score has BAR1–BAR16"** — the script names a
+  bar the markers do not have; the message says which bars there are.
+- **"no track called piano; this set has bass, drums"** — likewise for tracks.
+- **"UP1 is a point, not a span"** — a cue on its own is a moment, not a
+  stretch of time; give the range an end, like `[UP1:END]`.
+- **"[BAR6:BAR2] ends before it starts, so it plays nothing"** — a warning,
+  not an error; the rest of the loop plays.
+- **"… is for the whole passage, so it goes on the passage's own line"** —
+  `bass=0` indented under a passage; move it up onto the passage's line.
 - **"Markers run past the end of the snippet"** — the marker file and the
-  audio are not the same passage.
-- **"beats has 16 characters but the markers define 15 beats"** — count them
-  again; the message tells you the shape it expected.
+  audio are not the same passage, or the markers are the whole tune's and
+  `--whole` is missing.
 
 An error never leaves a half-written file behind. Fix the line it names and
 run it again.
+
+`uv run loop`, the old command, now only says where it went.
