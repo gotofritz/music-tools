@@ -1,0 +1,446 @@
+"""The loop script language: text in, a timeline of clips out.
+
+Step 3 of docs/plans/11-loop-script.md. No database and no audio: a score is
+built straight from marker entries, and a timeline is plain data.
+"""
+
+import math
+
+import pytest
+
+from music_tools.domain.loopscript import (
+    Clip,
+    ScriptError,
+    compile_script,
+    parse,
+)
+from music_tools.loop import Score
+
+BEAT = 0.5  # seconds; four beats to a bar, so a bar is 2 s
+BARS = 8
+
+
+def entries() -> list[tuple[float, str, str]]:
+    """Eight bars of four beats from 10 s in, bar 3 called VERSE, two cues."""
+    out: list[tuple[float, str, str]] = []
+    for bar in range(BARS):
+        at = 10.0 + bar * 4 * BEAT
+        out.append((at, "measure", "VERSE" if bar == 2 else ""))
+        out.extend((at + beat * BEAT, "beat", "") for beat in range(1, 4))
+    out.append((15.25, "textblock", "UP1"))
+    out.append((16.0, "textblock", "UP2"))
+    return sorted(out)
+
+
+@pytest.fixture
+def score() -> Score:
+    return Score.build(entries(), BARS * 4 * BEAT)
+
+
+@pytest.fixture
+def run(score):
+    def compile_(source: str, *, tracks=("bass", "drums"), target_bpm=None):
+        return compile_script(source, score=score, tracks=tracks, target_bpm=target_bpm)
+
+    return compile_
+
+
+def spans(timeline) -> list[tuple[float, float]]:
+    return [(clip.start, clip.end) for clip in timeline.clips]
+
+
+def levels(timeline) -> list[tuple[float | None, ...]]:
+    return [clip.levels for clip in timeline.clips]
+
+
+def error(run, source: str, **kwargs) -> str:
+    with pytest.raises(ScriptError) as raised:
+        run(source, **kwargs)
+    return str(raised.value)
+
+
+# Addresses and ranges
+
+
+def test_a_range_runs_from_the_start_of_one_bar_to_the_end_of_another(run):
+    assert spans(run("[BAR2:BAR6]")) == [(2.0, 12.0)]
+
+
+def test_a_single_bar_is_the_same_as_its_first_to_last_beat(run):
+    assert spans(run("[BAR2]")) == spans(run("[BAR2.B1:BAR2.B4]")) == [(2.0, 4.0)]
+
+
+def test_a_beat_range_inside_a_bar(run):
+    assert spans(run("[BAR2.B2:BAR2.B3]")) == [(2.5, 3.5)]
+
+
+def test_a_bar_can_be_called_by_its_label_in_any_case(run):
+    assert spans(run("[VERSE]")) == spans(run("[verse]")) == [(4.0, 6.0)]
+
+
+def test_a_cue_is_a_point_and_names_itself_at_either_end(run):
+    assert spans(run("[START:UP1]")) == [(0.0, 5.25)]
+    assert spans(run("[UP1:UP2]")) == [(5.25, 6.0)]
+    assert spans(run("[BAR7:END]")) == [(12.0, 16.0)]
+
+
+def test_a_quoted_label_may_hold_spaces(score):
+    spaced = sorted([*entries(), (17.0, "textblock", "big hit")])
+    timeline = compile_script(
+        '["big hit":END]',
+        score=Score.build(spaced, BARS * 4 * BEAT),
+        tracks=("bass",),
+    )
+
+    assert spans(timeline) == [(7.0, 16.0)]
+
+
+def test_an_empty_range_plays_nothing_and_says_so(run):
+    timeline = run("[BAR6:BAR2]\n[BAR1]")
+
+    assert spans(timeline) == [(0.0, 2.0)]
+    assert timeline.warnings == [
+        "line 1: [BAR6:BAR2] ends before it starts, so it plays nothing"
+    ]
+
+
+# Repeats
+
+
+def test_a_passage_repeated_a_number_of_times(run):
+    timeline = run("[BAR2:BAR6] * 8")
+
+    assert spans(timeline) == [(2.0, 12.0)] * 8
+    assert timeline.duration == pytest.approx(80.0)
+
+
+def test_a_passage_repeated_for_a_duration_never_stops_mid_pass(run):
+    timeline = run("[BAR2:BAR8] * 2m")  # 14 s a pass
+
+    assert len(timeline.clips) == math.ceil(120 / 14)
+    assert len(run("[BAR2:BAR8] * 90s").clips) == math.ceil(90 / 14)
+    assert len(run("[BAR2:BAR8] * 1.5m").clips) == math.ceil(90 / 14)
+
+
+def test_a_block_repeats_a_sequence(run):
+    timeline = run(
+        "repeat 8:\n"
+        "    [BAR2:BAR8]  bass=100 drums=100\n"
+        "    [BAR2:BAR8]  bass=0   drums=100\n"
+    )
+
+    assert spans(timeline) == [(2.0, 16.0)] * 16
+    assert levels(timeline) == [(1.0, 1.0), (0.0, 1.0)] * 8
+
+
+def test_a_block_can_repeat_for_a_duration(run):
+    timeline = run("repeat 1m:\n    [BAR1]\n    [BAR2] silent\n")  # 4 s a pass
+
+    assert len(timeline.clips) == 2 * 15
+
+
+def test_blocks_nest(run):
+    timeline = run("repeat 2:\n    [BAR1]\n    repeat 3:\n        [BAR2]\n")
+
+    assert spans(timeline) == ([(0.0, 2.0)] + [(2.0, 4.0)] * 3) * 2
+
+
+def test_statements_play_top_to_bottom(run):
+    timeline = run("[BAR1]\n[BAR3] * 2\n[BAR2]")
+
+    assert spans(timeline) == [(0.0, 2.0), (4.0, 6.0), (4.0, 6.0), (2.0, 4.0)]
+
+
+def test_comments_and_blank_lines_are_ignored(run):
+    timeline = run("# warm up\n\n[BAR1]   # the pickup\n\n")
+
+    assert spans(timeline) == [(0.0, 2.0)]
+
+
+def test_a_named_range(run):
+    timeline = run("let verse = [BAR2:BAR8]\nverse * 2\nverse bass=0")
+
+    assert spans(timeline) == [(2.0, 16.0)] * 3
+    assert levels(timeline)[-1] == (0.0, None)
+
+
+# Levels
+
+
+def test_a_track_not_named_plays_the_mixers_level(run):
+    assert levels(run("[BAR1]")) == [(None, None)]
+
+
+def test_a_level_is_a_percentage_or_decibels(run):
+    timeline = run("[BAR1] bass=50 drums=-6dB")
+
+    bass, drums = timeline.clips[0].levels
+    assert bass == pytest.approx(0.5)
+    assert drums == pytest.approx(10 ** (-6 / 20))
+
+
+def test_tracks_are_named_by_label_or_by_place(run):
+    assert levels(run("[BAR1] t2=0")) == levels(run("[BAR1] DRUMS=0")) == [(None, 0.0)]
+
+
+def test_silent_mute_and_solo_are_levels_in_words(run):
+    four = ("bass", "drums", "keys", "click")
+
+    assert levels(run("[BAR1] silent", tracks=four)) == [(0.0,) * 4]
+    assert levels(run("[BAR1] mute bass, keys", tracks=four)) == [
+        (0.0, None, 0.0, None)
+    ]
+    assert levels(run("[BAR1] solo drums", tracks=four)) == [(0.0, 1.0, 0.0, 0.0)]
+    assert levels(run("[BAR1] all=50", tracks=four)) == [(0.5,) * 4]
+
+
+def test_later_words_win_over_earlier_ones(run):
+    assert levels(run("[BAR1] silent drums=100")) == [(0.0, 1.0)]
+
+
+def test_a_silent_passage_still_takes_its_time(run):
+    timeline = run("[BAR1]\n[BAR2] silent\n[BAR3]")
+
+    assert timeline.duration == pytest.approx(6.0)
+    assert timeline.clips[1] == Clip(start=2.0, end=4.0, levels=(0.0, 0.0))
+
+
+# The header
+
+
+def test_speed_and_pitch_are_for_the_whole_loop(run):
+    timeline = run("speed 80%\npitch -2\n[BAR1]")
+
+    assert (timeline.speed, timeline.pitch) == (0.8, -2)
+
+
+def test_without_a_header_the_exercise_decides_the_speed(run):
+    timeline = run("[BAR1]")
+
+    assert (timeline.speed, timeline.pitch) == (None, 0)
+
+
+def test_a_bare_speed_is_bpm_against_the_exercises_target(run):
+    assert run("speed 88\n[BAR1]", target_bpm=110).speed == pytest.approx(0.8)
+
+
+def test_a_bigger_set_names_the_four_tracks_it_uses(run):
+    six = ("bass", "drums", "keys", "gtr", "vox", "click")
+
+    timeline = run("tracks bass, drums, vox, click\n[BAR1] bass=50", tracks=six)
+
+    assert timeline.tracks == six
+    assert levels(timeline) == [(0.5, None, 0.0, 0.0, None, None)]
+
+
+# Errors: line, column, and what was wrong, in the CLI's voice
+
+
+def test_an_unknown_bar_names_the_bars_there_are(run):
+    assert error(run, "[BAR1]\n[BAR19]") == (
+        "line 2, column 2: no bar called BAR19; the score has BAR1–BAR8"
+    )
+
+
+def test_an_unknown_beat(run):
+    assert error(run, "[BAR2.B5]") == (
+        "line 1, column 2: bar 2 has no beat 5; it has B1–B4"
+    )
+
+
+def test_an_unknown_name(run):
+    assert error(run, "[CHORUS]") == (
+        "line 1, column 2: no bar, beat or cue called CHORUS"
+    )
+
+
+def test_an_unknown_track_names_the_tracks_there_are(run):
+    assert error(run, "[BAR1] piano=0") == (
+        "line 1, column 8: no track called piano; this set has bass, drums"
+    )
+
+
+def test_a_cue_alone_is_a_point_not_a_range(run):
+    assert error(run, "[UP1]") == (
+        "line 1, column 2: UP1 is a point, not a span; give it an end, like [UP1:END]"
+    )
+
+
+def test_a_level_out_of_range(run):
+    assert error(run, "[BAR1] bass=150") == (
+        "line 1, column 13: a level runs from 0 to 100, not 150"
+    )
+
+
+def test_a_missing_colon_after_repeat(run):
+    assert error(run, "repeat 3\n    [BAR1]") == (
+        "line 1, column 9: expected ':' after repeat 3"
+    )
+
+
+def test_an_indent_with_nothing_to_belong_to(run):
+    assert error(run, "[BAR1]\n    [BAR2]") == (
+        "line 2, column 5: this line is indented, but nothing above it opens a block"
+    )
+
+
+def test_an_empty_block(run):
+    assert error(run, "repeat 2:\n[BAR1]") == (
+        "line 2, column 1: repeat 2 needs an indented block under it"
+    )
+
+
+def test_an_unknown_range_name(run):
+    assert error(run, "chorus * 2") == (
+        "line 1, column 1: chorus is not a range; name one with let chorus = [...]"
+    )
+
+
+def test_a_header_after_the_first_passage(run):
+    assert error(run, "[BAR1]\nspeed 80%") == (
+        "line 2, column 1: speed belongs at the top, before the first passage"
+    )
+
+
+def test_speed_and_pitch_out_of_range(run):
+    assert error(run, "speed 40%") == (
+        "line 1, column 7: a speed runs from 50% to 100%, not 40%"
+    )
+    assert error(run, "pitch 13") == (
+        "line 1, column 7: a pitch runs from -12 to +12 semitones, not 13"
+    )
+
+
+def test_a_bpm_speed_needs_a_target(run):
+    assert error(run, "speed 88") == (
+        "line 1, column 7: speed 88 is a BPM, and this exercise has no target "
+        "BPM; write a percentage, like speed 80%"
+    )
+
+
+def test_a_big_set_without_a_tracks_line(run):
+    six = ("bass", "drums", "keys", "gtr", "vox", "click")
+
+    assert error(run, "[BAR1]", tracks=six) == (
+        "line 1, column 1: this set has 6 tracks and a script uses 4 at most; "
+        "name them first, like: tracks bass, drums, keys, gtr"
+    )
+
+
+def test_a_duration_repeat_of_nothing(run):
+    assert error(run, "[BAR6:BAR2] * 2m") == (
+        "line 1, column 13: [BAR6:BAR2] plays nothing, so it cannot fill 2m"
+    )
+
+
+def test_a_stray_character(run):
+    assert error(run, "[BAR1] ; [BAR2]") == "line 1, column 8: unexpected ';'"
+
+
+def test_an_unclosed_range(run):
+    assert error(run, "[BAR1:BAR2") == "line 1, column 11: expected ']'"
+
+
+# The parse on its own
+
+
+def test_the_parse_needs_no_score():
+    script = parse("speed 80%\nlet v = [BAR2:BAR8]\nrepeat 2:\n    v bass=0\n")
+
+    assert script.speed is not None
+    assert len(script.body) == 2  # the let, then the repeat
+
+
+@pytest.mark.parametrize(
+    ("source", "message"),
+    [
+        (
+            "[BAR1] * 2 * 3",
+            "line 1, column 12: a passage repeats once; this one already has a count",
+        ),
+        (
+            "[BAR1] * 2.5",
+            "line 1, column 10: a count is a whole number from 1, not 2.5",
+        ),
+        ("[BAR1] * 0", "line 1, column 10: a count is a whole number from 1, not 0"),
+        (
+            "[BAR1] * 0m",
+            "line 1, column 10: a time to fill is more than nothing, not 0m",
+        ),
+        (
+            "[BAR1] * bass",
+            "line 1, column 10: expected a count, like 8, or a time, like 2m, after *",
+        ),
+        ("[BAR1] bass=3dB", "line 1, column 13: a level in dB is 0 or below, not 3dB"),
+        ("[BAR1] bass=loud", "line 1, column 13: expected a level, like 100 or -6dB"),
+        ("[BAR1] bass", "line 1, column 12: expected '=' after bass"),
+        ("[BAR1] 3", "line 1, column 8: unexpected '3'"),
+        ("[BAR1] mute 3", "line 1, column 13: expected a track's name"),
+        ("[]", "line 1, column 2: expected a bar, beat or cue"),
+        ("* 3", "line 1, column 1: unexpected '*'"),
+        ("let = [BAR1]", "line 1, column 5: expected a name after let"),
+        ("let v [BAR1]", "line 1, column 7: expected '=' after let v"),
+        ("let v = [BAR1] * 2", "line 1, column 16: unexpected '*'"),
+        ("speed fast", "line 1, column 7: expected a number after speed"),
+        ("speed 2m", "line 1, column 7: a speed is a percentage or a BPM, not 2m"),
+        (
+            "pitch 1.5",
+            "line 1, column 7: a pitch runs from -12 to +12 semitones, not 1.5",
+        ),
+        (
+            "repeat 2:\n        [BAR1]\n    [BAR2]",
+            "line 3, column 5: this line's indent matches no block above it",
+        ),
+    ],
+)
+def test_what_is_out_of_shape_says_where(run, source, message):
+    assert error(run, source) == message
+
+
+def test_a_tracks_line_names_four_at_most(run):
+    six = ("bass", "drums", "keys", "gtr", "vox", "click")
+
+    assert error(run, "tracks bass, drums, keys, gtr, vox\n[BAR1]", tracks=six) == (
+        "line 1, column 32: a script uses 4 tracks at most"
+    )
+
+
+def test_a_tracks_line_names_tracks_the_set_has(run):
+    assert error(run, "tracks bass, piano\n[BAR1]") == (
+        "line 1, column 14: no track called piano; this set has bass, drums"
+    )
+
+
+def test_a_track_left_out_of_the_tracks_line_cannot_be_set(run):
+    three = ("bass", "drums", "keys")
+
+    assert error(run, "tracks bass, drums\n[BAR1] keys=0", tracks=three) == (
+        "line 2, column 8: no track called keys; this set has bass, drums"
+    )
+
+
+def test_an_empty_script_is_an_empty_timeline(run):
+    timeline = run("# nothing yet\n")
+
+    assert (timeline.clips, timeline.duration) == ([], 0)
+
+
+def test_a_range_past_the_end_stops_at_the_end(score):
+    late = sorted([*entries(), (40.0, "textblock", "LATER")])
+    timeline = compile_script(
+        "[BAR8:LATER]", score=Score.build(late, BARS * 4 * BEAT), tracks=("bass",)
+    )
+
+    assert spans(timeline) == [(14.0, 16.0)]
+
+
+def test_a_beat_label_names_that_beat(score):
+    labelled = [
+        (at, kind, "and" if (kind, at) == ("beat", 12.5) else label)
+        for at, kind, label in entries()
+    ]
+    timeline = compile_script(
+        "[AND]", score=Score.build(labelled, BARS * 4 * BEAT), tracks=("bass",)
+    )
+
+    assert spans(timeline) == [(2.5, 3.0)]

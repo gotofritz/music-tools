@@ -702,6 +702,32 @@ The practice half raises `click.ClickException` only from `cli.py`; the domain
 raises plain Python exceptions (`UnknownExercise`, `MigrationError`) so a web
 layer can catch them without depending on click.
 
+### Loop scripts (Phase 11)
+
+`music_tools/domain/loopscript/` is the language that is replacing the YAML
+and the drills: text → `tokens` → `parse` (a `Script`, no score needed) →
+`compile_script(source, score=, tracks=, target_bpm=)` → a `Timeline`. A
+timeline is a list of `Clip`s — score seconds in, a level per track — plus
+the loop's speed, pitch and warnings, and it is the only thing the renderer,
+the page and any preview will read. Four rules are load-bearing:
+
+- **Ranges include their end unit.** `[BAR2:BAR6]` runs to the end of bar 6,
+  the opposite of the CLI's `[2-6]`; the colon is what tells them apart. A
+  cue is a point and names itself at either end; `[UP1]` alone is an error.
+  An empty range plays nothing and warns, once per line.
+- **A level of None is the mixer's.** A passage that names no track plays
+  the strip as it is; a number is a fraction of the strip's gain and is heard
+  even through the strip's mute. `silent`, `mute` and `solo` are levels in
+  words, applied left to right.
+- **Four tracks at most.** A bigger set must name its four with `tracks`;
+  the rest are 0.0 in every clip, and cannot be set.
+- **Every error has a line and a column** (`ScriptError`), and its message is
+  the interface, so the tests pin each one verbatim.
+
+It reuses `Score` for the bars, beats and cues, but none of `Score`'s
+addressing: `address`/`resolve` keep the CLI's exclusive ends for as long as
+the CLI exists.
+
 ## Constraints
 
 - **Python 3.14, `uv` 0.11+ for everything.** Dependency resolution is bounded

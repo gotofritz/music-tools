@@ -1,0 +1,96 @@
+"""Text into tokens, each knowing its line and column.
+
+A script is line-based and indented like Python: every line ends in a
+NEWLINE, and a change of indentation is an INDENT or a DEDENT. Comments run
+from `#` to the end of the line. A NEWLINE's column is just past the line's
+last token, which is where "expected ':'" wants to point.
+"""
+
+import re
+from dataclasses import dataclass
+
+from music_tools.domain.loopscript.errors import ScriptError
+
+_PATTERNS = [
+    ("STRING", r'"[^"\n]*"'),
+    ("NUMBER", r"[+-]?\d+(?:\.\d+)?(?:%|dB|ms|m|s)?(?![A-Za-z0-9_])"),
+    ("NAME", r"[A-Za-z_][A-Za-z0-9_.]*"),
+    ("PUNCT", r"[\[\]:*=,]"),
+    ("SPACE", r"[ \t]+"),
+    ("COMMENT", r"#.*"),
+]
+_TOKEN = re.compile("|".join(f"(?P<{name}>{pattern})" for name, pattern in _PATTERNS))
+_NUMBER = re.compile(r"([+-]?\d+(?:\.\d+)?)(%|dB|ms|m|s)?$")
+
+
+@dataclass(frozen=True)
+class Token:
+    kind: str  # NAME STRING NUMBER PUNCT NEWLINE INDENT DEDENT EOF
+    text: str
+    line: int
+    column: int
+    value: float = 0.0  # NUMBER: the number without its unit
+    unit: str = ""  # NUMBER: '%', 'dB', 'ms', 'm', 's' or ''
+
+    @property
+    def end(self) -> int:
+        """The column just past this token."""
+        return self.column + len(self.text)
+
+
+def tokenize(source: str) -> list[Token]:
+    """Every token of `source`, then one EOF; raises ScriptError on a stray."""
+    tokens: list[Token] = []
+    indents = [0]
+    number = 0
+    for number, text in enumerate(source.splitlines(), start=1):
+        line = _line(text, number)
+        if not line:
+            continue
+        width = line[0].column - 1
+        if width > indents[-1]:
+            indents.append(width)
+            tokens.append(Token("INDENT", "", number, line[0].column))
+        while width < indents[-1]:
+            indents.pop()
+            tokens.append(Token("DEDENT", "", number, line[0].column))
+        if width != indents[-1]:
+            raise ScriptError(
+                "this line's indent matches no block above it",
+                line=number,
+                column=line[0].column,
+            )
+        tokens.extend(line)
+        tokens.append(Token("NEWLINE", "", number, line[-1].end))
+    tokens.extend(Token("DEDENT", "", number + 1, 1) for _ in indents[1:])
+    tokens.append(Token("EOF", "", number + 1, 1))
+    return tokens
+
+
+def _line(text: str, number: int) -> list[Token]:
+    """The tokens of one line, without its spaces and comment."""
+    tokens: list[Token] = []
+    at = 0
+    while at < len(text):
+        match = _TOKEN.match(text, at)
+        if match is None:
+            raise ScriptError(f"unexpected {text[at]!r}", line=number, column=at + 1)
+        kind = match.lastgroup or ""
+        word = match.group()
+        if kind == "NUMBER":
+            parts = _NUMBER.match(word)
+            assert parts is not None  # the same digits _TOKEN just matched
+            tokens.append(
+                Token(
+                    kind,
+                    word,
+                    number,
+                    at + 1,
+                    value=float(parts.group(1)),
+                    unit=parts.group(2) or "",
+                )
+            )
+        elif kind not in ("SPACE", "COMMENT"):
+            tokens.append(Token(kind, word, number, at + 1))
+        at = match.end()
+    return tokens

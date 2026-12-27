@@ -269,7 +269,7 @@ hand, as Phase 5 does. Fixtures are a marker `.txt` and
    `derive_grid(two bars, meter)` and its route and button. Pinned by a
    round-trip test and by a grid compared against hand-placed markers in a
    fixture.
-3. **The language core, pure Python.** Tokenizer, parser and compiler for the
+3. **The language core, pure Python** *(done)*. Tokenizer, parser and compiler for the
    first subset: addresses, ranges, `* N`, `* 2m`, `silent`, `let`, `repeat
    N:`, per-passage `track=level`, `mute`, `solo`, the header. The timeline
    for every example above asserted clip by clip. Error messages asserted
