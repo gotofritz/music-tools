@@ -14,8 +14,9 @@ from music_tools.domain.loopscript.errors import ScriptError
 _PATTERNS = [
     ("STRING", r'"[^"\n]*"'),
     ("NUMBER", r"[+-]?\d+(?:\.\d+)?(?:%|dB|ms|m|s)?(?![A-Za-z0-9_])"),
-    ("NAME", r"[A-Za-z_][A-Za-z0-9_.]*"),
-    ("PUNCT", r"[\[\]:*=,]"),
+    # A name may carry `{…}` arithmetic on loop variables: `B{5-n}`.
+    ("NAME", r"[A-Za-z_](?:[A-Za-z0-9_.]|\{[^}\n]*\})*"),
+    ("PUNCT", r"\.\.|[\[\]:*=,]"),
     ("SPACE", r"[ \t]+"),
     ("COMMENT", r"#.*"),
 ]

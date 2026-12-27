@@ -279,8 +279,15 @@ def test_a_missing_colon_after_repeat(run):
 
 
 def test_an_indent_with_nothing_to_belong_to(run):
+    assert error(run, "    [BAR1]") == (
+        "line 1, column 5: this line is indented, but nothing above it opens a block"
+    )
+
+
+def test_an_indent_under_a_passage_is_a_level_lane(run):
     assert error(run, "[BAR1]\n    [BAR2]") == (
-        "line 2, column 5: this line is indented, but nothing above it opens a block"
+        "line 2, column 5: a line indented under a passage sets one track's"
+        " levels, like: bass: [BAR2]=0"
     )
 
 
@@ -444,3 +451,185 @@ def test_a_beat_label_names_that_beat(score):
     )
 
     assert spans(timeline) == [(2.5, 3.0)]
+
+
+# Loop variables and level lanes (step 6)
+
+
+def test_a_loop_variable_counts_through_its_range(run):
+    timeline = run("repeat n in 1..3:\n    [BAR{n}]\n")
+
+    assert spans(timeline) == [(0.0, 2.0), (2.0, 4.0), (4.0, 6.0)]
+
+
+def test_a_loop_variable_can_count_down(run):
+    timeline = run("repeat n in 3..1:\n    [BAR{n}]\n")
+
+    assert spans(timeline) == [(4.0, 6.0), (2.0, 4.0), (0.0, 2.0)]
+
+
+def test_arithmetic_on_a_loop_variable(run):
+    timeline = run("repeat n in 1..2:\n    [BAR{2*n}:BAR{2*n + 1}]\n")
+
+    assert spans(timeline) == [(2.0, 6.0), (6.0, 10.0)]
+
+
+def test_loop_variables_nest(run):
+    timeline = run(
+        "repeat a in 1..2:\n    repeat b in 1..2:\n        [BAR{(a - 1) * 2 + b}]\n"
+    )
+
+    assert spans(timeline) == [(0.0, 2.0), (2.0, 4.0), (4.0, 6.0), (6.0, 8.0)]
+
+
+def test_a_named_range_uses_the_variable_where_it_is_played(run):
+    timeline = run("let here = [BAR{n}]\nrepeat n in 1..2:\n    here\n")
+
+    assert spans(timeline) == [(0.0, 2.0), (2.0, 4.0)]
+
+
+def test_a_lane_sets_one_track_over_part_of_a_passage(run):
+    timeline = run("[BAR1:BAR2] drums=100\n    bass: [BAR2]=0\n")
+
+    assert spans(timeline) == [(0.0, 2.0), (2.0, 4.0)]
+    assert levels(timeline) == [(None, 1.0), (0.0, 1.0)]
+    assert [clip.opens_pass for clip in timeline.clips] == [True, False]
+
+
+def test_a_lane_split_still_takes_the_passages_time(run):
+    timeline = run("[BAR1:BAR2] * 2\n    bass: [BAR1.B3:BAR1.B4]=50\n")
+
+    assert timeline.duration == pytest.approx(8.0)
+    assert spans(timeline) == [(0.0, 1.0), (1.0, 2.0), (2.0, 4.0)] * 2
+    assert levels(timeline)[:3] == [(None, None), (0.5, None), (None, None)]
+
+
+def test_each_bar_repeats_a_lane_in_every_bar(run):
+    timeline = run("[BAR1:BAR2]\n    bass each bar: [B3:B4]=0\n")
+
+    assert spans(timeline) == [(0.0, 1.0), (1.0, 2.0), (2.0, 3.0), (3.0, 4.0)]
+    assert levels(timeline) == [(None, None), (0.0, None)] * 2
+
+
+def test_the_shrinking_beat_example(run):
+    timeline = run(
+        "repeat n in 1..4:\n"
+        "    [BAR2:BAR3]  drums=100\n"
+        "        bass each bar: [B1:B{5-n}]=100  [B{6-n}:B4]=0\n"
+    )
+
+    def bass_heard(pass_clips):
+        return [(clip.start, clip.end) for clip in pass_clips if clip.levels[0] == 1.0]
+
+    passes: list[list] = []
+    for clip in timeline.clips:
+        if clip.opens_pass:
+            passes.append([])
+        passes[-1].append(clip)
+    assert len(passes) == 4
+    assert all(clip.levels[1] == 1.0 for clip in timeline.clips)
+    # Bar 2 runs 2.0–4.0 and bar 3 4.0–6.0, half a second a beat.
+    assert bass_heard(passes[0]) == [(2.0, 4.0), (4.0, 6.0)]
+    assert bass_heard(passes[1]) == [(2.0, 3.5), (4.0, 5.5)]
+    assert bass_heard(passes[2]) == [(2.0, 3.0), (4.0, 5.0)]
+    assert bass_heard(passes[3]) == [(2.0, 2.5), (4.0, 4.5)]
+    assert timeline.duration == pytest.approx(16.0)
+    assert timeline.warnings == []  # the empty [B5:B4] is meant
+
+
+def test_later_lanes_win_where_they_overlap(run):
+    timeline = run("[BAR1]\n    all: [BAR1]=0\n    drums: [BAR1.B1]=100\n")
+
+    assert levels(timeline) == [(0.0, 1.0), (0.0, 0.0)]
+
+
+def test_a_lane_after_a_silent_passage_brings_one_track_back(run):
+    timeline = run("[BAR1] silent\n    drums each bar: [B1]=100\n")
+
+    assert levels(timeline) == [(0.0, 1.0), (0.0, 0.0)]
+
+
+@pytest.mark.parametrize(
+    ("source", "message"),
+    [
+        (
+            "[BAR{m}]",
+            "line 1, column 2: no loop variable called m in BAR{m}",
+        ),
+        (
+            "repeat n in 1..2:\n    [BAR{n/2}]",
+            "line 2, column 6: cannot read BAR{n/2}: use whole numbers, loop"
+            " variables, + - * and brackets",
+        ),
+        (
+            "repeat n in 1..2:\n    [BAR{n + }]",
+            "line 2, column 6: cannot read BAR{n + }: use whole numbers, loop"
+            " variables, + - * and brackets",
+        ),
+        (
+            "repeat n in 1..2.5:\n    [BAR1]",
+            "line 1, column 16: a loop runs between whole numbers, not 2.5",
+        ),
+        (
+            "repeat n of 1..2:\n    [BAR1]",
+            "line 1, column 10: expected 'in' after repeat n",
+        ),
+        (
+            "repeat n in 1:\n    [BAR1]",
+            "line 1, column 14: expected '..' after repeat n in 1",
+        ),
+        (
+            "repeat n in 1..2:\n    repeat n in 1..2:\n        [BAR1]",
+            "line 2, column 12: n is already counting in the loop around this one",
+        ),
+        (
+            "[BAR1:BAR2]\n    bass: [BAR3]=0",
+            "line 2, column 11: [BAR3] is outside this passage, [BAR1:BAR2]",
+        ),
+        (
+            "[BAR1]\n    bass each bar: [BAR1]=0",
+            "line 2, column 21: in each bar, a range is written in beats, like [B1:B2]",
+        ),
+        (
+            "[BAR1]\n    bass each bar: [B5]=0",
+            "line 2, column 21: bar 1 has no beat 5; it has B1–B4",
+        ),
+        (
+            "[BAR1]\n    bass each phrase: [B1]=0",
+            "line 2, column 15: each bar is the only one so far; phrases and"
+            " beats need markers the score does not have yet",
+        ),
+        (
+            "[BAR1]\n    bass: [BAR1]",
+            "line 2, column 17: expected '=' after [BAR1]",
+        ),
+        (
+            "[BAR1]\n    bass:",
+            "line 2, column 10: expected a range and its level, like [BAR2]=0",
+        ),
+        (
+            "[BAR1]\n    piano: [BAR1]=0",
+            "line 2, column 5: no track called piano; this set has bass, drums",
+        ),
+    ],
+)
+def test_what_step_six_refuses_says_where(run, source, message):
+    assert error(run, source) == message
+
+
+def test_arithmetic_takes_a_minus_sign_and_brackets(run):
+    timeline = run("repeat n in 1..1:\n    [BAR{-(0 - 3) - n}]\n")
+
+    assert spans(timeline) == [(2.0, 4.0)]
+
+
+@pytest.mark.parametrize("inside", ["(n", "n )", "*n", "n $ 1"])
+def test_arithmetic_that_does_not_read(run, inside):
+    assert "cannot read" in error(run, f"repeat n in 1..2:\n    [BAR{{{inside}}}]")
+
+
+def test_an_empty_range_in_a_lane_is_nothing_and_no_warning(run):
+    timeline = run("[BAR1:BAR2]\n    bass: [BAR2:BAR1]=0\n")
+
+    assert levels(timeline) == [(None, None)]
+    assert timeline.warnings == []

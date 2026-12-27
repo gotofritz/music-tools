@@ -48,10 +48,12 @@ class Located:
 
 @dataclass(frozen=True)
 class Pass:
-    """One clip as the page draws it: how long, and whether anything sounds."""
+    """One clip as the page draws it: how long, whether anything sounds, and
+    whether it starts a pass or continues one a level lane split."""
 
     length: float
     silent: bool
+    opens: bool = True
 
 
 @dataclass
@@ -177,7 +179,11 @@ def check(conn: sqlite3.Connection, *, loop_id: int, source: str) -> Check:
     result.warnings = timeline.warnings
     result.duration = timeline.duration
     result.passes = [
-        Pass(clip.length, all(level == 0.0 for level in clip.levels))
+        Pass(
+            clip.length,
+            all(level == 0.0 for level in clip.levels),
+            clip.opens_pass,
+        )
         for clip in timeline.clips
     ]
     return result

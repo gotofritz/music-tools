@@ -723,6 +723,12 @@ the page and any preview will read. Four rules are load-bearing:
   the rest are 0.0 in every clip, and cannot be set.
 - **Every error has a line and a column** (`ScriptError`), and its message is
   the interface, so the tests pin each one verbatim.
+- **Lanes split, they do not curve.** Lines indented under a passage set one
+  track's level over parts of it (`bass each bar: [B1:B2]=0`); the passage
+  becomes contiguous clips cut wherever a level changes, only the first with
+  `opens_pass`. Loop variables (`repeat n in 1..4`) fill `{…}` in a name when
+  it is resolved, so a `let` range takes the value where it is played; the
+  arithmetic is whole numbers, `+ - *` and brackets, never `eval`.
 
 `domain/loop_render.py` turns a timeline into one wav: each member fetched
 at the loop's speed and pitch through `render.playable_audio`, cut into the

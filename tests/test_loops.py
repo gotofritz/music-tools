@@ -190,6 +190,22 @@ def test_a_check_reports_the_scripts_error(conn, loop):
     assert "BAR19" in result.error.message
 
 
+def test_a_pass_split_by_a_lane_is_still_one_pass(conn, loop):
+    result = loops.check(
+        conn, loop_id=loop.id, source="[BAR1:BAR2]\n    bass each bar: [B3:B4]=0"
+    )
+
+    assert [p.opens for p in result.passes] == [True, False, False, False]
+
+
+def test_the_editor_counts_passes_not_pieces(client, conn, loop):
+    loops.save(
+        conn, loop_id=loop.id, source="[BAR1:BAR2] * 2\n    drums: [BAR2]=0", now=LATER
+    )
+
+    assert "2 passes" in client.get(f"/loops/{loop.id}").text
+
+
 def test_a_silent_pass_is_marked_silent(conn, loop):
     result = loops.check(conn, loop_id=loop.id, source="[BAR1] silent")
 

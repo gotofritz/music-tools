@@ -5,6 +5,11 @@ from the start of its first unit to the *end* of its last, so `[BAR2:BAR6]`
 includes bar 6. That is the opposite of the CLI's `[2-6]`, which is why it
 is written with a colon. A cue (a text block) is a point, and names that
 point at either end.
+
+A passage with level lanes under it is split into contiguous clips wherever a
+lane's level changes; only the first of them `opens_pass`. Loop variables
+(`repeat n in 1..4`) are substituted into `{…}` in a name as it is resolved,
+so a range named with `let` takes the value where it is played.
 """
 
 import math
@@ -16,6 +21,7 @@ from music_tools.domain.loopscript.errors import ScriptError
 from music_tools.domain.loopscript.parse import (
     Address,
     Count,
+    Lane,
     Let,
     Level,
     Mute,
@@ -28,6 +34,7 @@ from music_tools.domain.loopscript.parse import (
     Silent,
     Solo,
     Statement,
+    Variable,
     Where,
     parse,
 )
@@ -45,6 +52,11 @@ MAX_PITCH = 12
 _BAR = re.compile(r"^bar(\d+)$", re.IGNORECASE)
 _BEAT = re.compile(r"^bar(\d+)\.b(\d+)$", re.IGNORECASE)
 _PLACE = re.compile(r"^t(\d+)$", re.IGNORECASE)
+_RELATIVE_BEAT = re.compile(r"^b(\d+)$", re.IGNORECASE)
+_BRACES = re.compile(r"\{([^}]*)\}")
+_EXPRESSION = re.compile(r"\s*(\d+|[A-Za-z_]\w*|[-+*()])")
+
+Env = dict[str, int]
 _EPSILON = 1e-9
 
 
@@ -92,7 +104,7 @@ class _Compiler:
         self.playing = self.chosen()
 
     def timeline(self) -> Timeline:
-        clips = self.statements(self.script.body)
+        clips = self.statements(self.script.body, {})
         return Timeline(
             clips=clips,
             tracks=self.tracks,
@@ -143,6 +155,11 @@ class _Compiler:
             column=where.column,
         )
 
+    def lane_tracks(self, lane: Lane) -> list[int]:
+        if lane.track.lower() == "all":
+            return list(self.playing)
+        return [self.track(lane.track, lane.where)]
+
     def levels(self, passage: Passage) -> tuple[float | None, ...]:
         """Each track's level over one passage, the words applied in order."""
         levels: list[float | None] = [None] * len(self.tracks)
@@ -170,25 +187,48 @@ class _Compiler:
 
     # Statements
 
-    def statements(self, body: list[Statement]) -> list[Clip]:
+    def statements(self, body: list[Statement], env: Env) -> list[Clip]:
         clips: list[Clip] = []
         for statement in body:
             if isinstance(statement, Let):
                 self.lets[statement.name.lower()] = statement.range
+            elif isinstance(statement, Repeat) and isinstance(
+                statement.count, Variable
+            ):
+                clips.extend(self.counting(statement, statement.count, env))
             elif isinstance(statement, Repeat):
-                once = self.statements(statement.body)
+                assert isinstance(statement.count, Count)
+                once = self.statements(statement.body, env)
                 times = self.times(
                     statement.count, once, what="this block", where=statement.where
                 )
                 clips.extend(once * times)
             else:
-                clips.extend(self.passage(statement))
+                clips.extend(self.passage(statement, env))
         return clips
 
-    def passage(self, passage: Passage) -> list[Clip]:
-        found = self.range(passage.target)
+    def counting(self, repeat: Repeat, variable: Variable, env: Env) -> list[Clip]:
+        """`repeat n in a..b`: the body once for each value, `n` bound to it."""
+        if variable.name in env:
+            raise ScriptError(
+                f"{variable.name} is already counting in the loop around this one",
+                line=variable.where.line,
+                column=variable.where.column,
+            )
+        clips: list[Clip] = []
+        for value in variable.values:
+            clips.extend(self.statements(repeat.body, {**env, variable.name: value}))
+        return clips
+
+    def passage(self, passage: Passage, env: Env) -> list[Clip]:
+        found = self.range(passage.target, env)
         levels = self.levels(passage)
-        once = [] if found is None else [Clip(found.start, found.end, levels)]
+        if found is None:
+            once: list[Clip] = []
+        elif passage.lanes:
+            once = self.split(passage, found, levels, env)
+        else:
+            once = [Clip(found.start, found.end, levels)]
         if passage.count is None:
             return once
         times = self.times(
@@ -210,10 +250,130 @@ class _Compiler:
             )
         return max(1, math.ceil(count.seconds / length - _EPSILON))
 
+    # Level lanes
+
+    def split(
+        self,
+        passage: Passage,
+        span: _Span,
+        base: tuple[float | None, ...],
+        env: Env,
+    ) -> list[Clip]:
+        """A passage cut wherever a lane changes a level, each piece at its levels.
+
+        Lanes apply in the order written, so a later one wins where two
+        overlap; outside every lane a track keeps the passage's own level.
+        """
+        stretches: list[tuple[float, float, list[int], float]] = []
+        for lane in passage.lanes:
+            tracks = self.lane_tracks(lane)
+            for segment in lane.segments:
+                for start, end in self.lane_spans(
+                    lane, segment.range, span, passage, env
+                ):
+                    stretches.append((start, end, tracks, segment.value))
+        edges = sorted({span.start, span.end, *(t for s in stretches for t in s[:2])})
+        clips: list[Clip] = []
+        for start, end in zip(edges, edges[1:], strict=False):
+            if end - start <= _EPSILON:
+                continue
+            levels = list(base)
+            for first, last, tracks, value in stretches:
+                if first <= start + _EPSILON and last >= end - _EPSILON:
+                    for index in tracks:
+                        levels[index] = value
+            clips.append(Clip(start, end, tuple(levels), opens_pass=not clips))
+        return clips
+
+    def lane_spans(
+        self,
+        lane: Lane,
+        found: Range,
+        span: _Span,
+        passage: Passage,
+        env: Env,
+    ) -> list[tuple[float, float]]:
+        """Where one range of a lane applies, in score seconds, inside the passage."""
+        if lane.each is None:
+            resolved = self.range(found, env, warn=False)
+            if resolved is None:
+                return []
+            if (
+                resolved.start < span.start - _EPSILON
+                or resolved.end > span.end + _EPSILON
+            ):
+                raise ScriptError(
+                    f"{found.text} is outside this passage, {passage.target.text}",
+                    line=found.where.line,
+                    column=found.where.column,
+                )
+            return [(resolved.start, resolved.end)]
+        spans: list[tuple[float, float]] = []
+        for index, bar in enumerate(self.score.bars):
+            if bar.end <= span.start + _EPSILON or bar.start >= span.end - _EPSILON:
+                continue
+            # Numbers first: [B5:B4] is empty on purpose, and is not an error
+            # for naming a fifth beat.
+            low = self.beat_number(found.start, env)
+            high = low if found.end is None else self.beat_number(found.end, env)
+            if low > high:
+                continue
+            first = self.beat_in(found.start, low, index)
+            last = self.beat_in(found.end or found.start, high, index)
+            start = max(first.start, span.start)
+            end = min(last.end, span.end)
+            if end - start > _EPSILON:
+                spans.append((start, end))
+        return spans
+
+    def beat_number(self, address: Address, env: Env) -> int:
+        """The 3 of `B3`, in a lane that runs in each bar."""
+        match = _RELATIVE_BEAT.match(self.substitute(address, env))
+        if not match:
+            raise self.missing(
+                address, "in each bar, a range is written in beats, like [B1:B2]"
+            )
+        return int(match.group(1))
+
+    def beat_in(self, address: Address, number: int, index: int) -> _Span:
+        """Beat `number` of bar `index`: the bar's own third beat for B3."""
+        beats = self.score.bars[index].beats
+        if not 1 <= number <= len(beats):
+            raise self.missing(
+                address,
+                f"bar {index + self.score.numbered_from} has no beat {number};"
+                f" it has B1–B{len(beats)}",
+            )
+        return _Span(beats[number - 1].start, beats[number - 1].end)
+
+    # Loop variables
+
+    def substitute(self, address: Address, env: Env) -> str:
+        """The address's name with every `{…}` worked out against `env`."""
+
+        def value(match: re.Match[str]) -> str:
+            try:
+                return str(_evaluate(match.group(1), env))
+            except _Unknown as unknown:
+                raise self.missing(
+                    address, f"no loop variable called {unknown} in {address.name}"
+                ) from None
+            except _Unreadable:
+                raise self.missing(
+                    address,
+                    f"cannot read {address.name}: use whole numbers, loop"
+                    " variables, + - * and brackets",
+                ) from None
+
+        return _BRACES.sub(value, address.name)
+
     # Ranges and addresses
 
-    def range(self, target: Range | RangeName) -> _Span | None:
+    def range(
+        self, target: Range | RangeName, env: Env | None = None, *, warn: bool = True
+    ) -> _Span | None:
         """A range's span in score seconds, or None when it plays nothing."""
+        env = env or {}
         if isinstance(target, RangeName):
             named = self.lets.get(target.name.lower())
             if named is None:
@@ -224,8 +384,8 @@ class _Compiler:
                     column=target.where.column,
                 )
             target = named
-        first = self.address(target.start)
-        last = first if target.end is None else self.address(target.end)
+        first = self.address(target.start, env)
+        last = first if target.end is None else self.address(target.end, env)
         if target.end is None and isinstance(first, _Point):
             raise ScriptError(
                 f"{target.start.written} is a point, not a span; give it an end,"
@@ -237,6 +397,8 @@ class _Compiler:
         end = last.end if isinstance(last, _Span) else last.at
         end = min(end, self.score.duration)
         if end - start <= _EPSILON:
+            if not warn:
+                return None
             warning = (
                 f"line {target.where.line}: {target.text} ends before it starts,"
                 " so it plays nothing"
@@ -246,13 +408,14 @@ class _Compiler:
             return None
         return _Span(start, end)
 
-    def address(self, address: Address) -> _Span | _Point:
+    def address(self, address: Address, env: Env) -> _Span | _Point:
         """One name: a bar or beat is a span, a cue or START/END a point.
 
         A literal label is tried first, as the CLI does, so a bar someone
         called BAR2 is that bar whatever its number.
         """
-        key = address.name.lower()
+        name = self.substitute(address, env)
+        key = name.lower()
         if key == "start":
             return _Point(0.0)
         if key == "end":
@@ -281,7 +444,7 @@ class _Compiler:
                 )
             beat = beats[beat_number - 1]
             return _Span(beat.start, beat.end)
-        raise self.missing(address, f"no bar, beat or cue called {address.name}")
+        raise self.missing(address, f"no bar, beat or cue called {name}")
 
     def bar(self, number: int, address: Address) -> Bar:
         first = self.score.numbered_from
@@ -347,3 +510,73 @@ class _Compiler:
                 column=setting.where.column,
             )
         return int(token.value)
+
+
+# Arithmetic in braces: whole numbers, loop variables, + - * and brackets.
+
+
+class _Unknown(Exception):
+    """A name in braces that no loop around it binds."""
+
+
+class _Unreadable(Exception):
+    """Braces holding something other than the arithmetic allowed."""
+
+
+def _evaluate(text: str, env: Env) -> int:
+    tokens: list[str] = []
+    at = 0
+    while at < len(text):
+        if text[at:].strip() == "":
+            break
+        match = _EXPRESSION.match(text, at)
+        if match is None:
+            raise _Unreadable(text)
+        tokens.append(match.group(1))
+        at = match.end()
+    position = 0
+
+    def peek() -> str | None:
+        return tokens[position] if position < len(tokens) else None
+
+    def take() -> str:
+        nonlocal position
+        if position >= len(tokens):
+            raise _Unreadable(text)
+        position += 1
+        return tokens[position - 1]
+
+    def sum_() -> int:
+        total = product()
+        while peek() in ("+", "-"):
+            total = total + product() if take() == "+" else total - product()
+        return total
+
+    def product() -> int:
+        total = factor()
+        while peek() == "*":
+            take()
+            total *= factor()
+        return total
+
+    def factor() -> int:
+        token = take()
+        if token == "-":
+            return -factor()
+        if token == "(":
+            inside = sum_()
+            if take() != ")":
+                raise _Unreadable(text)
+            return inside
+        if token.isdigit():
+            return int(token)
+        if token[0].isalpha() or token[0] == "_":
+            if token not in env:
+                raise _Unknown(token)
+            return env[token]
+        raise _Unreadable(text)
+
+    result = sum_()
+    if position != len(tokens):
+        raise _Unreadable(text)
+    return result

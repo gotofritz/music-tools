@@ -19,13 +19,13 @@
     <p class="loop-problem problem"{% if not (check.problem or check.error) %} hidden{% endif %}>
       {{- check.problem or (check.error.text if check.error else "") -}}</p>
     <p class="loop-summary muted"{% if check.problem or check.error %} hidden{% endif %}>
-      {%- if check.passes %}{{ check.passes | length }} passes, {{ "%d:%02d" | format(check.duration // 60, check.duration % 60) }} before any speed change
+      {%- if check.passes %}{{ check.passes | selectattr("opens") | list | length }} passes, {{ "%d:%02d" | format(check.duration // 60, check.duration % 60) }} before any speed change
       {%- else %}Nothing to play yet{% endif %}</p>
     <ul class="loop-warnings">
       {% for warning in check.warnings %}<li>{{ warning }}</li>{% endfor %}
     </ul>
     <div class="loop-strip" aria-hidden="true">
-      {% for one in check.passes[:400] %}<span class="{{ "silent" if one.silent else "sound" }}"
+      {% for one in check.passes[:400] %}<span class="{{ "silent" if one.silent else "sound" }}{{ "" if one.opens else " continued" }}"
         style="flex-grow: {{ "%g" | format(one.length) }}"></span>{% endfor %}
     </div>
   </div>
@@ -53,7 +53,13 @@ repeat 8:                a block, indented under it, eight times
     verse bass=100
     verse bass=0
 speed 80%                at the top: the whole loop's speed (default: the row's)
-pitch -2                 at the top: semitones</pre>
+pitch -2                 at the top: semitones
+
+repeat n in 1..4:        n counts 1, 2, 3, 4; {…} works it out in a name
+    [BAR{n}:BAR{n+3}]
+[BAR2:BAR8] drums=100    a line indented under a passage is one track's levels
+    bass: [BAR4]=0           over part of it
+    keys each bar: [B3:B4]=0 or over the same beats of every bar</pre>
   </details>
 </div>
 <form class="delete-loop" action="/loops/{{ script.id }}/delete" method="post">
