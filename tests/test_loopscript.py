@@ -482,6 +482,24 @@ def test_arithmetic_on_a_loop_variable(run):
     assert spans(timeline) == [(2.0, 6.0), (6.0, 10.0)]
 
 
+def test_a_loop_bound_can_come_from_the_loop_around_it(run):
+    timeline = run(
+        "repeat w in 1..2:\n    repeat s in 1..{3-w}:\n        [BAR{s}:BAR{s+w-1}]\n"
+    )
+
+    assert spans(timeline) == [(0.0, 2.0), (2.0, 4.0), (0.0, 4.0)]
+
+
+def test_a_loop_bound_names_a_loop_that_exists(run):
+    assert error(run, "repeat s in 1..{w}:\n    [BAR1]") == (
+        "line 1, column 16: no loop variable called w in {w}"
+    )
+    assert error(run, "repeat s in {/}..2:\n    [BAR1]") == (
+        "line 1, column 13: cannot read {/}: use whole numbers, loop variables,"
+        " + - * and brackets"
+    )
+
+
 def test_loop_variables_nest(run):
     timeline = run(
         "repeat a in 1..2:\n    repeat b in 1..2:\n        [BAR{(a - 1) * 2 + b}]\n"

@@ -1,7 +1,7 @@
 # Phase 11 — Loop scripts
 
-**Supersedes the UI half of Phase 7 (`07-segments.md`) and all of the parked
-Phase 8 (`08-loop-editor.md`).** Depends on Phase 5b (one transport, a mixer,
+**Supersedes Phase 7 (`../archive/2026-12-27-0237-ff506ae-07-segments.md`) and
+the parked Phase 8 (`../archive/2026-12-27-0237-ff506ae-08-loop-editor.md`).** Depends on Phase 5b (one transport, a mixer,
 sample-locked tracks) and on the first three steps of Phase 6 (markers as rows,
 editable). Wishlist stage: direction now, red/green detail when each step
 starts. Not everything here is meant to be built at once; the steps are
@@ -303,7 +303,7 @@ hand, as Phase 5 does. Fixtures are a marker `.txt` and
    `each beat` and `each phrase` wait for off beats and phrases (step 2); in
    `each bar`, `[B5:B4]` is empty before it is checked for a fifth beat, so
    arithmetic can run a range off the end on purpose.
-7. **Parity with the CLI, then its retirement.** Every pattern kind and drill
+7. **Parity with the CLI, then its retirement** *(done)*. Every pattern kind and drill
    step the CLI has (`bars`, `beats`, `markers`, `each`, `head`, `tail`,
    `build`, `widen`, `solo`) rewritten as a script, and each pair asserted to
    produce the same spans. The real `loop.yml` configs translated and
@@ -311,6 +311,20 @@ hand, as Phase 5 does. Fixtures are a marker `.txt` and
    runs a script from the command line, `uv run loop` prints a pointer to it
    for a release, and `loop.py`'s YAML reader, `expand_drill` and its CLI go.
    `Score` stays — it is the addressing the language compiles against.
+
+   *As built:* the parity is held to spans the old CLI produced, recorded in
+   `tests/fixtures/cli_parity.json` before it went: every pattern kind, a
+   chained and a silent section, each drill with and without `keep`,
+   `reference` and `repeat`, and the repository's `loop.yml` (156 spans),
+   which is now `config/example.loop`. Comparing spans after merging
+   contiguous runs, rather than rendering both, is what makes a drill's lane
+   splits and the CLI's separate sections the same thing. To write the drills
+   at all, a `repeat` bound may be a `{…}` sum over an outer variable
+   (`repeat s in 2..{5-w}:`). `practice loop` reads snippet markers by
+   default, as the CLI did; `--whole` reads them against the whole file, as
+   the page does. `Score`'s `report`, `describe` and `resolve` went with the
+   CLI; `address` stays, because the score's own tests pin `build` through
+   it.
 8. **Live preview, optional.** The transport plays a timeline directly —
    scheduling one buffer source per clip per track with gain automation on
    the same `AudioContext` — so editing a level does not wait for a render.

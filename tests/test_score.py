@@ -11,10 +11,8 @@ from music_tools.loop import (
     Bar,
     Beat,
     Score,
-    describe,
     modal_beats,
     parse_markers,
-    report,
 )
 
 
@@ -110,24 +108,6 @@ def test_the_last_barline_does_not_shorten_the_snippet(build_score):
     assert bar_named(score, "92").end == pytest.approx(7.0)
 
 
-def test_the_report_names_the_tail_past_the_last_barline(build_score, capsys):
-    report(build_score("twoway"))
-    printed = capsys.readouterr().out
-
-    assert "93 is the last barline, at 6.000s" in printed
-    # a whole second is more than a beat, so it is worth a warning
-    assert "!  The snippet runs 1.000s past it, to 7.000s" in printed
-
-
-def test_a_tail_shorter_than_a_beat_is_stated_but_not_warned_about(build_score, capsys):
-    """0.5s past A21, against a half-second beat: a hand-dropped marker."""
-    report(build_score("pastend"))
-    printed = capsys.readouterr().out
-
-    assert "   The snippet runs 0.500s past it, to 4.500s" in printed
-    assert "!  The snippet runs" not in printed
-
-
 def test_a_marker_labelled_end_truncates_the_score(build_score):
     """Undocumented, and the reason nothing can shadow the reserved END."""
     score = build_score("endmarker")
@@ -169,24 +149,6 @@ STOP
     assert score.address("STOP") == pytest.approx(2.0)
 
 
-def test_report_names_the_text_blocks_past_the_end(build_score, capsys):
-    report(build_score("pastend"))
-    printed = capsys.readouterr().out
-
-    assert "Text blocks: M4 M7" in printed
-    assert "M7 at 5.000s: past the end of the score at 4.500s" in printed
-
-
-def test_the_score_as_read_shows_a_text_block_after_the_end(build_score):
-    """Otherwise the report names M7 and the dump it points at does not."""
-    lines = describe(build_score("pastend"))
-
-    assert lines[-3].strip() == "[A21] 4.000   (last barline)"
-    assert lines[-2].strip() == "[END]   4.500"
-    assert "[M7] 5.000" in lines[-1]
-    assert "past the end of the score" in lines[-1]
-
-
 def test_jackson5_has_five_beats_in_a3(build_score):
     score = build_score("jackson5")
 
@@ -212,28 +174,6 @@ def test_auto_markers_count_as_beats(write_markers):
     assert score.ignored == {}
 
 
-def test_a_kind_that_is_neither_bar_nor_beat_is_counted_and_reported(
-    write_markers, capsys
-):
-    path = write_markers("""
-0:00:01.000000 Marker (section): "A1"
-0:00:01.500000 Marker (beat): ""
-0:00:02.000000 Marker (cue): ""
-0:00:02.500000 Marker (beat): ""
-0:00:03.000000 Marker (section): "A2"
-0:00:03.500000 Marker (beat): ""
-0:00:04.000000 Marker (beat): ""
-0:00:04.500000 Marker (beat): ""
-""")
-    score = Score.build(parse_markers(path), 4.0)
-    assert score.ignored == {"cue": 1}
-
-    report(score)
-    printed = capsys.readouterr().out
-    assert "1 × cue" in printed
-    assert "not a bar or a beat" in printed
-
-
 def test_a_short_first_bar_is_a_pickup_numbered_from_zero(build_score):
     score = build_score("pickup")
 
@@ -251,38 +191,6 @@ def test_a_loop_with_square_edges_keeps_one_based_numbering(build_score):
     assert score.numbered_from == 1
     assert score.address("0") is None
     assert score.address("1") == bar_named(score, "D51").start
-
-
-def test_the_odd_beat_warning_covers_interior_bars_only(build_score, capsys):
-    """A snippet cut from a recording is expected to be partial at its edges."""
-    score = build_score("jackson5")
-    report(score)
-    interior = capsys.readouterr().out
-    assert "A3 has 5 beats, expected 4" in interior
-
-    score = build_score("pickup")
-    report(score)
-    edges = capsys.readouterr().out
-    assert "expected" not in edges
-    assert "PU is a 2-beat pickup" in edges
-
-
-def test_a_short_last_bar_does_not_warn(write_markers, capsys):
-    path = write_markers("""
-0:00:01.000000 Marker (section): "A1"
-0:00:01.500000 Marker (beat): ""
-0:00:02.000000 Marker (beat): ""
-0:00:02.500000 Marker (beat): ""
-0:00:03.000000 Marker (section): "A2"
-0:00:03.500000 Marker (beat): ""
-0:00:04.000000 Marker (beat): ""
-0:00:04.500000 Marker (beat): ""
-0:00:05.000000 Marker (section): "A3"
-0:00:05.500000 Marker (beat): ""
-""")
-    report(Score.build(parse_markers(path), 5.0))
-
-    assert "expected" not in capsys.readouterr().out
 
 
 def test_modal_beats_breaks_a_tie_towards_the_longer_count():

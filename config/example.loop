@@ -1,0 +1,43 @@
+# I Want You Back, loop 1: the passage whole, then thinned out a beat at a
+# time until only the downbeats are left. Translated from the loop.yml the
+# retired `loop` command read; tests/test_cli_parity.py holds it to what that
+# produced.
+#
+#   uv run practice loop config/example.loop --audio loop1.wav --markers loop1.txt
+#
+# Ranges include their end: [BAR1:BAR4] is all four bars. A line indented
+# under a passage sets one track's levels over part of it; `all` is every
+# track, and `each bar` repeats the beats given in every bar.
+
+[BAR1:BAR4] * 2                  # whole thing
+
+[BAR1:BAR4]                      # lose the end of A4
+    all: [BAR4.B3:BAR4.B4]=0
+
+[BAR1:BAR3]                      # lose A4
+[BAR4] silent
+
+[BAR1:BAR4]                      # 1111 1111 11xx 1xxx
+    all: [BAR3.B3:BAR3.B4]=0
+    all: [BAR4.B2:BAR4.B4]=0
+
+[BAR1:BAR4]                      # 1111 11xx 1xxx 1xxx
+    all: [BAR2.B3:BAR2.B4]=0
+    all each bar: [B2:B4]=0
+    all: [BAR1:BAR2.B2]=100
+
+[BAR1]                           # 1111 1xxx 1xxx 1xxx
+[BAR2:BAR4]
+    all each bar: [B2:B4]=0
+
+[BAR1:BAR4]                      # 11xx 1xxx 1xxx 1xxx
+    all each bar: [B2:B4]=0
+    all: [BAR1.B2]=100
+
+repeat 2:
+    [BAR1:BAR4]                  # downbeats only
+        all each bar: [B2:B4]=0
+    [BAR1:BAR4]                  # every other downbeat
+        all each bar: [B2:B4]=0
+        all: [BAR2]=0
+        all: [BAR4]=0

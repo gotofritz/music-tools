@@ -31,8 +31,8 @@ built from. The scenario that drives this plan:
 This plan replaces the spreadsheet with a local Python app, then grows the
 audio tooling into it. The audio phases (04–07) rebuild what Transcribe! is
 actually used for — playback, slowdown, markers, loops — inside the app; the
-YAML loop editor that used to be Phase 4 is parked at the back of the queue
-(`08-loop-editor.md`), because the CLI already covers that workflow.
+YAML loop editor that used to be Phase 4 was parked at the back of the queue,
+and Phase 11's loop scripts have since replaced it, the segments and the CLI.
 
 ## Assumptions
 
@@ -52,10 +52,9 @@ that first depends on it is named.
   reasoning, along with the one hedge that survived it — an audio sidecar
   owning playback, with the page as its remote control, if browser playback
   disappoints.
-- **A2 — parked with the loop editor.** Loop configs in SQLite, exported to
-  `*.loop.yml` on every save, belonged to the YAML editor now at the back of
-  the queue (`08-loop-editor.md`). Hand-written YAML and the CLI stay the loop
-  workflow; Phase 7 rebuilds the output in the browser without the format.
+- **A2 — dropped with the loop editor.** Loop configs in SQLite, exported to
+  `*.loop.yml` on every save, belonged to the YAML editor. Phase 11 stores a
+  loop as script text in SQLite instead, and the YAML is gone.
 - **A3 — History is migrated** (done, and the importer deleted with the sheet
   exports afterwards), by a one-off importer that ate the sheet
   exports. The practice counts and due dates are the whole value of the
@@ -299,8 +298,8 @@ must not change when an exercise is renamed or moved. That is also what the
 spreadsheet did, by accident of being a spreadsheet.
 
 Media tables (`media_group` / `media_source`, then `marker_source` / `marker`,
-then the segment sequences) are added by Phases 4, 6 and 7 and sketched in
-their documents; the loop-editor tables are parked with `08-loop-editor.md`.
+then `loop_script`) are added by Phases 4, 6 and 11 and sketched in their
+documents.
 The group is there because a tune is often several files — stems split out of
 one recording — which play as one thing and are marked as one thing; markers
 and sequences hang off the group, never off a member.
@@ -324,8 +323,8 @@ steps as its phase starts, and is expected to bend on contact with reality.
 | 4 | Exercise media, and the log rework | `../archive/2026-08-17-1951-4f9262a-04-exercise-media.md` (done) | Start it and it is in the log, tune showing; done when done |
 | 5 | Playback | `../archive/2026-10-10-2032-ed876f9-05-playback.md` (done) | The tune plays in the page: waveform, playhead, speed, pitch — then 3–8 stems from one transport, with a mixer |
 | 6 | Markers | `06-markers.md` | Markers placed, edited, guessed, exported — no Transcribe! |
-| 7 | Segments | `07-segments.md` | `loop.py`'s output built by pointing, no YAML in sight |
-| 8 | Loop editor | `08-loop-editor.md` (parked, superseded by 11) | The YAML grid editor, if it is ever missed |
+| 7 | Segments | `../archive/2026-12-27-0237-ff506ae-07-segments.md` (superseded by 11) | `loop.py`'s output built by pointing, no YAML in sight |
+| 8 | Loop editor | `../archive/2026-12-27-0237-ff506ae-08-loop-editor.md` (superseded by 11) | The YAML grid editor, if it is ever missed |
 | 11 | Loop scripts | `11-loop-script.md` | Loops written as short scripts over markers and tracks; the `loop` CLI retired |
 
 **Phase 1 — Foundations.** `loop.py` is a PEP 723 single-file script, so nothing
@@ -377,12 +376,12 @@ guess a first draft where the audio cooperates (beats and bars, feasibility
 permitting), and export exactly Transcribe!'s `.txt` so nothing is locked in.
 Import stays forever, for the tunes already marked.
 
-**Phase 7 — Segments.** What `loop.py` does, done by pointing: pick marked
+**Phase 7 — Segments** *(superseded by Phase 11, archived)*. What `loop.py` does, done by pointing: pick marked
 spans, sequence them with repeats and silences, render server-side through
 the same engine the CLI uses, and export the file. The YAML stays a CLI
 format; the browser never shows it.
 
-**Phase 8 — the loop editor, parked.** The grid-and-YAML editor that used to
+**Phase 8 — the loop editor** *(superseded by Phase 11, archived)*. The grid-and-YAML editor that used to
 be this plan's Phase 4. The CLI covers hand-written configs and Phase 7
 rebuilds the useful output in the page, so the editor waits at the back of
 the queue until it is missed — which it may never be.
@@ -393,7 +392,8 @@ mute and solo per pass, loop variables — instead of named drills or YAML. It
 replaces Phase 7's segment tables and UI (its render-through-the-cache half
 stays), supersedes Phase 8, adds track offsets and two marker kinds (phrase,
 off beat) with seeded generation, and ends with the `loop` CLI running scripts
-and its YAML retired.
+and its YAML retired. Steps 1 and 3–7 are done: scripts run on the page and
+from `practice loop`, and `uv run loop` only points there.
 
 ## Out of scope
 

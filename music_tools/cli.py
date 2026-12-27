@@ -13,6 +13,7 @@ wall clock happens to say when it runs.
 
 import difflib
 import random
+import shutil
 import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -25,6 +26,7 @@ import click
 from music_tools.db import repository as repo
 from music_tools.db.connection import default_db_path, open_db
 from music_tools.db.migrate import migrate
+from music_tools.domain import loops
 from music_tools.domain.catalogue import (
     InUse,
     NotFound,
@@ -40,7 +42,9 @@ from music_tools.domain.catalogue import (
     update_exercise,
     update_module,
 )
+from music_tools.domain.loopscript import ScriptError
 from music_tools.domain.models import Exercise, Module, PracticeEntry
+from music_tools.domain.render import RenderError
 from music_tools.domain.scheduling import Algorithm
 from music_tools.domain.session import (
     EntryClosed,
@@ -92,6 +96,68 @@ class Env:
 def practice(ctx: click.Context, db_path: Path | None, now: datetime | None) -> None:
     """Track bass practice: what is due, what was done, and when it comes back."""
     ctx.obj = Env(db_path=db_path or default_db_path(), now=now)
+
+
+@practice.command("loop")
+@click.argument("script", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option(
+    "--audio",
+    "audio",
+    multiple=True,
+    required=True,
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    help="A track, once per track: up to four. The script calls each by its "
+    "file name without the extension.",
+)
+@click.option(
+    "--markers",
+    required=True,
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    help="The Transcribe! marker export the script's bars, beats and cues come from.",
+)
+@click.option(
+    "-o",
+    "--output",
+    type=click.Path(dir_okay=False, path_type=Path),
+    help="Where to write the loop. Defaults to the script's name, as .wav.",
+)
+@click.option(
+    "--whole",
+    is_flag=True,
+    help="The markers' times are the files' own. Without it the audio is a "
+    "snippet that starts at the first marker, as Transcribe! cuts one.",
+)
+def loop(
+    script: Path,
+    audio: tuple[Path, ...],
+    markers: Path,
+    output: Path | None,
+    whole: bool,
+) -> None:
+    """Render a loop script into a sound file.
+
+    The script is the same language the loops page takes — docs/user-guide.md
+    has it — run over audio files and a marker export named here. It replaces
+    the YAML and drills the old `loop` command read.
+    """
+    try:
+        timeline, rendered = loops.render_files(
+            script.read_text(), audio=list(audio), markers=markers, whole=whole
+        )
+    except ScriptError as error:
+        raise click.ClickException(f"{script.name}, {error}") from None
+    except (loops.LoopProblem, RenderError) as problem:
+        raise click.ClickException(str(problem)) from None
+    target = output or script.with_suffix(".wav")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(rendered, target)
+    passes = sum(clip.opens_pass for clip in timeline.clips)
+    seconds = round(timeline.duration)
+    click.echo(f"tracks: {', '.join(timeline.tracks)}")
+    for warning in timeline.warnings:
+        click.echo(f"!  {warning}")
+    click.echo(f"{passes} passes, {seconds // 60}:{seconds % 60:02d}")
+    click.echo(f"Wrote {target}")
 
 
 @practice.group()

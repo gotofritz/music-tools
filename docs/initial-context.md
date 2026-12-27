@@ -67,7 +67,8 @@ music_tools/
         static/          htmx.min.js (vendored via pnpm, 2.0.4), app.css,
                          transport.js (the Web Audio transport, no DOM in it),
                          mixer.js (the player: lanes, strip, controls)
-    loop.py              the loop tool: model, parsing, rendering, CLI
+    loop.py              Transcribe! markers read into a Score (the old `loop` CLI's
+                         remains, and a stub pointing at `practice loop`)
     main.py              rearrange: the CLI and the step interpreter
     config.py            rearrange: pydantic config models
     generator.py         rearrange: output assembly
@@ -622,35 +623,37 @@ The rest is minimal by design — the YouTube embed with the
 plain link behind it (the one thing in the app that reaches the network, and
 what it degrades to with the network off), a link for a score, text as text.
 
-## How `loop` is put together
+## How loops are put together
 
-One module, four stages, each a plain function or method:
+A loop goes through four stages, each a plain function, and only the last
+knows about audio:
 
 ```
-marker .txt  ──parse_markers──▶  [(seconds, kind, label)]
-                                       │
-                                  Score.build
-                                       ▼
-                                     Score  ──parse_pattern──▶ [(start, end, silent)]
-                                       ▲                              │
-                             YAML config ──read_pattern──┘             ▼
-                                                              pydub renders and exports
+marker .txt ──parse_markers──▶ [(seconds, kind, label)] ──Score.build──▶ Score
+                                                                           │
+script text ──tokenize──▶ tokens ──parse──▶ Script ──compile_script───────┘
+                                                          ▼
+                                                      Timeline ──render_timeline──▶ wav
 ```
 
-- **`parse_markers`** is text in, tuples out. It knows about Transcribe!'s two
-  line shapes — `Marker (kind): "label"` and a `Textblock (colour):` followed by
-  its lines — and nothing else.
-- **`Score.build`** turns those tuples into `Bar`s holding `Beat`s. It is where
-  every timing decision lives, and the invariants below are its doing.
-- **`Score`** is the whole addressing surface: `address` resolves one name,
-  `resolve` a `FROM-TO` pair, `span` a token including its trailing `x`, and
-  `parse_pattern` a whole pattern. Everything downstream works in seconds.
-- **`main`** is a click command that reads the config, expands drills, builds
-  the score, resolves each section to spans, and concatenates audio with pydub.
+- **`parse_markers`** (`music_tools/loop.py`) is text in, tuples out. It knows
+  about Transcribe!'s two line shapes — `Marker (kind): "label"` and a
+  `Textblock (colour):` followed by its lines — and nothing else.
+- **`Score.build`** turns those tuples into `Bar`s holding `Beat`s, plus the
+  text blocks. It is where every timing decision lives, and the invariants
+  below are its doing. `Score.address` is the old CLI's point lookup, kept
+  because the score's tests pin `build` through it; the language does its own
+  addressing over `bars`, `beats` and `textblocks`.
+- The language and the renderer are below. `practice loop` (`cli.py`) runs
+  them over files named on the command line through `loops.render_files`;
+  the loops page through `loops.render`, over a group's members.
 
-`expand_drill` sits to one side: it rewrites one drill section into the many
-plain sections it stands for, purely textually. It needs no score and no audio,
-which is what makes `--expand` work on a config whose snippet is not to hand.
+`loop.py` was the `loop` command: YAML sections of `sequence`/`bars`/`beats`/
+`markers` patterns and named drills. Phase 11 replaced it; every pattern kind
+and drill step, and the repository's own `loop.yml`, are scripts in
+`tests/test_cli_parity.py`, held to the spans the CLI produced
+(`tests/fixtures/cli_parity.json`, recorded before it was removed). `uv run
+loop` now only points at `practice loop`.
 
 ### Invariants
 
@@ -659,44 +662,36 @@ loud:
 
 - **The score is anchored on its first marker.** Every timestamp is shifted back
   by it, so bar one starts at 0.0. Audio before the first marker cannot be
-  addressed.
-- **Ends are exclusive.** `[1-3]` stops where bar 3 begins.
-- **A bare span is closed by its neighbour**, or by the end of the snippet if
-  nothing follows it. Repeating or reordering therefore needs explicit ends.
+  addressed. Where that marker falls in a file is the renderer's `origin`: 0.0
+  for a snippet cut at it, its own timestamp for a whole tune (`--whole`, and
+  always on the loops page).
 - **`END` is reserved** and always names the end of the score. A marker labelled
   `end` truncates the score there — and so names the same point anyway.
 - **A trailing bar marker with no beats under it closes the last bar** rather
   than opening one. It lands in `score.end_marker` as the `Bar` it was parsed
   as, is addressable at its own timestamp, and is never played. It does not
   shorten the score: hand-dropped markers sit short of the audio, so the tail
-  after it is the last bar's, and `END` stays the end of the snippet. `report`
-  states the tail, and warns when it runs longer than `beat_length`.
+  after it is the last bar's, and `END` stays the end of the snippet.
 - **A marker past the end of the score still names a point.** A text block
-  written after the snippet stops stays addressable, so a span may end on it,
-  and `parse_pattern` clamps that end to the score. A span *opening* there has
-  no audio in front of it and is skipped, once per point in time
-  (`score.warned`), which keeps a drill's dozens of sections from repeating
-  the same warning. A pattern with nothing left after that is an error.
+  written after the snippet stops stays addressable, and a range ending on it
+  is clamped to the score.
 - **A short first bar is a pickup**, numbered 0 the way MuseScore numbers one,
-  so `[1]` stays the first full bar. `modal_beats` breaks a tie toward the
+  so `BAR1` stays the first full bar. `modal_beats` breaks a tie toward the
   longer count, so a 2+4+4+2 loop reads as two full bars between two partial
   ones.
 - **Beats before the first bar marker open that pickup bar.** A cut that falls
   mid-bar leaves loose beats with no barline in front of them; they become an
   implicit bar named `0` rather than being dropped, and the bars after it keep
   their numbering.
-- **A literal label always beats the trailing-`x` reading.** A bar called
-  `D51x` is played by `[D51x]`, not silenced.
 - **Bars and beats tile the snippet** with no gaps and no overlaps.
 
 ### Error handling
 
-Everything user-facing raises `click.ClickException`, and every message names
-the token that caused it. On failure `main` calls `diagnose`, which prints the
-section as written and the score as read, because nearly every failure is a
-mismatch between what the markers say and what the pattern assumed. Extracting a
-`PatternError` from `ClickException` belongs to Phase 7 (segments), where a web
-layer needs to catch these without depending on click.
+`Score.build` raises `click.ClickException` for markers it cannot make a
+score of; `loops.score_for` turns that into a `LoopProblem` naming the file,
+so the web layer catches it without depending on click. A script's mistakes
+are `ScriptError`s with a line and a column. `cli.py` turns both into
+`click.ClickException`s, prefixing a script error with the script's name.
 
 The practice half raises `click.ClickException` only from `cli.py`; the domain
 raises plain Python exceptions (`UnknownExercise`, `MigrationError`) so a web
@@ -704,7 +699,7 @@ layer can catch them without depending on click.
 
 ### Loop scripts (Phase 11)
 
-`music_tools/domain/loopscript/` is the language that is replacing the YAML
+`music_tools/domain/loopscript/` is the language that replaced the YAML
 and the drills: text → `tokens` → `parse` (a `Script`, no score needed) →
 `compile_script(source, score=, tracks=, target_bpm=)` → a `Timeline`. A
 timeline is a list of `Clip`s — score seconds in, a level per track — plus
@@ -712,7 +707,7 @@ the loop's speed, pitch and warnings, and it is the only thing the renderer,
 the page and any preview will read. Four rules are load-bearing:
 
 - **Ranges include their end unit.** `[BAR2:BAR6]` runs to the end of bar 6,
-  the opposite of the CLI's `[2-6]`; the colon is what tells them apart. A
+  the opposite of the retired CLI's `[2-6]`. A
   cue is a point and names itself at either end; `[UP1]` alone is an error.
   An empty range plays nothing and warns, once per line.
 - **A level of None is the mixer's.** A passage that names no track plays
@@ -749,9 +744,8 @@ POST), `POST /loops/{id}/check` as JSON for `static/loop_editor.js`, and
 `GET /loops/{id}/audio` — 422 for a script error, 409 for a missing file.
 A track is called by its label, or its file's stem.
 
-It reuses `Score` for the bars, beats and cues, but none of `Score`'s
-addressing: `address`/`resolve` keep the CLI's exclusive ends for as long as
-the CLI exists.
+It reuses `Score` for the bars, beats and cues, but none of `Score`'s own
+addressing.
 
 ## Constraints
 
@@ -780,8 +774,6 @@ the CLI exists.
   directory and copied in — there is no `package.json`, no lockfile and no
   build step in this repository. Upgrading it means repeating that fetch and
   saying so in the commit; the README has the two lines.
-- **One macOS-only line**: `main` ends by launching Transcribe! on the output.
-  Nothing in CI may call `main` until Phase 7 puts that behind a flag.
 - **`ruff` is pinned to the `E`/`F`/`I` rules** at line length 88, which is what
   the existing code was written against; ruff 0.16's wider defaults flag ~30
   pre-existing things across the repo. `ty` is scoped away from the `rearrange`
@@ -791,7 +783,7 @@ the CLI exists.
 ## Testing
 
 `make qa` runs lint, types and tests. The Phase 1 suite is
-**characterisation** — it pins `loop` behaviour that already existed so later
+**characterisation** — it pinned `loop` behaviour that already existed so later
 refactors break loudly. Everything from Phase 2 on is red-first
 (`.claude/skills/tdd.md`): a failing test, watched failing, then the minimal
 green.
@@ -828,9 +820,9 @@ Phase 4 is done: an exercise carries its material, and the log stops being a
 clock — start opens the entry, done closes it, discard drops a false start.
 Phases 5 to 7 play that material in the browser — waveform, slow-down, pitch,
 and then 3–8 stems from one transport with a mixer — mark it up there, and
-rebuild the loop output from the markers by pointing at the page, replacing
-Transcribe! piece by piece. The YAML loop editor is parked at the back of the
-queue (`docs/plans/08-loop-editor.md`).
+rebuild the loop output from the markers, replacing Transcribe! piece by
+piece. Phase 11 did the last of that as loop scripts, and retired the `loop`
+command, its YAML and the parked YAML editor with it.
 
 Out of scope throughout: `rearrange` and its step DSL, merging
 `Score` with `markers.MarkerFile`, and anything multi-user or remote.

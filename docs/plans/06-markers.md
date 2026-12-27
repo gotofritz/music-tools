@@ -21,7 +21,7 @@ imported tune's markers can be corrected in place rather than re-exported.
   marker plan attached them to the loop editor's configs; that editor is
   parked, and markers were never really the loop's anyway — they describe the
   recording. A marker set belongs to the media, and everything downstream
-  (Phase 7's segments) reads it from there.
+  (Phase 11's loop scripts) reads it from there.
 - **For a track set, "the recording" is the group.** Eight stems split out of
   one tune share one bar line: markers per file would mean marking the same
   tune eight times, and any two of them disagreeing is a bug with no correct
@@ -107,5 +107,5 @@ let the guesser try the same tune and count how many of its bars survive.
 
 ## Out of scope
 
-- Building anything from the markers — Phase 7.
+- Building anything from the markers — Phase 11.
 - Chord detection, key detection, alignment to a click, anything score-aware.

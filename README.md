@@ -47,17 +47,20 @@ It needs no network — the one JavaScript file it uses is served from the
 package, and only a YouTube attachment reaches out — and it works with the
 JavaScript off, more slowly.
 
-**`loop`** is the audio half. Give it a few seconds of
-audio, a marker file exported from Transcribe!, and a short YAML file saying
-what you want, and it builds a rhythm-training track: the same passage over and
-over, with chosen bars, beats or spans replaced by silence of exactly the same
-length. The pulse never moves; where the recording stops, you keep playing.
+**Loops** are the audio half. A loop is a short script written against a
+tune's markers and up to four of its tracks — `[BAR2:BAR6] * 8`, `[BAR2:BAR8]
+bass=0`, `repeat n in 1..4:` — and it renders a rhythm-training track: the
+same passage over and over, with chosen bars, beats or tracks taken out for
+exactly as long as they last. The pulse never moves; where the recording
+stops, you keep playing. Write one on the **loops** page under a tune's
+player, which checks it as you type, or run one with `practice loop`. It
+replaced the `loop` command and its YAML drills.
 
 The two are heading towards being one thing: the exercise that is due *is* the
 tune the loop is built from. `docs/plans/00-practice-app.md` is the map.
 
 There is also **`rearrange`**, an older generator driven by a nested step DSL.
-It works, it is not being developed, and folding it into `loop` is a job for
+It works, it is not being developed, and folding it into loop scripts is a job for
 later.
 
 **If you are here to practise rather than to write code, read the
@@ -96,13 +99,12 @@ source .venv/bin/activate
 ```bash
 uv run practice --help              # the tracker: module, next, start, done, log, serve
 uv run practice serve               # the same thing as a page on 127.0.0.1:8567
-uv run loop practice.yml            # build the practice file
-uv run loop --expand practice.yml   # print what a drill stands for, and stop
-uv run loop --help                  # the full pattern grammar
+uv run practice loop verse.loop --audio a.wav --markers a.txt   # render a loop script
 uv run rearrange -c job.yml         # cut a backing track into practice files (older tool)
 ```
 
-Three commands are installed — `practice`, `loop` and `rearrange` — and the
+Two commands are installed — `practice` and `rearrange`, plus a `loop` that
+only says it has been retired — and the
 dev tasks run through `make`: `make help` lists them. The targets every Python
 repository shares are in `mk/`, kept in step by
 [frip](https://github.com/gotofritz/fripouille). There are no other scripts.
@@ -141,8 +143,8 @@ cp node_modules/htmx.org/dist/htmx.min.js \
 Upgrading it means running that with a newer version, checking the page still
 works, and saying so in the commit.
 
-`uv run loop --help` is the reference for the config format; the
-[user guide](docs/user-guide.md) is the same material written for a player.
+The [user guide](docs/user-guide.md) is the reference for the loop script
+language, drills included; `docs/initial-context.md` says how it is built.
 
 ### Workflow
 
@@ -173,7 +175,8 @@ music_tools/cli.py      practice: the click group, and the only clock and rng
 music_tools/db/         connection, migrations, repository (SQL in, models out)
 music_tools/domain/     tempo, scheduling, session, catalogue, media, models
 music_tools/web/        the browser app: app.py, deps.py, routes/, templates/
-music_tools/loop.py     the loop tool: model, parsing, rendering, CLI
+music_tools/loop.py     Transcribe! markers read into a Score
+music_tools/domain/loopscript/  the loop script language: tokens, parse, compile
 music_tools/main.py     rearrange, plus config.py, generator.py, markers.py
 tests/                  conftest.py, fixtures, one suite per module
 docs/initial-context.md architecture, invariants and constraints
@@ -205,8 +208,7 @@ Marker fixtures are hand-written text in `tests/fixtures/`, small enough to read
 in a diff. There are no binary fixtures: audio in tests comes from
 `AudioSegment.silent(duration=…)`.
 
-Nothing macOS-only may run in CI. `main` ends by launching Transcribe! on the
-output, so no test may call it until that is behind a flag (Phase 7).
+Nothing macOS-only may run in CI.
 
 ### Conventions
 
@@ -228,6 +230,7 @@ replacing the running clock) are done — the history is imported, the
 spreadsheet is retired, and the importer that carried it over has been removed
 along with it. Phases 5 to 7 play the attached media in the browser —
 waveform, slow-down, pitch, and then a tune's 3–8 stems from one transport with
-a mixer strip — mark it up there, and rebuild the loop output from the markers
-by pointing at the page, replacing Transcribe! piece by piece. The YAML loop
-editor is parked at the back of the queue.
+a mixer strip — mark it up there, and rebuild the loop output from the markers,
+replacing Transcribe! piece by piece. Phase 11 made loops short scripts,
+written on the page or run with `practice loop`, and retired the `loop`
+command and its YAML.

@@ -215,10 +215,28 @@ class _Compiler:
                 line=variable.where.line,
                 column=variable.where.column,
             )
+        first = self.bound(variable.first, variable.bounds[0], env)
+        last = self.bound(variable.last, variable.bounds[1], env)
+        step = 1 if last >= first else -1
         clips: list[Clip] = []
-        for value in variable.values:
+        for value in range(first, last + step, step):
             clips.extend(self.statements(repeat.body, {**env, variable.name: value}))
         return clips
+
+    def bound(self, text: str, where: Where, env: Env) -> int:
+        """A loop bound: a whole number, or `{…}` from the loops around it."""
+        if not text.startswith("{"):
+            return int(text)
+        try:
+            return _evaluate(text[1:-1], env)
+        except _Unknown as unknown:
+            message = f"no loop variable called {unknown} in {text}"
+        except _Unreadable:
+            message = (
+                f"cannot read {text}: use whole numbers, loop variables,"
+                " + - * and brackets"
+            )
+        raise ScriptError(message, line=where.line, column=where.column)
 
     def passage(self, passage: Passage, env: Env) -> list[Clip]:
         found = self.range(passage.target, env)

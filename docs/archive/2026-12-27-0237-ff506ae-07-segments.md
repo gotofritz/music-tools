@@ -1,5 +1,10 @@
 # Phase 7 — Segments
 
+> **Archived 2026-12-27, superseded by Phase 11 (`11-loop-script.md`).** Loops
+> are scripts, not segment tables; the render through the cache and the card
+> link were built in Phase 11's steps 4–5, and the CLI engine extractions are
+> moot now the `loop` CLI is retired.
+
 > **Partly superseded by `11-loop-script.md` (2026-12-26).** A loop is now a
 > script stored as text, not a table of segments: the schema and the UI below
 > are not built. Step 1 (the engine extractions) and step 3's render through
