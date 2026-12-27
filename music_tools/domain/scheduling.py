@@ -4,12 +4,11 @@ Fibonacci-ish intervals with a +/-5% jitter, two variants that scale the whole
 table, and two that ignore it and shuffle the exercise to one end of the
 module's queue.
 
-One deliberate behaviour change from the sheet, recorded in
-`docs/plans/00-practice-app.md`: the sheet multiplied the interval by
-`100/percent`, so a tune practised under tempo came back *later* than one
-already up to speed — backwards. Here the interval is multiplied by the tempo
-ratio, so it comes back sooner, and the one-day floor moves after the scaling
-so nothing can be scheduled for the same day.
+One deliberate behaviour change from the sheet: it multiplied the interval by
+`100/percent`, so a tune practised under tempo came back *later* than one already up to
+speed — backwards. Here the interval is multiplied by the tempo ratio, so it comes back
+sooner, and the one-day floor moves after the scaling so nothing can be scheduled for
+the same day.
 
 Pure: no database, no clock, and the rng is an argument.
 """

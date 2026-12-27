@@ -745,7 +745,7 @@ details.day > summary {
   margin: 0 0.4rem 0 0;
 }
 
-/* The loop editor (docs/plans/11-loop-script.md): the script, what it
+/* The loop editor: the script, what it
    compiles to underneath, and a strip of its passes — sound dark, silence
    light — each as wide as it is long. */
 .loop-form textarea {

@@ -1,9 +1,8 @@
 """Practising: starting an exercise, finishing it, and the day totals.
 
-The log used to be a clock. `doneExercise_` in bass.gs closed one entry and
-opened the next, so a session tiled end to end and `start` / "stop the clock"
-existed to keep the tiling honest across a break. Phase 4 of
-`docs/plans/00-practice-app.md` drops all of that:
+The log used to be a clock. `doneExercise_` in bass.gs closed one entry and opened the
+next, so a session tiled end to end and `start` / "stop the clock" existed to keep the
+tiling honest across a break. None of that is left:
 
 - **start** opens an entry, immediately visible in the day log with the
   exercise's material on it.

@@ -1,7 +1,7 @@
 """The loop script language: text in, a timeline of clips out.
 
-Step 3 of docs/plans/11-loop-script.md. No database and no audio: a score is
-built straight from marker entries, and a timeline is plain data.
+No database and no audio: a score is built straight from marker entries, and a timeline
+is plain data.
 """
 
 import math
@@ -62,28 +62,34 @@ def error(run, source: str, **kwargs) -> str:
 # Addresses and ranges
 
 
+# @openspec loop-scripts#bars
 def test_a_range_runs_from_the_start_of_one_bar_to_the_end_of_another(run):
     assert spans(run("[BAR2:BAR6]")) == [(2.0, 12.0)]
 
 
+# @openspec loop-scripts#beats
 def test_a_single_bar_is_the_same_as_its_first_to_last_beat(run):
     assert spans(run("[BAR2]")) == spans(run("[BAR2.B1:BAR2.B4]")) == [(2.0, 4.0)]
 
 
+# @openspec loop-scripts#beats
 def test_a_beat_range_inside_a_bar(run):
     assert spans(run("[BAR2.B2:BAR2.B3]")) == [(2.5, 3.5)]
 
 
+# @openspec loop-scripts#labels
 def test_a_bar_can_be_called_by_its_label_in_any_case(run):
     assert spans(run("[VERSE]")) == spans(run("[verse]")) == [(4.0, 6.0)]
 
 
+# @openspec loop-scripts#cues
 def test_a_cue_is_a_point_and_names_itself_at_either_end(run):
     assert spans(run("[START:UP1]")) == [(0.0, 5.25)]
     assert spans(run("[UP1:UP2]")) == [(5.25, 6.0)]
     assert spans(run("[BAR7:END]")) == [(12.0, 16.0)]
 
 
+# @openspec loop-scripts#labels
 def test_a_quoted_label_may_hold_spaces(score):
     spaced = sorted([*entries(), (17.0, "textblock", "big hit")])
     timeline = compile_script(
@@ -95,6 +101,7 @@ def test_a_quoted_label_may_hold_spaces(score):
     assert spans(timeline) == [(7.0, 16.0)]
 
 
+# @openspec loop-scripts#ends-before-it-starts
 def test_an_empty_range_plays_nothing_and_says_so(run):
     timeline = run("[BAR6:BAR2]\n[BAR1]")
 
@@ -107,6 +114,7 @@ def test_an_empty_range_plays_nothing_and_says_so(run):
 # Repeats
 
 
+# @openspec loop-scripts#count
 def test_a_passage_repeated_a_number_of_times(run):
     timeline = run("[BAR2:BAR6] * 8")
 
@@ -114,6 +122,7 @@ def test_a_passage_repeated_a_number_of_times(run):
     assert timeline.duration == pytest.approx(80.0)
 
 
+# @openspec loop-scripts#time
 def test_a_passage_repeated_for_a_duration_never_stops_mid_pass(run):
     timeline = run("[BAR2:BAR8] * 2m")  # 14 s a pass
 
@@ -122,6 +131,7 @@ def test_a_passage_repeated_for_a_duration_never_stops_mid_pass(run):
     assert len(run("[BAR2:BAR8] * 1.5m").clips) == math.ceil(90 / 14)
 
 
+# @openspec loop-scripts#block
 def test_a_block_repeats_a_sequence(run):
     timeline = run(
         "repeat 8:\n"
@@ -133,30 +143,35 @@ def test_a_block_repeats_a_sequence(run):
     assert levels(timeline) == [(1.0, 1.0), (0.0, 1.0)] * 8
 
 
+# @openspec loop-scripts#time
 def test_a_block_can_repeat_for_a_duration(run):
     timeline = run("repeat 1m:\n    [BAR1]\n    [BAR2] silent\n")  # 4 s a pass
 
     assert len(timeline.clips) == 2 * 15
 
 
+# @openspec loop-scripts#block
 def test_blocks_nest(run):
     timeline = run("repeat 2:\n    [BAR1]\n    repeat 3:\n        [BAR2]\n")
 
     assert spans(timeline) == ([(0.0, 2.0)] + [(2.0, 4.0)] * 3) * 2
 
 
+# @openspec loop-scripts#order
 def test_statements_play_top_to_bottom(run):
     timeline = run("[BAR1]\n[BAR3] * 2\n[BAR2]")
 
     assert spans(timeline) == [(0.0, 2.0), (4.0, 6.0), (4.0, 6.0), (2.0, 4.0)]
 
 
+# @openspec loop-scripts#order
 def test_comments_and_blank_lines_are_ignored(run):
     timeline = run("# warm up\n\n[BAR1]   # the pickup\n\n")
 
     assert spans(timeline) == [(0.0, 2.0)]
 
 
+# @openspec loop-scripts#named-range
 def test_a_named_range(run):
     timeline = run("let verse = [BAR2:BAR8]\nverse * 2\nverse bass=0")
 
@@ -167,10 +182,12 @@ def test_a_named_range(run):
 # Levels
 
 
+# @openspec loop-scripts#track-not-named
 def test_a_track_not_named_plays_the_mixers_level(run):
     assert levels(run("[BAR1]")) == [(None, None)]
 
 
+# @openspec loop-scripts#percent-and-decibels
 def test_a_level_is_a_percentage_or_decibels(run):
     timeline = run("[BAR1] bass=50 drums=-6dB")
 
@@ -179,10 +196,12 @@ def test_a_level_is_a_percentage_or_decibels(run):
     assert drums == pytest.approx(10 ** (-6 / 20))
 
 
+# @openspec loop-scripts#percent-and-decibels
 def test_tracks_are_named_by_label_or_by_place(run):
     assert levels(run("[BAR1] t2=0")) == levels(run("[BAR1] DRUMS=0")) == [(None, 0.0)]
 
 
+# @openspec loop-scripts#words
 def test_silent_mute_and_solo_are_levels_in_words(run):
     four = ("bass", "drums", "keys", "click")
 
@@ -194,10 +213,12 @@ def test_silent_mute_and_solo_are_levels_in_words(run):
     assert levels(run("[BAR1] all=50", tracks=four)) == [(0.5,) * 4]
 
 
+# @openspec loop-scripts#later-wins
 def test_later_words_win_over_earlier_ones(run):
     assert levels(run("[BAR1] silent drums=100")) == [(0.0, 1.0)]
 
 
+# @openspec loop-scripts#silent-passage
 def test_a_silent_passage_still_takes_its_time(run):
     timeline = run("[BAR1]\n[BAR2] silent\n[BAR3]")
 
@@ -208,22 +229,26 @@ def test_a_silent_passage_still_takes_its_time(run):
 # The header
 
 
+# @openspec loop-scripts#speed-and-pitch
 def test_speed_and_pitch_are_for_the_whole_loop(run):
     timeline = run("speed 80%\npitch -2\n[BAR1]")
 
     assert (timeline.speed, timeline.pitch) == (0.8, -2)
 
 
+# @openspec loop-scripts#no-speed
 def test_without_a_header_the_exercise_decides_the_speed(run):
     timeline = run("[BAR1]")
 
     assert (timeline.speed, timeline.pitch) == (None, 0)
 
 
+# @openspec loop-scripts#speed-and-pitch
 def test_a_bare_speed_is_bpm_against_the_exercises_target(run):
     assert run("speed 88\n[BAR1]", target_bpm=110).speed == pytest.approx(0.8)
 
 
+# @openspec loop-scripts#big-set
 def test_a_bigger_set_names_the_four_tracks_it_uses(run):
     six = ("bass", "drums", "keys", "gtr", "vox", "click")
 
@@ -236,42 +261,49 @@ def test_a_bigger_set_names_the_four_tracks_it_uses(run):
 # Errors: line, column, and what was wrong, in the CLI's voice
 
 
+# @openspec loop-scripts#unknown-bar
 def test_an_unknown_bar_names_the_bars_there_are(run):
     assert error(run, "[BAR1]\n[BAR19]") == (
         "line 2, column 2: no bar called BAR19; the score has BAR1–BAR8"
     )
 
 
+# @openspec loop-scripts#unknown-bar
 def test_an_unknown_beat(run):
     assert error(run, "[BAR2.B5]") == (
         "line 1, column 2: bar 2 has no beat 5; it has B1–B4"
     )
 
 
+# @openspec loop-scripts#unknown-bar
 def test_an_unknown_name(run):
     assert error(run, "[CHORUS]") == (
         "line 1, column 2: no bar, beat or cue called CHORUS"
     )
 
 
+# @openspec loop-scripts#unknown-track
 def test_an_unknown_track_names_the_tracks_there_are(run):
     assert error(run, "[BAR1] piano=0") == (
         "line 1, column 8: no track called piano; this set has bass, drums"
     )
 
 
+# @openspec loop-scripts#cue-alone
 def test_a_cue_alone_is_a_point_not_a_range(run):
     assert error(run, "[UP1]") == (
         "line 1, column 2: UP1 is a point, not a span; give it an end, like [UP1:END]"
     )
 
 
+# @openspec loop-scripts#wrong-shape
 def test_a_level_out_of_range(run):
     assert error(run, "[BAR1] bass=150") == (
         "line 1, column 13: a level runs from 0 to 100, not 150"
     )
 
 
+# @openspec loop-scripts#wrong-shape
 def test_a_missing_colon_after_repeat(run):
     assert error(run, "repeat 3\n    [BAR1]") == (
         "line 1, column 9: expected ':' after repeat 3"
@@ -291,6 +323,7 @@ def test_an_indent_under_a_passage_is_a_level_lane(run):
     )
 
 
+# @openspec loop-scripts#wrong-shape
 def test_an_empty_block(run):
     assert error(run, "repeat 2:\n[BAR1]") == (
         "line 2, column 1: repeat 2 needs an indented block under it"
@@ -303,12 +336,14 @@ def test_an_unknown_range_name(run):
     )
 
 
+# @openspec loop-scripts#out-of-range-or-place
 def test_a_header_after_the_first_passage(run):
     assert error(run, "[BAR1]\nspeed 80%") == (
         "line 2, column 1: speed belongs at the top, before the first passage"
     )
 
 
+# @openspec loop-scripts#out-of-range-or-place
 def test_speed_and_pitch_out_of_range(run):
     assert error(run, "speed 40%") == (
         "line 1, column 7: a speed runs from 50% to 100%, not 40%"
@@ -318,6 +353,7 @@ def test_speed_and_pitch_out_of_range(run):
     )
 
 
+# @openspec loop-scripts#out-of-range-or-place
 def test_a_bpm_speed_needs_a_target(run):
     assert error(run, "speed 88") == (
         "line 1, column 7: speed 88 is a BPM, and this exercise has no target "
@@ -325,6 +361,7 @@ def test_a_bpm_speed_needs_a_target(run):
     )
 
 
+# @openspec loop-scripts#big-set-none-named
 def test_a_big_set_without_a_tracks_line(run):
     six = ("bass", "drums", "keys", "gtr", "vox", "click")
 
@@ -344,6 +381,7 @@ def test_a_stray_character(run):
     assert error(run, "[BAR1] ; [BAR2]") == "line 1, column 8: unexpected ';'"
 
 
+# @openspec loop-scripts#wrong-shape
 def test_an_unclosed_range(run):
     assert error(run, "[BAR1:BAR2") == "line 1, column 11: expected ']'"
 
@@ -358,6 +396,7 @@ def test_the_parse_needs_no_score():
     assert len(script.body) == 2  # the let, then the repeat
 
 
+# @openspec loop-scripts#wrong-shape
 @pytest.mark.parametrize(
     ("source", "message"),
     [
@@ -404,6 +443,7 @@ def test_what_is_out_of_shape_says_where(run, source, message):
     assert error(run, source) == message
 
 
+# @openspec loop-scripts#big-set-none-named
 def test_a_tracks_line_names_four_at_most(run):
     six = ("bass", "drums", "keys", "gtr", "vox", "click")
 
@@ -418,6 +458,7 @@ def test_a_tracks_line_names_tracks_the_set_has(run):
     )
 
 
+# @openspec loop-scripts#unknown-track
 def test_a_track_left_out_of_the_tracks_line_cannot_be_set(run):
     three = ("bass", "drums", "keys")
 
@@ -426,12 +467,14 @@ def test_a_track_left_out_of_the_tracks_line_cannot_be_set(run):
     )
 
 
+# @openspec loop-scripts#nothing-written
 def test_an_empty_script_is_an_empty_timeline(run):
     timeline = run("# nothing yet\n")
 
     assert (timeline.clips, timeline.duration) == ([], 0)
 
 
+# @openspec loop-scripts#past-the-end
 def test_a_range_past_the_end_stops_at_the_end(score):
     late = sorted([*entries(), (40.0, "textblock", "LATER")])
     timeline = compile_script(
@@ -441,6 +484,7 @@ def test_a_range_past_the_end_stops_at_the_end(score):
     assert spans(timeline) == [(14.0, 16.0)]
 
 
+# @openspec loop-scripts#labels
 def test_a_beat_label_names_that_beat(score):
     labelled = [
         (at, kind, "and" if (kind, at) == ("beat", 12.5) else label)
@@ -464,24 +508,28 @@ def test_a_whole_passage_level_indented_says_where_it_goes(run):
     )
 
 
+# @openspec loop-scripts#counting
 def test_a_loop_variable_counts_through_its_range(run):
     timeline = run("repeat n in 1..3:\n    [BAR{n}]\n")
 
     assert spans(timeline) == [(0.0, 2.0), (2.0, 4.0), (4.0, 6.0)]
 
 
+# @openspec loop-scripts#counting
 def test_a_loop_variable_can_count_down(run):
     timeline = run("repeat n in 3..1:\n    [BAR{n}]\n")
 
     assert spans(timeline) == [(4.0, 6.0), (2.0, 4.0), (0.0, 2.0)]
 
 
+# @openspec loop-scripts#arithmetic
 def test_arithmetic_on_a_loop_variable(run):
     timeline = run("repeat n in 1..2:\n    [BAR{2*n}:BAR{2*n + 1}]\n")
 
     assert spans(timeline) == [(2.0, 6.0), (6.0, 10.0)]
 
 
+# @openspec loop-scripts#arithmetic
 def test_a_loop_bound_can_come_from_the_loop_around_it(run):
     timeline = run(
         "repeat w in 1..2:\n    repeat s in 1..{3-w}:\n        [BAR{s}:BAR{s+w-1}]\n"
@@ -490,6 +538,7 @@ def test_a_loop_bound_can_come_from_the_loop_around_it(run):
     assert spans(timeline) == [(0.0, 2.0), (2.0, 4.0), (0.0, 4.0)]
 
 
+# @openspec loop-scripts#not-arithmetic
 def test_a_loop_bound_names_a_loop_that_exists(run):
     assert error(run, "repeat s in 1..{w}:\n    [BAR1]") == (
         "line 1, column 16: no loop variable called w in {w}"
@@ -500,6 +549,7 @@ def test_a_loop_bound_names_a_loop_that_exists(run):
     )
 
 
+# @openspec loop-scripts#counting
 def test_loop_variables_nest(run):
     timeline = run(
         "repeat a in 1..2:\n    repeat b in 1..2:\n        [BAR{(a - 1) * 2 + b}]\n"
@@ -508,12 +558,14 @@ def test_loop_variables_nest(run):
     assert spans(timeline) == [(0.0, 2.0), (2.0, 4.0), (4.0, 6.0), (6.0, 8.0)]
 
 
+# @openspec loop-scripts#arithmetic
 def test_a_named_range_uses_the_variable_where_it_is_played(run):
     timeline = run("let here = [BAR{n}]\nrepeat n in 1..2:\n    here\n")
 
     assert spans(timeline) == [(0.0, 2.0), (2.0, 4.0)]
 
 
+# @openspec loop-scripts#one-bar-of-the-range
 def test_a_lane_sets_one_track_over_part_of_a_passage(run):
     timeline = run("[BAR1:BAR2] drums=100\n    bass: [BAR2]=0\n")
 
@@ -522,6 +574,7 @@ def test_a_lane_sets_one_track_over_part_of_a_passage(run):
     assert [clip.opens_pass for clip in timeline.clips] == [True, False]
 
 
+# @openspec loop-scripts#one-bar-of-the-range
 def test_a_lane_split_still_takes_the_passages_time(run):
     timeline = run("[BAR1:BAR2] * 2\n    bass: [BAR1.B3:BAR1.B4]=50\n")
 
@@ -530,6 +583,7 @@ def test_a_lane_split_still_takes_the_passages_time(run):
     assert levels(timeline)[:3] == [(None, None), (0.5, None), (None, None)]
 
 
+# @openspec loop-scripts#every-bar
 def test_each_bar_repeats_a_lane_in_every_bar(run):
     timeline = run("[BAR1:BAR2]\n    bass each bar: [B3:B4]=0\n")
 
@@ -537,6 +591,7 @@ def test_each_bar_repeats_a_lane_in_every_bar(run):
     assert levels(timeline) == [(None, None), (0.0, None)] * 2
 
 
+# @openspec loop-scripts#shrinking-beat
 def test_the_shrinking_beat_example(run):
     timeline = run(
         "repeat n in 1..4:\n"
@@ -563,18 +618,21 @@ def test_the_shrinking_beat_example(run):
     assert timeline.warnings == []  # the empty [B5:B4] is meant
 
 
+# @openspec loop-scripts#overlap
 def test_later_lanes_win_where_they_overlap(run):
     timeline = run("[BAR1]\n    all: [BAR1]=0\n    drums: [BAR1.B1]=100\n")
 
     assert levels(timeline) == [(0.0, 1.0), (0.0, 0.0)]
 
 
+# @openspec loop-scripts#overlap
 def test_a_lane_after_a_silent_passage_brings_one_track_back(run):
     timeline = run("[BAR1] silent\n    drums each bar: [B1]=100\n")
 
     assert levels(timeline) == [(0.0, 1.0), (0.0, 0.0)]
 
 
+# @openspec loop-scripts#outside-the-range
 @pytest.mark.parametrize(
     ("source", "message"),
     [
@@ -643,17 +701,20 @@ def test_what_step_six_refuses_says_where(run, source, message):
     assert error(run, source) == message
 
 
+# @openspec loop-scripts#arithmetic
 def test_arithmetic_takes_a_minus_sign_and_brackets(run):
     timeline = run("repeat n in 1..1:\n    [BAR{-(0 - 3) - n}]\n")
 
     assert spans(timeline) == [(2.0, 4.0)]
 
 
+# @openspec loop-scripts#not-arithmetic
 @pytest.mark.parametrize("inside", ["(n", "n )", "*n", "n $ 1"])
 def test_arithmetic_that_does_not_read(run, inside):
     assert "cannot read" in error(run, f"repeat n in 1..2:\n    [BAR{{{inside}}}]")
 
 
+# @openspec loop-scripts#shrinking-beat
 def test_an_empty_range_in_a_lane_is_nothing_and_no_warning(run):
     timeline = run("[BAR1:BAR2]\n    bass: [BAR2:BAR1]=0\n")
 

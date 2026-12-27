@@ -206,7 +206,7 @@ def render_audio(
     """`source` at `speed` and transposed by `semitones`, as one cached render.
 
     Speed is a render rather than `playbackRate` because Web Audio has no
-    `preservesPitch` (docs/plans/05-playback.md, 5b): slower here means longer
+    `preservesPitch`: slower here means longer
     at the same pitch. Speed and pitch are one ffmpeg pass, so a set member
     goes through one job whatever is asked of it. `mono` is how a member of a
     set is played: downmixed first, which halves the stretch's work, and

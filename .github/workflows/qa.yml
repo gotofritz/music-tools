@@ -29,6 +29,10 @@ jobs:
 
       - run: uv sync --all-groups
 
+      # `make scenarios` reads the specs through the openspec command.
+      - name: Install OpenSpec
+        run: npm install -g @fission-ai/openspec@2.4.1
+
       - run: make qa
 
       # only main's coverage feeds the badge, so only main's is kept

@@ -1,6 +1,6 @@
 """The browser front end: routes in, HTML fragments out.
 
-`docs/plans/03-web.md`. The routes are thin over `domain/session.py` and
+The routes are thin over `domain/session.py` and
 `domain/catalogue.py`, so this suite is about what reaches the page — the
 markup HTMX swaps on, and the numbers the spreadsheet used to show.
 
@@ -153,12 +153,14 @@ def test_the_templates_are_read_once_with_the_code_that_answers_them():
     assert deps.env.auto_reload is False
 
 
+# @openspec today-page#lines-and-totals
 def test_the_root_page_is_the_practice_day(client):
     response = client.get("/")
     assert response.status_code == 200
     assert "2026-07-05" in response.text
 
 
+# @openspec practice-database#two-databases
 def test_two_apps_do_not_share_a_database(tmp_path, le_freak, db_path):
     """`create_app(db_path)` is a factory, not a module-level singleton."""
     other = tmp_path / "other.db"
@@ -235,6 +237,7 @@ def test_starting_the_next_one_schedules_the_one_it_closed(
     assert after.next_due == date(2026, 8, 10)
 
 
+# @openspec browser-app#plain-form
 def test_a_form_post_without_htmx_redirects_back_to_the_page(client, le_freak):
     """No JavaScript: a real form, a real redirect, a working app."""
     response = client.post(f"/exercises/{le_freak.id}/start", follow_redirects=False)
@@ -250,6 +253,7 @@ def test_starting_an_exercise_that_is_not_there_is_404(client, conn):
     assert repo.list_days(conn) == []
 
 
+# @openspec today-page#lines-and-totals
 def test_the_log_renders_in_start_order_with_the_sheets_subtotals(client, sample_block):
     page = client.get("/").text
 
@@ -274,6 +278,7 @@ def test_the_running_entry_counts_up_to_now(client, conn, sample_block):
     assert "00:20" in page  # 22:27 to the pinned 22:47
 
 
+# @openspec today-page#queues-are-elsewhere
 def test_the_nav_names_every_module(client, songs, slap):
     page = client.get("/").text
 
@@ -284,6 +289,7 @@ def test_the_nav_names_every_module(client, songs, slap):
 # --- Step 3: a module view --------------------------------------------------
 
 
+# @openspec module-page#due-first
 def test_a_module_lists_its_queue_due_first(client, songs, le_freak, espresso):
     page = client.get("/modules/songs").text
 
@@ -294,6 +300,7 @@ def test_a_module_lists_its_queue_due_first(client, songs, le_freak, espresso):
     assert "overdue" in page  # and that it is one
 
 
+# @openspec module-page#no-target
 def test_speed_reads_as_bpm_when_there_is_a_target_and_verbatim_when_not(
     client, songs, le_freak, conn
 ):
@@ -305,6 +312,7 @@ def test_speed_reads_as_bpm_when_there_is_a_target_and_verbatim_when_not(
     assert "fastish" in page
 
 
+# @openspec module-page#no-target
 def test_a_row_with_no_target_is_flagged(client, songs, le_freak, espresso):
     page = client.get("/modules/songs").text
     row = page[page.index('id="exercise-%d"' % espresso.id) :]
@@ -312,10 +320,12 @@ def test_a_row_with_no_target_is_flagged(client, songs, le_freak, espresso):
     assert "no target" in row[: row.index("</tr>")]
 
 
+# @openspec module-page#unknown-module
 def test_an_unknown_module_is_404(client):
     assert client.get("/modules/nope").status_code == 404
 
 
+# @openspec module-page#due-first
 def test_an_archived_row_is_not_in_the_queue(client, conn, songs, le_freak):
     repo.update_exercise(conn, le_freak.id, archived_at=NOW)
 
@@ -461,6 +471,7 @@ def test_discarding_an_unknown_entry_is_404(client):
 # --- Step 5: editing in place -----------------------------------------------
 
 
+# @openspec module-page#speed-changed
 def test_editing_the_speed_stores_it_verbatim_and_re_renders_the_row(
     client, conn, le_freak
 ):
@@ -518,6 +529,7 @@ def test_editing_an_unknown_row_is_404(client):
     assert client.patch("/exercises/404", data={"speed": "90"}).status_code == 404
 
 
+# @openspec module-page#name-taken
 def test_a_name_that_is_already_taken_is_refused(client, conn, le_freak, espresso):
     response = client.patch(
         f"/exercises/{espresso.id}", data={"name": "le freak"}, headers=hx()
@@ -529,6 +541,7 @@ def test_a_name_that_is_already_taken_is_refused(client, conn, le_freak, espress
     assert after.name == "espresso"
 
 
+# @openspec browser-app#logged
 def test_a_refused_write_is_logged_with_its_reason(client, caplog, le_freak):
     """The page shows the refusal; the terminal running the server says it too."""
     with caplog.at_level("WARNING"):
@@ -587,6 +600,7 @@ def test_a_form_the_browser_will_not_send_says_why(client):
     assert "reportValidity" in script
 
 
+# @openspec module-page#while-typing
 def test_the_tempo_endpoint_resolves_what_is_being_typed(client, le_freak):
     response = client.get(f"/exercises/{le_freak.id}/tempo?written=123/2")
 
@@ -594,6 +608,7 @@ def test_the_tempo_endpoint_resolves_what_is_being_typed(client, le_freak):
     assert "246 BPM" in response.text
 
 
+# @openspec module-page#while-typing
 def test_the_tempo_endpoint_stays_quiet_on_half_typed_input(client, le_freak):
     """A keystroke, not a submission: nothing here is an error."""
     response = client.get(f"/exercises/{le_freak.id}/tempo?written=12%2F")
@@ -602,6 +617,7 @@ def test_the_tempo_endpoint_stays_quiet_on_half_typed_input(client, le_freak):
     assert "?" in response.text
 
 
+# @openspec module-page#add-and-archive-rows#added
 def test_adding_an_exercise_puts_it_in_the_module(client, conn, songs):
     response = client.post(
         "/exercises",
@@ -625,6 +641,7 @@ def test_adding_a_row_that_is_already_there_is_refused(client, songs, le_freak):
     assert response.status_code == 409
 
 
+# @openspec module-page#add-and-archive-rows#added
 def test_a_new_row_is_due_straight_away(client, conn, songs):
     """A row added mid-session is something to play now, not an undated one.
 
@@ -676,6 +693,7 @@ def earlier_days(conn):
     return None
 
 
+# @openspec today-page#closed-on-load
 def test_today_shows_the_days_before_it_newest_first(client, earlier_days):
     page = client.get("/").text
 
@@ -684,6 +702,7 @@ def test_today_shows_the_days_before_it_newest_first(client, earlier_days):
     assert "day 6" in page  # and what was played
 
 
+# @openspec today-page#queues-are-elsewhere
 def test_today_no_longer_lists_what_is_due(client, le_freak):
     """The queue belongs to the module pages; today is the log."""
     page = client.get("/").text
@@ -692,6 +711,7 @@ def test_today_no_longer_lists_what_is_due(client, le_freak):
     assert 'href="/modules/songs"' in page  # still one click away
 
 
+# @openspec today-page#load-more
 def test_only_a_page_of_days_is_shown_with_a_way_to_get_more(client, earlier_days):
     page = client.get("/").text
 
@@ -700,6 +720,7 @@ def test_only_a_page_of_days_is_shown_with_a_way_to_get_more(client, earlier_day
     assert 'href="/days?before=2026-06-02"' in page  # carry on from the last shown
 
 
+# @openspec today-page#load-more
 def test_load_more_returns_the_next_page_and_its_own_button(client, earlier_days):
     response = client.get("/days?before=2026-06-02", headers=hx())
 
@@ -709,6 +730,7 @@ def test_load_more_returns_the_next_page_and_its_own_button(client, earlier_days
     assert "load more" not in response.text  # nothing older to ask for
 
 
+# @openspec browser-app#more-days-and-picker
 def test_the_load_more_link_is_a_whole_page_without_htmx(client, earlier_days):
     """No JavaScript: a real link to a real page, not a naked fragment."""
     response = client.get("/days?before=2026-06-02")
@@ -721,13 +743,14 @@ def test_a_day_with_no_history_behind_it_offers_nothing_to_load(client):
     assert "load more" not in client.get("/").text
 
 
-# --- earlier days are collapsed (Phase 10, step 1) -----------------------------
+# --- earlier days are collapsed -----------------------------
 
 
 def _details(page: str) -> list[str]:
     return re.findall(r"<details\b[^>]*>", page)
 
 
+# @openspec today-page#closed-on-load
 def test_every_earlier_day_is_a_collapsed_details_with_a_summary(client, earlier_days):
     page = client.get("/").text
 
@@ -742,6 +765,7 @@ def test_every_earlier_day_is_a_collapsed_details_with_a_summary(client, earlier
     assert "TECHNIQUE" in summary.group(0)
 
 
+# @openspec today-page#closed-on-load
 def test_todays_log_is_not_collapsible(client, sample_block):
     page = client.get("/").text
     assert "00:19" in page
@@ -750,6 +774,7 @@ def test_todays_log_is_not_collapsible(client, sample_block):
     assert "<details" not in log
 
 
+# @openspec today-page#all-at-once
 def test_one_button_flips_collapse_all_and_expand_all(client, earlier_days):
     page = client.get("/").text
 
@@ -757,6 +782,7 @@ def test_one_button_flips_collapse_all_and_expand_all(client, earlier_days):
     assert "expand all" in page  # every load starts collapsed
 
 
+# @openspec today-page#all-at-once
 def test_no_toggle_when_there_is_no_history(client):
     assert "toggle-days" not in client.get("/").text
 
@@ -768,6 +794,7 @@ def test_load_more_days_arrive_as_collapsed_details(client, earlier_days):
     assert " open" not in _details(page)[0]
 
 
+# @openspec today-page#day-page
 def test_a_day_page_is_open_and_its_edits_redraw_it_open(client, conn, earlier_days):
     page = client.get("/days/2026-06-06").text
     assert _details(page)
@@ -783,9 +810,10 @@ def test_a_day_page_is_open_and_its_edits_redraw_it_open(client, conn, earlier_d
     assert all(" open" in tag for tag in _details(amended))
 
 
-# --- the picker (Phase 10, step 2) ---------------------------------------------
+# --- the picker ---------------------------------------------
 
 
+# @openspec today-page#module-opened
 def test_the_picker_is_one_button_per_live_module_in_tab_order(
     client, conn, slap, songs
 ):
@@ -801,6 +829,7 @@ def test_the_picker_is_one_button_per_live_module_in_tab_order(
     assert "<table" not in page  # buttons only until one is clicked
 
 
+# @openspec today-page#module-opened
 def test_a_modules_list_has_its_name_on_top_and_its_live_rows_due_first(
     client, conn, songs, le_freak, espresso
 ):
@@ -815,6 +844,7 @@ def test_a_modules_list_has_its_name_on_top_and_its_live_rows_due_first(
     assert "gone" not in page
 
 
+# @openspec today-page#module-opened
 def test_the_list_is_the_tabs_table_minus_what_only_a_tab_needs(
     client, songs, le_freak
 ):
@@ -841,6 +871,7 @@ def test_clicking_a_row_starts_it_with_the_tabs_own_call(client, songs, le_freak
     assert 'hx-target="#day-log"' in page
 
 
+# @openspec today-page#closed
 def test_the_open_modules_button_closes_the_list_and_a_close_control_does_too(
     client, slap, songs, le_freak
 ):
@@ -852,6 +883,7 @@ def test_the_open_modules_button_closes_the_list_and_a_close_control_does_too(
     assert page.count('hx-get="/picker"') >= 2  # the active button, and the close
 
 
+# @openspec today-page#module-gone
 def test_a_picker_for_an_unknown_or_archived_module_is_404(client, conn, songs):
     assert client.get("/picker/nothing", headers=hx()).status_code == 404
 
@@ -859,9 +891,10 @@ def test_a_picker_for_an_unknown_or_archived_module_is_404(client, conn, songs):
     assert client.get("/picker/songs", headers=hx()).status_code == 404
 
 
-# --- START opens a slot, a stop is a start (Phase 10, steps 3 and 4) ----------
+# --- START opens a slot, a stop is a start ----------
 
 
+# @openspec today-page#start#pressed
 def test_with_nothing_running_start_opens_an_unassigned_line(
     client, conn, songs, le_freak
 ):
@@ -881,6 +914,7 @@ def test_with_nothing_running_start_opens_an_unassigned_line(
     assert running(conn) is None  # drawing the button writes nothing
 
 
+# @openspec today-page#then-stop-on-a-row
 def test_start_then_a_stop_on_a_module_row_makes_the_line_that_rows(
     client, conn, songs, le_freak
 ):
@@ -909,6 +943,7 @@ def test_the_picker_has_no_button_of_its_own_for_the_clock(client, songs):
     assert "just start" not in page
 
 
+# @openspec today-page#start#pressed
 def test_start_opens_an_untitled_practice_line_with_the_picker_under_it(
     client, conn, songs
 ):
@@ -935,6 +970,7 @@ def test_a_running_row_has_no_picker_under_it(client, conn, songs, le_freak):
     assert 'id="picker"' not in client.get("/").text
 
 
+# @openspec today-page#row-picked
 def test_picking_a_row_under_the_slot_makes_the_line_that_rows(
     client, conn, songs, le_freak
 ):
@@ -952,6 +988,7 @@ def test_picking_a_row_under_the_slot_makes_the_line_that_rows(
     assert 'id="picker"' not in response.text
 
 
+# @openspec today-page#start#pressed
 def test_start_closes_whatever_was_running(client, conn, songs, le_freak):
     start(client, le_freak.id)
 
@@ -977,6 +1014,7 @@ def test_start_on_an_ended_day_brings_the_day_back(client, conn, le_freak):
     assert running(conn).description == "Practice"
 
 
+# @openspec browser-app#more-days-and-picker
 def test_the_picker_without_htmx_is_a_page_of_its_own(client, songs, le_freak):
     page = client.get("/picker/songs").text
 
@@ -984,6 +1022,7 @@ def test_the_picker_without_htmx_is_a_page_of_its_own(client, songs, le_freak):
     assert "le freak" in page
 
 
+# @openspec today-page#row-picked
 def test_starting_a_row_from_the_picker_shows_it_running_with_no_picker(
     client, conn, songs, le_freak
 ):
@@ -999,6 +1038,7 @@ def test_starting_a_row_from_the_picker_shows_it_running_with_no_picker(
     assert len(repo.entries_for_day(conn, day.id)) == 1
 
 
+# @openspec today-page#five-stops
 def test_the_running_card_has_the_five_stops_in_place_of_the_pulldown(
     client, conn, le_freak
 ):
@@ -1017,6 +1057,7 @@ def test_the_running_card_has_the_five_stops_in_place_of_the_pulldown(
     assert f'action="/entries/{entry_id}/discard"' in card  # discard stays
 
 
+# @openspec today-page#five-stops
 @pytest.mark.parametrize("algorithm", ["normal", "short", "long", "rotate", "hold"])
 def test_every_stop_logs_the_entry_and_moves_the_schedule_then_offers_the_picker(
     client, conn, songs, le_freak, algorithm
@@ -1040,6 +1081,7 @@ def test_every_stop_logs_the_entry_and_moves_the_schedule_then_offers_the_picker
     assert 'hx-get="/picker/songs"' in response.text
 
 
+# @openspec today-page#discard
 def test_discard_lands_on_the_picker_too(client, conn, songs, le_freak):
     start(client, le_freak.id)
 
@@ -1061,13 +1103,14 @@ def test_a_stop_from_a_module_page_does_not_draw_a_picker(
     assert 'id="picker"' not in response.text
 
 
-# --- the current exercise, editable in place (Phase 10, step 5) ---------------------
+# --- the current exercise, editable in place ---------------------
 
 
 def _card(page: str) -> str:
     return page[page.index('id="now-playing"') : page.index("<h2>Log</h2>")]
 
 
+# @openspec today-page#text-edited
 def test_the_running_card_carries_the_tab_rows_editable_cells(
     client, conn, songs, le_freak
 ):
@@ -1090,6 +1133,7 @@ def test_an_ad_hoc_line_has_no_exercise_to_edit(client, conn):
     assert 'id="now-exercise"' not in _card(client.get("/").text)
 
 
+# @openspec today-page#text-edited
 def test_an_edit_aimed_at_the_card_answers_with_the_card_cells_only(
     client, conn, songs, le_freak, loop_wav
 ):
@@ -1145,7 +1189,7 @@ def test_a_refused_edit_in_the_card_is_a_message_not_a_redraw(
     assert "now-exercise" not in response.headers.get("HX-Retarget", "")
 
 
-# --- media, edited inline (Phase 10, step 6) ----------------------------------------
+# --- media, edited inline ----------------------------------------
 
 
 def test_the_card_embeds_the_media_list_and_the_attach_forms(
@@ -1169,6 +1213,7 @@ def _from_card(**headers: str) -> dict[str, str]:
     return hx(**{"HX-Target": "now-media-list"}, **headers)
 
 
+# @openspec today-page#media-edited
 def test_attaching_from_the_card_answers_with_the_list_and_the_new_players(
     client, conn, songs, le_freak, loop_wav
 ):
@@ -1188,6 +1233,7 @@ def test_attaching_from_the_card_answers_with_the_list_and_the_new_players(
     assert 'id="media-list"' not in response.text
 
 
+# @openspec today-page#media-edited
 def test_removing_and_reordering_from_the_card_redraw_the_players(
     client, conn, songs, le_freak, loop_wav
 ):
@@ -1207,6 +1253,7 @@ def test_removing_and_reordering_from_the_card_redraw_the_players(
         assert 'id="media-players" hx-swap-oob="true"' in response.text
 
 
+# @openspec today-page#media-edited
 def test_naming_and_mixing_a_track_from_the_card_leaves_the_player_alone(
     client, conn, songs, le_freak, loop_wav
 ):
@@ -1258,7 +1305,7 @@ def test_a_refused_attach_from_the_card_is_a_message(
     assert media.exercise_media(conn, exercise_id=le_freak.id) == []
 
 
-# --- the tabs read as configuration (Phase 10, step 7) -------------------------------
+# --- the tabs read as configuration -------------------------------
 
 
 def test_a_module_page_says_where_a_session_is_run(client, songs, le_freak):
@@ -1301,6 +1348,7 @@ def _first(pattern: str, text: str) -> str:
     return found.group(1)
 
 
+# @openspec today-page#group-without-time
 def test_every_log_group_is_a_cell_even_with_no_time_that_day(
     client, slap, songs, earlier_days
 ):
@@ -1343,6 +1391,7 @@ def test_a_group_the_day_used_but_no_module_has_is_a_cell_too(
     assert any("OLD GROUP" in c and "00:05" in c for c in cells)
 
 
+# @openspec today-page#one-scale
 def test_equal_times_are_equal_bars_and_each_group_has_a_colour(
     client, conn, slap, songs, earlier_days
 ):
@@ -1378,6 +1427,7 @@ def _add_time(conn, day, *, minutes: int, log_group: str):
     )
 
 
+# @openspec today-page#one-scale
 def test_bars_share_one_scale_across_every_day_shown(client, conn, slap):
     jazz = repo.create_module(conn, name="JAZZ", log_group="JAZZ")
     assert jazz is not None
@@ -1403,6 +1453,7 @@ def test_every_cell_carries_its_seconds_for_the_page_to_rescale_by(
     assert 'data-seconds="0"' in cells[1]
 
 
+# @openspec today-page#group-without-time
 def test_a_group_with_no_time_has_an_empty_bar(client, slap, songs, earlier_days):
     cells = _cells(client.get("/").text, "2026-06-06")
 
@@ -1445,10 +1496,12 @@ def test_end_sits_next_to_start_once_there_is_something_to_end(client, sample_bl
     assert ">END<" in idle
 
 
+# @openspec today-page#not-offered
 def test_there_is_no_end_for_a_day_with_nothing_in_it(client):
     assert ">END<" not in client.get("/").text
 
 
+# @openspec today-page#not-offered
 def test_there_is_no_end_while_something_is_running(client, conn, le_freak):
     start(client, le_freak.id)
 
@@ -1467,6 +1520,7 @@ def test_end_is_offered_beside_the_picker_after_a_stop_too(
     assert ">END<" in stopped.text
 
 
+# @openspec today-page#end#pressed
 def test_ending_the_day_moves_its_log_into_earlier(client, conn, sample_block):
     response = client.post("/day/end", headers=hx(referer="http://localhost/"))
 
@@ -1481,6 +1535,7 @@ def test_ending_the_day_moves_its_log_into_earlier(client, conn, sample_block):
     assert _ended_at(conn) == NOW
 
 
+# @openspec today-page#end#pressed
 def test_after_ending_the_page_starts_blank_with_the_day_in_earlier(
     client, sample_block
 ):
@@ -1517,6 +1572,7 @@ def test_ending_a_day_with_nothing_in_it_changes_nothing(client, conn):
     assert repo.get_day(conn, TODAY) is None
 
 
+# @openspec today-page#brought-back
 def test_start_after_end_brings_the_day_back_and_opens_a_line(
     client, conn, songs, sample_block
 ):
@@ -1534,6 +1590,7 @@ def test_start_after_end_brings_the_day_back_and_opens_a_line(
     assert "00:53" in page[page.index('id="day-totals"') :]
 
 
+# @openspec today-page#brought-back
 def test_starting_a_row_on_an_ended_day_reopens_it_and_refreshes_earlier(
     client, conn, songs, le_freak, sample_block
 ):
@@ -1584,6 +1641,7 @@ def test_end_and_start_without_htmx_redirect_back(client, sample_block):
 # --- correcting a line of the log, in place -------------------------------------------
 
 
+# @openspec today-page#cell-changed
 def test_every_finished_line_is_editable_in_place_with_no_edit_mode(
     client, sample_block, conn
 ):
@@ -1616,6 +1674,7 @@ def test_a_cell_saves_when_it_changes_and_keeps_its_id_to_keep_the_focus(
     assert page.count('hx-trigger="change"') >= 6
 
 
+# @openspec today-page#running-line
 def test_the_running_line_has_no_boxes(client, conn, le_freak):
     start(client, le_freak.id)
     entry = running(conn)
@@ -1644,6 +1703,7 @@ def test_a_day_is_a_whole_page_without_htmx(client, earlier_days):
     assert 'value="day 6"' in response.text
 
 
+# @openspec today-page#cell-emptied
 def test_emptying_a_box_clears_the_field(client, conn, sample_block):
     entry = repo.entries_for_day(conn, sample_block.id)[0]
     client.patch(f"/entries/{entry.id}", data={"notes": "left hand"}, headers=hx())
@@ -1655,6 +1715,7 @@ def test_emptying_a_box_clears_the_field(client, conn, sample_block):
     assert not after.notes
 
 
+# @openspec today-page#cell-emptied
 def test_emptying_the_description_leaves_the_line_named(client, conn, sample_block):
     entry = repo.entries_for_day(conn, sample_block.id)[0]
 
@@ -1665,10 +1726,12 @@ def test_emptying_the_description_leaves_the_line_named(client, conn, sample_blo
     assert after.description == "019 Tempo Builder"
 
 
+# @openspec today-page#day-page
 def test_a_day_nothing_was_logged_on_is_404(client):
     assert client.get("/days/2020-01-01").status_code == 404
 
 
+# @openspec today-page#cell-changed
 def test_amending_a_past_entry_redraws_that_day_with_its_new_total(
     client, conn, earlier_days
 ):
@@ -1692,6 +1755,7 @@ def test_amending_a_past_entry_redraws_that_day_with_its_new_total(
     assert after.ended_at == datetime(2026, 6, 6, 20, 45)
 
 
+# @openspec today-page#cell-changed
 def test_amending_todays_entry_redraws_the_log_and_the_totals(
     client, conn, sample_block
 ):
@@ -1719,6 +1783,7 @@ def test_a_plain_form_post_amends_an_entry_too(client, conn, sample_block):
     assert after.notes == "left hand only"
 
 
+# @openspec today-page#running-line
 def test_the_running_entry_cannot_be_edited_by_hand(client, conn, le_freak):
     start(client, le_freak.id)
     entry = running(conn)
@@ -1732,6 +1797,7 @@ def test_the_running_entry_cannot_be_edited_by_hand(client, conn, le_freak):
     assert running(conn) is not None
 
 
+# @openspec today-page#unreadable-time
 def test_an_unreadable_time_is_refused_rather_than_guessed(client, conn, sample_block):
     entry = repo.entries_for_day(conn, sample_block.id)[0]
 
@@ -1752,6 +1818,7 @@ def test_amending_an_entry_that_is_not_there_is_404(client):
 # --- taking a line out of the log -------------------------------------------
 
 
+# @openspec today-page#line-removed
 def test_a_line_can_be_removed(client, conn, sample_block):
     entry = repo.entries_for_day(conn, sample_block.id)[0]  # 22:27-22:34, 00:07
 
@@ -1777,6 +1844,7 @@ def test_removing_a_line_from_an_earlier_day_redraws_that_day(
     assert repo.get_entry(conn, entry.id) is None
 
 
+# @openspec today-page#line-removed
 def test_the_remove_button_is_on_every_finished_line_and_asks_first(
     client, conn, earlier_days
 ):
@@ -1800,6 +1868,7 @@ def test_a_plain_form_post_removes_a_line_too(client, conn, sample_block):
     assert repo.get_entry(conn, entry.id) is None
 
 
+# @openspec today-page#running-line
 def test_the_running_line_cannot_be_removed(client, conn, le_freak):
     start(client, le_freak.id)
     entry = running(conn)
@@ -1818,6 +1887,7 @@ def test_removing_a_line_that_is_not_there_is_404(client):
 # --- taking a row out of a module -------------------------------------------
 
 
+# @openspec module-page#archived
 def test_a_row_can_be_archived_from_its_module(client, conn, songs, le_freak):
     response = client.post(f"/exercises/{le_freak.id}/archive", headers=hx())
 
@@ -1826,6 +1896,7 @@ def test_a_row_can_be_archived_from_its_module(client, conn, songs, le_freak):
     assert "le freak" not in client.get("/modules/songs").text
 
 
+# @openspec module-page#archived
 def test_archiving_a_row_keeps_the_log_it_appears_in(client, conn, le_freak):
     start(client, le_freak.id)
     client.post(f"/entries/{running(conn).id}/done", headers=hx())
@@ -1842,6 +1913,7 @@ def test_archiving_a_row_keeps_the_log_it_appears_in(client, conn, le_freak):
     assert after.archived_at == NOW
 
 
+# @openspec module-page#archived
 def test_the_module_page_offers_the_button_and_asks_first(client, songs, le_freak):
     page = client.get("/modules/songs").text
 
@@ -1887,6 +1959,7 @@ def loop_wav(roots):
     return path
 
 
+# @openspec playback#one-file
 def test_the_card_plays_the_file_attached_to_the_exercise(
     client, conn, le_freak, loop_wav
 ):
@@ -1902,6 +1975,7 @@ def test_the_card_plays_the_file_attached_to_the_exercise(
     assert "loop.wav" in page
 
 
+# @openspec playback#one-file
 def test_a_single_track_player_has_a_volume_slider(client, conn, le_freak, loop_wav):
     media.attach(
         conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
@@ -1918,6 +1992,7 @@ def test_a_single_track_player_has_a_volume_slider(client, conn, le_freak, loop_
     assert player  # inside the player's own controls, not beside it
 
 
+# @openspec playback#track-set
 def test_a_track_set_has_one_volume_over_the_whole_mix(
     client, conn, le_freak, loop_wav
 ):
@@ -1944,6 +2019,7 @@ def test_a_track_set_has_one_volume_over_the_whole_mix(
     assert page.count('class="gain"') == 2
 
 
+# @openspec media#embedded
 def test_a_youtube_attachment_is_an_embed_with_the_link_behind_it(
     client, conn, le_freak
 ):
@@ -1963,6 +2039,7 @@ def test_a_youtube_attachment_is_an_embed_with_the_link_behind_it(
     assert 'href="https://www.youtube.com/watch?v=Kt2GdFbdVxo"' in page
 
 
+# @openspec media#another-site
 def test_a_url_that_is_not_youtube_is_left_as_a_link(client, conn, le_freak):
     media.attach(
         conn,
@@ -2009,6 +2086,7 @@ def test_the_file_route_serves_what_is_on_disk(client, conn, le_freak, loop_wav)
     assert response.content == loop_wav.read_bytes()
 
 
+# @openspec media#folders-narrowed-later
 def test_the_file_route_refuses_a_path_outside_the_roots(
     client, conn, le_freak, loop_wav, tmp_path, monkeypatch
 ):
@@ -2023,6 +2101,7 @@ def test_the_file_route_refuses_a_path_outside_the_roots(
     assert client.get(f"/media/{source.id}/file").status_code == 403
 
 
+# @openspec playback#file-gone
 def test_the_file_route_is_409_naming_the_path_when_the_file_has_gone(
     client, conn, le_freak, loop_wav
 ):
@@ -2050,6 +2129,7 @@ def test_the_file_route_says_it_accepts_ranges_and_types_the_content(
     assert response.headers["content-type"] in ("audio/x-wav", "audio/wav")
 
 
+# @openspec playback#range
 def test_a_range_request_gets_206_and_a_correct_content_range(
     client, conn, le_freak, loop_wav
 ):
@@ -2065,6 +2145,7 @@ def test_a_range_request_gets_206_and_a_correct_content_range(
     assert response.headers["content-range"] == f"bytes 10-19/{len(whole)}"
 
 
+# @openspec playback#range
 def test_an_open_ended_range_runs_to_the_end_of_the_file(
     client, conn, le_freak, loop_wav
 ):
@@ -2082,6 +2163,7 @@ def test_an_open_ended_range_runs_to_the_end_of_the_file(
     )
 
 
+# @openspec playback#past-the-end
 def test_a_range_past_the_end_is_416(client, conn, le_freak, loop_wav):
     source = media.attach(
         conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
@@ -2100,6 +2182,7 @@ def test_the_file_route_is_404_for_media_that_is_not_there(client):
     assert client.get("/media/404/file").status_code == 404
 
 
+# @openspec module-page#stop
 def test_a_module_row_offers_start_and_stop_whatever_is_running(
     client, conn, songs, le_freak
 ):
@@ -2116,6 +2199,7 @@ def test_a_module_row_offers_start_and_stop_whatever_is_running(
     assert f'action="/entries/{running(conn).id}/discard"' in page
 
 
+# @openspec module-page#stop
 def test_stop_finishes_the_row_that_is_running(client, conn, le_freak, songs):
     start(client, le_freak.id)
 
@@ -2131,6 +2215,7 @@ def test_stop_finishes_the_row_that_is_running(client, conn, le_freak, songs):
     assert running(conn) is None
 
 
+# @openspec module-page#stop
 def test_stopping_a_row_re_sorts_the_queue_it_came_from(
     client, conn, songs, le_freak, espresso
 ):
@@ -2163,6 +2248,7 @@ def test_done_from_a_module_page_re_sorts_the_queue_too(
     )
 
 
+# @openspec module-page#stop
 def test_stop_takes_the_algorithm_the_row_chose(client, conn, le_freak, espresso):
     start(client, le_freak.id)
 
@@ -2175,6 +2261,7 @@ def test_stop_takes_the_algorithm_the_row_chose(client, conn, le_freak, espresso
     assert after.next_due == espresso.next_due  # the back of the queue, jitter aside
 
 
+# @openspec module-page#stop-on-another-row
 def test_stop_on_a_row_that_is_not_the_running_one_changes_nothing(
     client, conn, le_freak, espresso
 ):
@@ -2227,6 +2314,7 @@ def test_stop_on_an_exercise_that_is_not_there_is_404(client, conn):
     assert client.post("/exercises/404/stop", headers=hx()).status_code == 404
 
 
+# @openspec browser-app#plain-form
 def test_stop_without_htmx_redirects_back_to_the_page(client, le_freak):
     start(client, le_freak.id)
 
@@ -2355,6 +2443,7 @@ def test_a_score_can_be_a_pdf(client, conn, le_freak, roots):
     assert [card.sources[0].path for card in cards] == [str(score)]
 
 
+# @openspec browser-app#shown
 def test_a_refusal_comes_back_where_htmx_will_show_it(
     client, le_freak, roots, tmp_path
 ):
@@ -2376,6 +2465,7 @@ def test_a_refusal_comes_back_where_htmx_will_show_it(
     assert "outside the configured roots" in response.text
 
 
+# @openspec browser-app#without-javascript
 def test_a_refusal_without_htmx_is_a_page_rather_than_json(
     client, le_freak, roots, tmp_path
 ):
@@ -2392,6 +2482,7 @@ def test_a_refusal_without_htmx_is_a_page_rather_than_json(
     assert "outside the configured roots" in response.text
 
 
+# @openspec browser-app#shown
 def test_the_page_carries_the_slot_a_refusal_lands_in(client, le_freak, roots):
     page = client.get("/modules/songs").text
 
@@ -2577,6 +2668,7 @@ def test_a_set_is_labelled_as_a_whole_from_the_page(client, conn, le_freak, loop
     assert media.exercise_media(conn, exercise_id=le_freak.id)[0].label == "stems"
 
 
+# @openspec module-page#listed
 def test_a_module_row_lists_its_media_in_place_of_a_link(
     client, conn, songs, le_freak, loop_wav
 ):
@@ -2602,6 +2694,7 @@ def test_a_module_row_lists_its_media_in_place_of_a_link(
     assert "+ add" in row
 
 
+# @openspec browser-app#plain-form
 def test_attaching_without_htmx_redirects_back_to_the_module_page(
     client, le_freak, roots
 ):
@@ -2636,6 +2729,7 @@ def move(client, *, from_slug: str, module_id: int, exercise_ids: list[int], **h
     )
 
 
+# @openspec module-page#moved
 def test_ticked_rows_leave_the_queue_they_were_on(
     client, conn, slap, songs, le_freak, espresso
 ):
@@ -2702,6 +2796,7 @@ def test_ticking_nothing_moves_nothing(client, conn, slap, songs, le_freak):
     ]
 
 
+# @openspec module-page#refused
 def test_a_name_the_target_already_uses_is_refused(client, conn, slap, songs, le_freak):
     twin = repo.create_exercise(conn, module_id=slap.id, name="le freak")
 
@@ -2741,6 +2836,7 @@ def test_moving_from_a_module_that_is_not_there_is_404(client, slap, le_freak):
     assert response.status_code == 404
 
 
+# @openspec browser-app#plain-form
 def test_a_move_without_htmx_redirects_back_to_the_page(client, slap, songs, le_freak):
     """No JavaScript: the checkboxes are still in the form, the form still posts."""
     response = client.post(
@@ -2757,6 +2853,7 @@ def test_a_move_without_htmx_redirects_back_to_the_page(client, slap, songs, le_
     assert response.headers["location"] == "/modules/songs"
 
 
+# @openspec module-page#moved
 def test_the_move_bar_offers_every_other_live_module(client, slap, songs, le_freak):
     page = client.get("/modules/songs").text
 
@@ -2774,6 +2871,7 @@ def test_a_row_carries_a_tick_box_tied_to_the_move_form(client, songs, le_freak)
     assert 'form="move"' in row
 
 
+# @openspec module-page#nowhere-to-move
 def test_with_nowhere_to_move_to_there_is_no_move_bar(client, songs, le_freak):
     """One module is the whole catalogue: the bar would offer nothing."""
     page = client.get("/modules/songs").text
@@ -2781,6 +2879,7 @@ def test_with_nowhere_to_move_to_there_is_no_move_bar(client, songs, le_freak):
     assert 'id="move"' not in page
 
 
+# @openspec module-page#moved
 def test_an_archived_module_is_not_offered_as_a_target(
     client, conn, slap, songs, le_freak
 ):
@@ -2794,6 +2893,7 @@ def test_an_archived_module_is_not_offered_as_a_target(
 # --- Issues 34-38: form fixes, the start button, the running row ------------
 
 
+# @openspec module-page#bad-target
 def test_a_target_bpm_that_is_not_a_number_is_a_400_not_a_crash(client, conn, le_freak):
     response = client.patch(
         f"/exercises/{le_freak.id}", data={"target_bpm": "---"}, headers=hx()
@@ -2816,6 +2916,7 @@ def test_adding_a_row_with_a_target_bpm_that_is_not_a_number_is_a_400(client, so
     assert response.status_code == 400
 
 
+# @openspec module-page#bad-target
 def test_a_blank_target_bpm_clears_it(client, conn, le_freak):
     response = client.patch(
         f"/exercises/{le_freak.id}", data={"target_bpm": ""}, headers=hx()
@@ -2841,6 +2942,7 @@ def test_notes_are_a_textarea_on_the_row_and_on_the_add_form(client, songs, le_f
     assert 'input type="text" name="notes"' not in page
 
 
+# @openspec module-page#running-row
 def test_the_running_exercise_is_first_in_its_queue_and_marked(
     client, conn, songs, le_freak, espresso
 ):
@@ -2865,6 +2967,7 @@ def test_starting_from_a_module_page_answers_with_the_running_row_first(
     )
 
 
+# @openspec module-page#speed-changed
 def test_an_exercise_row_saves_on_change_with_no_save_button(client, songs, le_freak):
     page = client.get("/modules/songs").text
 
@@ -2913,6 +3016,7 @@ def test_the_log_shows_text_and_keeps_the_boxes_in_templates_until_a_click(
     assert 'class="cell-text" tabindex="0"' in page  # reachable by keyboard
 
 
+# @openspec module-page#speed-changed
 def test_exercise_rows_show_text_until_a_click(client, songs, le_freak):
     page = client.get("/modules/songs").text
     drawn = outside_templates(
@@ -3001,7 +3105,7 @@ def test_the_stop_buttons_are_flat_colours_that_step_down_as_a_column():
     assert "linear-gradient" not in css[css.index(".stop-box") :]
 
 
-# --- playback: peaks, extracted audio, pitch (docs/plans/05-playback.md) ----
+# --- playback: peaks, extracted audio, pitch ----
 
 
 @pytest.fixture
@@ -3029,6 +3133,7 @@ def lesson_mp4(roots):
     return path
 
 
+# @openspec playback#peaks
 def test_peaks_come_back_as_min_max_pairs(client, conn, le_freak, loop_wav, cache):
     source = media.attach(
         conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
@@ -3060,6 +3165,7 @@ def test_peaks_refuse_a_path_outside_the_roots(
     assert client.get(f"/media/{source.id}/peaks").status_code == 403
 
 
+# @openspec playback#too-many-slices
 def test_a_bucket_count_nobody_could_draw_is_refused(
     client, conn, le_freak, loop_wav, cache
 ):
@@ -3071,6 +3177,7 @@ def test_a_bucket_count_nobody_could_draw_is_refused(
     assert client.get(f"/media/{source.id}/peaks?buckets=999999").status_code == 422
 
 
+# @openspec playback#unchanged
 def test_the_audio_of_a_plain_file_is_the_file_itself(
     client, conn, le_freak, loop_wav, cache
 ):
@@ -3085,6 +3192,7 @@ def test_the_audio_of_a_plain_file_is_the_file_itself(
     assert not cache.exists()
 
 
+# @openspec playback#sound-at-a-speed-and-a-pitch#video
 def test_the_audio_of_a_video_is_extracted_into_the_cache(
     client, conn, le_freak, lesson_mp4, cache
 ):
@@ -3099,6 +3207,7 @@ def test_the_audio_of_a_video_is_extracted_into_the_cache(
     assert len(list(cache.glob("*.wav"))) == 1
 
 
+# @openspec playback#waveform#video
 def test_a_video_has_peaks_too(client, conn, le_freak, lesson_mp4, cache):
     source = media.attach(
         conn, exercise_id=le_freak.id, kind="file", path=str(lesson_mp4), now=NOW
@@ -3124,6 +3233,7 @@ def test_a_pitch_shifted_audio_is_a_render_in_the_cache(
     assert len(list(cache.glob("*.wav"))) == 1
 
 
+# @openspec playback#out-of-range
 def test_a_shift_beyond_an_octave_is_refused(client, conn, le_freak, loop_wav, cache):
     source = media.attach(
         conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
@@ -3132,6 +3242,7 @@ def test_a_shift_beyond_an_octave_is_refused(client, conn, le_freak, loop_wav, c
     assert client.get(f"/media/{source.id}/audio?semitones=13").status_code == 422
 
 
+# @openspec playback#range
 def test_audio_answers_ranges_like_the_file_route(
     client, conn, le_freak, lesson_mp4, cache
 ):
@@ -3144,6 +3255,7 @@ def test_audio_answers_ranges_like_the_file_route(
     assert response.status_code == 206
 
 
+# @openspec playback#file-gone
 def test_audio_of_a_file_that_has_gone_is_409(client, conn, le_freak, loop_wav, cache):
     source = media.attach(
         conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
@@ -3153,6 +3265,7 @@ def test_audio_of_a_file_that_has_gone_is_409(client, conn, le_freak, loop_wav, 
     assert client.get(f"/media/{source.id}/audio").status_code == 409
 
 
+# @openspec playback#not-decodable
 def test_a_file_ffmpeg_cannot_read_is_a_409_naming_it(
     client, conn, le_freak, roots, cache
 ):
@@ -3168,9 +3281,10 @@ def test_a_file_ffmpeg_cannot_read_is_a_409_naming_it(
     assert "junk.mp4" in response.text
 
 
-# --- speed as a render, and the ladder (Phase 5b step 8) ---------------------
+# --- speed as a render, and the ladder ---------------------
 
 
+# @openspec playback#slower
 def test_a_slower_audio_is_a_longer_render_in_the_cache(
     client, conn, le_freak, loop_wav, cache
 ):
@@ -3189,6 +3303,7 @@ def test_a_slower_audio_is_a_longer_render_in_the_cache(
     )
 
 
+# @openspec playback#track-of-a-set
 def test_a_set_member_is_asked_for_in_mono(client, conn, le_freak, loop_wav, cache):
     source = media.attach(
         conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
@@ -3200,6 +3315,7 @@ def test_a_set_member_is_asked_for_in_mono(client, conn, le_freak, loop_wav, cac
     assert len(list(cache.glob("*.wav"))) == 1
 
 
+# @openspec playback#out-of-range
 def test_a_speed_off_the_slider_is_refused(client, conn, le_freak, loop_wav, cache):
     source = media.attach(
         conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
@@ -3216,6 +3332,7 @@ def attach_by_form(client, exercise_id: int, path: Path, group_id: int | None = 
     return client.post(f"/exercises/{exercise_id}/media", data=data, headers=hx())
 
 
+# @openspec playback#file-attached
 def test_attaching_a_file_renders_the_ladder_behind_the_answer(
     app, client, conn, le_freak, loop_wav, cache
 ):
@@ -3227,6 +3344,7 @@ def test_attaching_a_file_renders_the_ladder_behind_the_answer(
     assert len(list(cache.glob("*.wav"))) == 5
 
 
+# @openspec playback#file-attached
 def test_a_second_track_renders_the_whole_set_in_mono(
     app, client, conn, le_freak, loop_wav, roots, cache
 ):
@@ -3253,7 +3371,7 @@ def test_the_ladder_is_not_rendered_unless_the_app_asks_for_it(
     assert not cache.exists()
 
 
-# --- the speed slider writes back (Phase 5a step 6) --------------------------
+# --- the speed slider writes back --------------------------
 
 
 def speed_of(conn, exercise_id: int) -> str | None:
@@ -3262,6 +3380,8 @@ def speed_of(conn, exercise_id: int) -> str | None:
     return exercise.speed
 
 
+# @openspec tempo#notation-kept
+# @openspec playback#moved
 def test_the_slider_writes_the_speed_in_the_exercises_own_dialect(client, conn, songs):
     row = repo.create_exercise(
         conn, module_id=songs.id, name="percent", speed="66%", target_bpm=120
@@ -3280,6 +3400,7 @@ def test_the_slider_writes_the_speed_in_the_exercises_own_dialect(client, conn, 
     assert speed_of(conn, bare.id) == "96"
 
 
+# @openspec playback#moved
 def test_the_slider_answers_with_the_text_the_page_shows(client, conn, songs):
     row = repo.create_exercise(
         conn, module_id=songs.id, name="percent", speed="66%", target_bpm=120
@@ -3290,6 +3411,7 @@ def test_the_slider_answers_with_the_text_the_page_shows(client, conn, songs):
     assert answer["text"] == "96 BPM (80%)"
 
 
+# @openspec playback#no-target
 def test_without_a_target_there_is_no_ratio_to_write(client, conn, songs):
     row = repo.create_exercise(conn, module_id=songs.id, name="x", speed="66%")
 
@@ -3314,6 +3436,7 @@ def test_the_slider_on_a_missing_exercise_is_404(client):
     assert client.post("/exercises/404/speed", data={"ratio": "0.8"}).status_code == 404
 
 
+# @openspec playback#one-file
 def test_a_lone_file_gets_a_player_wired_to_its_urls(client, conn, le_freak, loop_wav):
     source = media.attach(
         conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
@@ -3330,6 +3453,7 @@ def test_a_lone_file_gets_a_player_wired_to_its_urls(client, conn, le_freak, loo
     assert "/static/mixer.js" in page
 
 
+# @openspec playback#starts-at-the-ratio
 def test_the_slider_starts_at_the_exercises_ratio(client, conn, songs, loop_wav):
     row = repo.create_exercise(
         conn, module_id=songs.id, name="x", speed="75%", target_bpm=120
@@ -3343,6 +3467,7 @@ def test_the_slider_starts_at_the_exercises_ratio(client, conn, songs, loop_wav)
     assert "disabled" not in page.split('class="speed"')[1].split("</label>")[0]
 
 
+# @openspec playback#no-target
 def test_with_no_target_the_slider_sits_at_one_and_is_disabled(
     client, conn, songs, loop_wav
 ):
@@ -3380,6 +3505,7 @@ def stems(conn, le_freak, loop_wav, roots):
     return [first, second]
 
 
+# @openspec playback#track-set
 def test_a_track_set_is_one_player_with_a_lane_per_track(client, conn, le_freak, stems):
     start(client, le_freak.id)
 
@@ -3398,6 +3524,7 @@ def test_a_track_set_is_one_player_with_a_lane_per_track(client, conn, le_freak,
         assert f'data-describe-url="/media/{track.id}"' in player
 
 
+# @openspec playback#no-javascript
 def test_without_javascript_a_set_is_still_its_stacked_players(
     client, conn, le_freak, stems
 ):
@@ -3408,6 +3535,7 @@ def test_without_javascript_a_set_is_still_its_stacked_players(
     assert page.count("<audio controls") == 2
 
 
+# @openspec playback#saved-mix
 def test_each_lane_carries_its_strip_at_the_saved_mix(client, conn, le_freak, stems):
     media.describe(conn, source_id=stems[1].id, gain=0.5, muted=True)
     start(client, le_freak.id)
@@ -3446,6 +3574,7 @@ def test_the_player_has_no_pan(client, conn, le_freak, stems):
     assert 'class="pan"' not in page
 
 
+# @openspec playback#one-file
 def test_a_lone_file_is_a_set_of_one_with_no_strip(client, conn, le_freak, loop_wav):
     media.attach(
         conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
@@ -3460,6 +3589,7 @@ def test_a_lone_file_is_a_set_of_one_with_no_strip(client, conn, le_freak, loop_
     assert 'class="strip"' not in page
 
 
+# @openspec playback#saved-mix
 def test_the_strip_saves_through_the_tracks_own_columns(client, conn, le_freak, stems):
     response = client.patch(
         f"/media/{stems[0].id}",
@@ -3474,6 +3604,7 @@ def test_the_strip_saves_through_the_tracks_own_columns(client, conn, le_freak, 
     assert "media-players" not in response.text  # the audio plays on
 
 
+# @openspec playback#shift
 def test_each_lane_carries_its_shift_in_the_strip(client, conn, le_freak, stems):
     media.describe(conn, source_id=stems[1].id, offset_ms=-12)
     start(client, le_freak.id)
@@ -3487,6 +3618,7 @@ def test_each_lane_carries_its_shift_in_the_strip(client, conn, le_freak, stems)
     assert 'value="-12" aria-label="shift in ms"' in side
 
 
+# @openspec playback#shift
 def test_a_lone_file_has_no_shift(client, conn, le_freak, loop_wav):
     media.attach(
         conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
@@ -3496,6 +3628,7 @@ def test_a_lone_file_has_no_shift(client, conn, le_freak, loop_wav):
     assert 'class="shift"' not in client.get("/").text
 
 
+# @openspec playback#saved-mix
 def test_the_strip_saves_a_shift_and_leaves_the_rest(client, conn, le_freak, stems):
     media.describe(conn, source_id=stems[0].id, gain=0.5)
 
@@ -3552,6 +3685,7 @@ def test_an_unlabelled_file_reads_as_its_name_on_the_row(
     assert '<span class="label" title="loop.wav">loop.wav</span>' in row
 
 
+# @openspec module-page#media-of-a-row#added
 def test_attaching_and_removing_from_the_row_redraw_the_row_list(
     client, conn, le_freak, roots
 ):
@@ -3569,6 +3703,7 @@ def test_attaching_and_removing_from_the_row_redraw_the_row_list(
     assert "two octaves" not in removed.text
 
 
+# @openspec module-page#listed
 def test_a_set_on_the_row_lists_its_members_and_takes_another_track(
     client, conn, le_freak, stems
 ):
@@ -3653,6 +3788,7 @@ def ran_past_midnight(conn):
     )
 
 
+# @openspec practice-log#back-across-midnight
 def test_an_end_moved_back_before_midnight_lands_on_the_evening(
     client, conn, past_midnight, ran_past_midnight
 ):
@@ -3665,6 +3801,7 @@ def test_an_end_moved_back_before_midnight_lands_on_the_evening(
     assert after.ended_at == datetime(2026, 7, 5, 23, 58)  # not tomorrow night
 
 
+# @openspec practice-log#forward-across-midnight
 def test_an_end_moved_past_midnight_lands_on_the_next_date(client, conn, sample_block):
     entry = repo.entries_for_day(conn, sample_block.id)[-1]
 
@@ -3691,6 +3828,7 @@ def test_stop_after_moving_an_end_back_before_midnight_follows_on_from_it(
     assert logged.ended_at == past_midnight
 
 
+# @openspec module-page#media-of-a-row#added
 @pytest.mark.parametrize(
     ("typed", "kind"),
     [
@@ -3756,6 +3894,7 @@ def test_the_row_list_is_a_framed_list_of_labels_with_edit_and_delete(
     assert row.count(f'data-opens="media-add-{le_freak.id}"') == 1
 
 
+# @openspec module-page#media-of-a-row#added
 def test_adding_and_editing_happen_in_a_small_dialog_of_two_boxes(
     client, conn, le_freak, loop_wav, roots
 ):
@@ -3777,6 +3916,7 @@ def test_adding_and_editing_happen_in_a_small_dialog_of_two_boxes(
     assert str(roots) in help_text
 
 
+# @openspec module-page#edited
 def test_editing_from_the_row_sets_path_and_label_and_keeps_the_mute(
     client, conn, le_freak, loop_wav, roots
 ):
@@ -3804,6 +3944,7 @@ def test_editing_from_the_row_sets_path_and_label_and_keeps_the_mute(
     assert (saved.path, saved.label, saved.muted) == (str(take2), "groove", True)
 
 
+# @openspec module-page#edit-refused
 def test_an_edit_outside_the_roots_is_a_message_and_keeps_the_label(
     client, conn, le_freak, loop_wav
 ):

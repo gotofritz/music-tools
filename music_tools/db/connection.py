@@ -12,7 +12,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
-#: Overridable with `MUSIC_TOOLS_DB`; see docs/plans/00-practice-app.md.
+#: Overridable with `MUSIC_TOOLS_DB`.
 DEFAULT_DB_PATH = Path.home() / ".local/share/music-tools/practice.db"
 
 

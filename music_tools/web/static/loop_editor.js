@@ -1,5 +1,4 @@
 // The loop editor: check the script as it is typed, and render it in place.
-// docs/plans/11-loop-script.md, step 5.
 //
 // The page works without this — save is a form, render a link. What this
 // adds: a debounced POST of the text to data-check-url, whose JSON answer

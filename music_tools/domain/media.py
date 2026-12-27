@@ -11,7 +11,7 @@ decisions live here and the SQL lives in `db/repository.py`. Three of them are
 load-bearing.
 
 - **Files stay on disk.** A source row holds an absolute path and nothing is
-  ever copied — the rule since Phase 2.
+  ever copied.
 - **Every path in from the browser is confined to configured roots.** The home
   directory and the app data directory, unless `MUSIC_TOOLS_MEDIA_ROOTS` says
   otherwise. The server binds `127.0.0.1` and this is one user's machine, so
@@ -20,7 +20,7 @@ load-bearing.
   arranges their music is not this module's business.
 - **Every audio file is in a group, and most groups have one member.** A
   single file gets a group made for it, so a set of one and a set of stems are
-  the same shape downstream: Phase 5b plays a set, and Phase 6 hangs markers
+  the same shape downstream: the player plays a set, and loops hang
   off the group. Adding a file to an existing group is what makes a track set,
   and it is the only way to make one.
 """
@@ -55,7 +55,7 @@ PATH_KINDS = ("file", "score")
 #: anything tighter.
 DEFAULT_ROOTS = (Path("~"),)
 
-#: How many tracks one set may hold. Phase 5b holds every member decoded in
+#: How many tracks one set may hold. The player holds every member decoded in
 #: memory at once, and eight four-minute stems is already a few hundred
 #: megabytes.
 MAX_TRACKS = 8
@@ -184,7 +184,7 @@ def media_roots() -> tuple[Path, ...]:
 
     `MUSIC_TOOLS_MEDIA_ROOTS` is a `:`-separated list, the way `PATH` is. The
     default is the scores directory plus the app data directory, which is where
-    Phase 5's render cache will live.
+    the render cache lives.
     """
     written = os.environ.get("MUSIC_TOOLS_MEDIA_ROOTS")
     if written:
@@ -509,7 +509,7 @@ def describe(
 ) -> MediaSource:
     """Name a track, and set where it sits in the mix and in time.
 
-    The mix state lives on the member because that is what Phase 5b reads.
+    The mix state lives on the member because that is what the player reads.
     Solo is not here: it is a view over the mute state, and which track is
     soloed does not deserve to outlive the page.
     """

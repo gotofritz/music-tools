@@ -1,5 +1,5 @@
 // The player: lanes, a shared playhead and time axis, the transport controls
-// and, for a track set, the mixer strip. docs/plans/05-playback.md, 5b.
+// and, for a track set, the mixer strip.
 //
 // One engine for one file and for eight: a lone file is a set of one. All the
 // audio is `transport.js`; this is the page around it. No framework and no

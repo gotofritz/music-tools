@@ -1,7 +1,4 @@
-"""The migration runner and the pragmas every connection is opened with.
-
-Step 1 of docs/plans/02-domain.md.
-"""
+"""The migration runner and the pragmas every connection is opened with."""
 
 import sqlite3
 
@@ -44,6 +41,7 @@ def user_version(conn):
     return conn.execute("PRAGMA user_version").fetchone()[0]
 
 
+# @openspec practice-database#new-file
 def test_migrate_creates_the_schema_and_stamps_the_version(memory_db):
     migrate(memory_db)
 
@@ -61,6 +59,7 @@ def test_the_module_table_does_not_track_an_instrument(db):
     assert {"name", "slug", "log_group", "position"} <= columns
 
 
+# @openspec practice-database#older-file
 def test_a_score_attached_before_the_rename_is_carried_over(memory_db):
     # The kind was `musescore` until a PDF turned out to be just as good a
     # score; 003 renames what is already attached rather than stranding it.
@@ -90,6 +89,7 @@ def test_a_score_attached_before_the_rename_is_carried_over(memory_db):
     assert kinds == ["score"]
 
 
+# @openspec practice-database#older-file
 def test_an_end_a_day_out_from_its_start_is_brought_back(memory_db):
     # Before an edited time was read within its practice day, moving an end
     # back across midnight (00:05 to 23:58) wrote it a day in the future, and
@@ -130,6 +130,7 @@ def test_an_end_a_day_out_from_its_start_is_brought_back(memory_db):
     }
 
 
+# @openspec practice-database#new-file
 def test_migrate_is_idempotent(memory_db):
     migrate(memory_db)
     before = user_version(memory_db)
@@ -139,6 +140,7 @@ def test_migrate_is_idempotent(memory_db):
     assert user_version(memory_db) == before
 
 
+# @openspec practice-database#newer-file
 def test_a_newer_database_is_refused_rather_than_migrated(memory_db):
     memory_db.execute(f"PRAGMA user_version = {latest_version() + 1}")
 
@@ -148,6 +150,7 @@ def test_a_newer_database_is_refused_rather_than_migrated(memory_db):
     assert TABLES.isdisjoint(names(memory_db, "table"))
 
 
+# @openspec practice-database#references
 def test_open_db_turns_foreign_keys_on_and_uses_wal(tmp_path):
     conn = open_db(tmp_path / "practice.db")
 
@@ -156,6 +159,7 @@ def test_open_db_turns_foreign_keys_on_and_uses_wal(tmp_path):
     conn.close()
 
 
+# @openspec practice-database#references
 def test_deleting_a_module_with_exercises_fails_on_the_foreign_key(db):
     db.execute(
         "INSERT INTO module (name, slug, log_group, position) VALUES (?,?,?,?)",
@@ -191,6 +195,7 @@ def test_media_goes_when_the_exercise_it_hangs_off_goes(db):
     assert db.execute("SELECT count(*) FROM media_group").fetchone()[0] == 0
 
 
+# @openspec practice-database#failure
 def test_a_transaction_rolls_back_on_an_exception(db):
     with pytest.raises(RuntimeError):
         with transaction(db):

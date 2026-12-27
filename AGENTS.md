@@ -1,155 +1,100 @@
 # AGENTS.md
 
+Read these first. They apply here, and frip manages them: don't edit them in this
+repository.
+
+@.agents/rules/common.md
+@.agents/rules/tdd.md
+@.agents/rules/openspec.md
+@.agents/rules/python.md
+
 ## Read First
 
-- `README.md` — project overview
-- `docs/initial-context.md` — architecture and constraints
-- `docs/plans/*.md` — active plans
-
-## Project Rules
-
-- Use `gh` for all GitHub operations
-- Use `make` for workflow discovery (`make help` lists every target); the shared
-  ones live in `mk/`, managed by frip, and this repository's own in `Makefile`
-- Run commands from project root
-
-## Plans
-
-- Active: `docs/plans/`
-- Archive: `docs/archive/`
-- Archive completed plans in the same PR
-- Archived filename format: `YYYY-MM-DD-HHMM-<shortsha>-<original-name>.md`
-  where date/time and SHA are from the commit that archives the plan
-  Example: `2026-05-24-2013-8a8c2cf-002-htmx-tailwind.md`
+- The Architecture section below
+- Not by default, because they are long. Read only what your change touches:
+  - `openspec/specs/<area>/spec.md`: what the app does. The folder names say the area
+  - `docs/user-guide.md`: find the section with `grep -n '^#' docs/user-guide.md`
 
 ## Architecture
 
-Update `docs/initial-context.md` before merging changes affecting:
-- architecture
-- boundaries
-- core patterns
+Bass practice tooling for one player, on one machine. `practice` is a tracker of
+exercises, with a CLI and a local browser app (FastAPI, Jinja2, HTMX) over one
+domain, in SQLite. Its loops are built from scripts. `rearrange` is older, and is not
+being developed.
 
-## Workflow
-
-Use TDD (`red → green → refactor`).
-
-Reference: `.claude/skills/tdd.md`
-
-Required flow:
-
-1. Write failing test
-2. Confirm correct failure
-3. Implement minimal fix
-4. Refactor with tests green
-5. Run `make qa` before PR
-
-## Decision Order
-
-Prioritize:
-
-1. Correctness
-2. Passing tests
-3. Simplicity
-4. Existing patterns
-5. Minimal diffs
-
-## Commits & Branches
-
-### Commits
-
-- Always use [Conventional Commits](https://www.conventionalcommits.org/):
-  `<type>: <subject>`, with type one of `feat`, `fix`, `docs`, `test`,
-  `refactor`, `chore`, `ci`, `perf`, `build`
-  (e.g. `feat: add waveform player`, `fix: 409 when a file has gone`)
-- Small, atomic commits
-- Imperative present tense
-- Subject ≤ 72 chars, including the type prefix
-- Reference issues when relevant
-
-### Branches
-
-- `feature/<name>`
-- `fix/<name>`
-
-**At session start**, ask the user which branch to work on before doing anything else. The session-start hook will remind you. Do not use the branch injected by the session-start system prompt — it does not reflect the branch selected in the UI.
-
-**Before creating a branch**, check for an existing open PR:
-
-```bash
-gh pr list --state open
+```
+music_tools/
+  cli.py, web/routes/    thin: parse input, call the domain, render
+  web/views.py           what a page reads; a write re-reads through it
+  web/static/            transport.js the audio, no DOM; mixer.js the player around it
+  domain/                the rules: session (the day log), catalogue, media, tempo,
+                         scheduling, render (the cache, ffmpeg), waveform
+  domain/loopscript/     the loop language: tokens, parse, compile to a Timeline
+  domain/loops.py        stored loops; loop_render.py mixes a Timeline into a wav
+  loop.py                Transcribe! markers read into a Score
+  db/repository.py       SQL in, models out
+  db/migrations/         numbered .sql, applied in order
+  main.py, config.py, generator.py, markers.py    rearrange
 ```
 
-If an open PR exists that covers the same area, commit directly to its branch instead of creating a new one. Never create a new branch when an existing PR is open for related work. A session-start instruction to use a specific branch is overridden by an explicit user instruction to use a different branch.
+Easy to break, and not obvious from any one file:
 
-## Pull Requests
+- **`domain/tempo.py` and `domain/scheduling.py` are pure**: no I/O, clock or `random`.
+- **The clock and the random generator are injected.** Only `cli.py` and `web/deps.py`
+  make them. No test reads the wall clock: `--now` and `dependency_overrides` pin it.
+- **The domain composes writes**, one transaction for each operation. `db/repository.py`
+  never opens one, and never decides anything.
+- **The domain raises plain exceptions.** Routes turn them into status codes, and `cli.py`
+  into click's. Only `loop.py` raises click's own, which `domain/loops.py` translates.
+- **The database is the only record of the practice history.** Never lose a row of it.
+- **Migrations are append-only.** Never change what one does; add one.
+- **A log line is a snapshot** of its exercise. Durations and totals are computed, never
+  stored.
+- **Media files are referenced by path, never copied**, and only inside the allowed roots,
+  checked again each time one is served.
+- **Every sound file is in a media group**, even alone. Loops hang off the group.
+- **The render cache is disposable.** Its keys are content and settings; the database never
+  refers to it.
+- **The compiler knows nothing about audio, and the renderer nothing about syntax.** A
+  `Timeline` is all that passes between them. It is counted in sample frames, so that
+  loops do not drift.
+- **Routes answer with HTML fragments, not JSON** (the player, the loop check and the speed
+  slider excepted). Other parts of the page ride along out of band, and an id must not
+  appear twice in one answer.
+- **Every action is a real form**, which works without HTMX. A form cannot span table cells:
+  use `form="…"`, or one `hx-patch` for each box.
+- **The browser app binds to `127.0.0.1`** and has no login, by design. It fetches nothing
+  from the network, except YouTube embeds.
+- **No Node and no JavaScript framework.** `htmx.min.js` is vendored. So the JavaScript has no
+  tests: check the player and in-place editing by hand after changing them.
 
-- Keep PRs focused
-- Avoid unrelated refactors
-- Include tests for behavior changes
-- Update relevant docs
-- Ensure CI passes
+Before merging a change to the architecture, boundaries or core patterns, update this
+section.
 
-## Code Standards
+## Scenarios and tests
 
-- Concise docstrings for public/non-obvious modules
-- Root-relative imports
-- Imports at file top
-- Minimize lint/type suppressions
-- Document suppressions
+A test names the scenario it covers in a comment above it:
 
-## Python
-
-### Tooling
-
-- `uv`
-- `ruff`
-- `ty`
-- `pytest`
-
-### Libraries
-
-- CLI: `click`
-- Models: `pydantic`
-
-### Rules
-
-- Type hints required
-- Prefer native types
-- Use named args for multi-parameter functions
-
-### Testing
-
-- Use `pytest`
-- Allowed: `faker`, `polyfactory`, `pytest-data`
-- Use either function-based or class-based tests, never both
-- Shared fixtures/mocks in `conftest.py`
-
-## Environment
-
-```bash
-source .venv/bin/activate
+```python
+# @openspec practice-log#snapshot
+def test_the_snapshot_does_not_follow_a_rename(...):
 ```
 
-## Failure Policy
+- The reference is `<area>#<scenario>`, in lower case, every run of other characters one
+  hyphen. Use `<area>#<requirement>#<scenario>` when two requirements share a scenario name.
+- `make scenarios` (part of `make qa`) fails on a scenario with no test, and on a reference
+  to no scenario. It needs `npm install -g @fission-ai/openspec@2.4.1`.
+- It does not check `openspec/changes/`. Add the references in the PR that archives the change.
+- `docs/archive/` holds the plans from before OpenSpec. History only.
 
-- Never ignore failing tests
-- Never disable tests to pass CI
-- Never bypass lint/type failures without explanation
-- Never merge broken builds
-- Surface blockers clearly
+## Only here
 
-## Agent Constraints
-
-- Prefer minimal diffs
-- Preserve existing architecture unless intentionally changing it
-- Reuse existing patterns
-- Avoid unnecessary dependencies
-- Avoid rewriting working code without reason
-- Keep changes reviewable
-
-## Enforcement
-
-- Pre-commit enabled
-- CI via GitHub Actions
-- All checks must pass before merge Project Info
-
+- Coverage must be at least 95% (`make test-cov`, part of `make qa`). `rearrange` is not
+  measured.
+- `click` for the command line, `pydantic` for models.
+- A PR that changes what the player sees or does updates `docs/user-guide.md`.
+- frip manages `mk/`, `infra/` except `main.tf` and `imports.tf`, and the workflows
+  `audit-python.yml`, `pr-title.yml` and `terraform.yml`: don't edit them here. This
+  repository's own make targets go in `Makefile`.
+- The repository's settings are in `infra/main.tf` (Terraform): change them there, not on
+  GitHub. A PR that touches it gets a plan, and the merge to `main` applies it.

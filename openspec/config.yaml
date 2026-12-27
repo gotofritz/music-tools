@@ -1,0 +1,7 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  The architecture and the rules that are easy to break are in the Architecture
+  section of AGENTS.md; designs must respect them or change them explicitly.
+  Single local user, trusted: no login, no multi-user, web UI on 127.0.0.1.
