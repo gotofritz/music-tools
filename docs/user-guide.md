@@ -335,11 +335,42 @@ A set plays as one tune: one player with a lane per track, every track locked
 to the same clock. The waveforms are stacked with nothing between them; to
 the left of each are the track's name (hover over it to see a long one in
 full), **M** (mute), **S** (solo — with any track soloed you hear only the
-soloed ones) and its **gain**. Gain and mute are kept with the track,
+soloed ones), its **gain** and its **shift**: how many milliseconds later
+(+) or earlier (−) it plays than the others, for a stem that was bounced a
+little out. The arrow keys nudge it by 1 ms, shift-arrow by 10, and the wave
+moves with it as you hear it. Gain, mute and shift are kept with the track,
 so the mix is the same next time; solo is not. Loading a set takes a moment (the card counts the tracks in), and a set
 plays in mono, which is what keeps eight tracks from filling the browser's
 memory. Play a set to the end and the card says how closely the tracks agreed.
 Without JavaScript a set is a stack of separate players, not in sync.
+
+## Loops, written as scripts
+
+Under a tune's player is a **loops** link. A loop is a few lines saying what
+to play and how, written against the tune's bars and tracks, and the page
+checks it as you type. To start one, give it a name and the Transcribe!
+marker export for the tune (an absolute path, like an attachment's). Then:
+
+```
+[BAR2:BAR6] * 8          bars 2 to 6, the end of bar 6 included, eight times
+[BAR2:BAR8] * 2m         as many whole passes as fill two minutes
+[BAR3] silent            bar 3's length of silence
+[BAR2:BAR8] bass=0       one pass without the bass (0–100, or -6dB)
+[BAR2:BAR8] solo drums   one pass with only the drums; mute works the same
+let verse = [BAR2:BAR8]  name a range, then use it: verse * 4
+repeat 8:                everything indented under it, eight times
+    verse bass=100
+    verse bass=0
+speed 80%                at the top: the whole loop's speed
+pitch -2                 at the top: semitones
+```
+
+A track is called by its name in the set, or `t1`, `t2`… in order. A track
+the script does not mention plays as the mixer has it. With no `speed` line
+the loop plays at the row's speed. Anything wrong is shown under the text
+with its line and column; **render** saves the script and plays the result,
+which you can also download. A set of more than four tracks starts with a
+`tracks` line naming the four the loop uses.
 
 ## How fast you are playing it
 

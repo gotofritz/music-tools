@@ -1,5 +1,9 @@
 # The loop editor, inside the practice app
 
+> **Superseded by `11-loop-script.md` (2026-12-26).** Scripts replace both the
+> YAML and the grid; this document is kept for its history until Phase 11
+> lands, then archived.
+>
 > **Parked — pushed to the back of the queue (2026-08-16).** The CLI already
 > covers the YAML workflow, and the plan now rebuilds the useful part — loop
 > output built from markers, in the page — as Phase 7 (`07-segments.md`), with

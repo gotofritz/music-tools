@@ -6,7 +6,7 @@
    playhead and time axis, click to seek, drag to loop a span, a speed slider
    bound to the row's ratio and a semitone control. A set adds the mixer
    strip — the name, M, S and a gain to the left of each lane, so the waves
-   stack with nothing between them; gain and mute are saved on the track. A lone file is a set of one, without
+   stack with nothing between them; gain, mute and shift are saved on the track. A lone file is a set of one, without
    the strip.
 
    The `<audio controls>` in each lane is the whole thing with the JavaScript
@@ -34,7 +34,8 @@
            data-peaks-url="/media/{{ track.id }}/peaks"
            data-describe-url="/media/{{ track.id }}"
            data-gain="{{ "%g" | format(track.gain) }}"
-           data-muted="{{ 1 if track.muted else 0 }}">
+           data-muted="{{ 1 if track.muted else 0 }}"
+           data-offset-ms="{{ track.offset_ms }}">
         {% set name = track.label or file_name(track.path) %}
         {% if card.is_set %}
         {# Everything but the wave sits to its left, so the waves stack with
@@ -45,6 +46,8 @@
           <label class="solo" title="solo: hear only the soloed tracks"><input type="checkbox"> S</label>
           <label class="gain" title="gain">
             <input type="range" min="0" max="2" step="0.01" value="{{ "%g" | format(track.gain) }}" aria-label="gain"></label>
+          <label class="shift" title="shift: ms later (+) or earlier (-) than the others; arrow keys nudge by 1, shift-arrow by 10">
+            <input type="number" min="-{{ max_offset_ms }}" max="{{ max_offset_ms }}" step="1" value="{{ track.offset_ms }}" aria-label="shift in ms"> ms</label>
         </div>
         {% else %}
         <span class="track-name">{{ name }}</span>
@@ -78,6 +81,10 @@
       </label>
     </div>
   </div>
+  {% if card.group %}
+  <p class="loops-link"><a href="/groups/{{ card.group.id }}/loops">loops</a>
+    <span class="muted">— practice loops written as scripts over this tune's markers</span></p>
+  {% endif %}
   {% else %}
   {# One grid per set: the names are a column and the players are a column, so
      they line up whatever the names' lengths. #}

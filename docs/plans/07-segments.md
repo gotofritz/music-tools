@@ -1,5 +1,10 @@
 # Phase 7 — Segments
 
+> **Partly superseded by `11-loop-script.md` (2026-12-26).** A loop is now a
+> script stored as text, not a table of segments: the schema and the UI below
+> are not built. Step 1 (the engine extractions) and step 3's render through
+> the cache still stand, and Phase 11 builds on them.
+
 **Phase 7 of `docs/plans/00-practice-app.md`.** Depends on Phase 6: the tune
 is marked. This is `loop.py`'s job rebuilt in the page — the same engine, none
 of the YAML. Wishlist stage: direction now, red/green detail when the phase

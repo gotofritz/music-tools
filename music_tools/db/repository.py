@@ -13,6 +13,7 @@ from typing import Any
 
 from music_tools.domain.models import (
     Exercise,
+    LoopScript,
     MediaGroup,
     MediaSource,
     Module,
@@ -63,8 +64,11 @@ MEDIA_SOURCE_COLUMNS = (
     "gain",
     "pan",
     "muted",
+    "offset_ms",
     "added_at",
 )
+
+LOOP_SCRIPT_COLUMNS = ("name", "source", "marker_path", "updated_at")
 
 ENTRY_COLUMNS = (
     "day_id",
@@ -410,6 +414,64 @@ def next_track_position(conn: sqlite3.Connection, *, group_id: int) -> int:
         ).fetchone()[0]
         + 1
     )
+
+
+# --- loop scripts -----------------------------------------------------------
+
+
+def create_loop_script(
+    conn: sqlite3.Connection,
+    *,
+    group_id: int,
+    name: str,
+    marker_path: str,
+    created_at: datetime,
+    source: str = "",
+) -> LoopScript:
+    cursor = conn.execute(
+        "INSERT INTO loop_script"
+        " (group_id, name, source, marker_path, created_at, updated_at)"
+        " VALUES (?, ?, ?, ?, ?, ?)",
+        (
+            group_id,
+            name,
+            source,
+            marker_path,
+            created_at.isoformat(),
+            created_at.isoformat(),
+        ),
+    )
+    return _require(get_loop_script(conn, _row_id(cursor)), "loop script")
+
+
+def get_loop_script(conn: sqlite3.Connection, loop_id: int) -> LoopScript | None:
+    row = conn.execute("SELECT * FROM loop_script WHERE id = ?", (loop_id,)).fetchone()
+    return LoopScript.model_validate(dict(row)) if row else None
+
+
+def loop_scripts_for_group(
+    conn: sqlite3.Connection, *, group_id: int
+) -> list[LoopScript]:
+    rows = conn.execute(
+        "SELECT * FROM loop_script WHERE group_id = ? ORDER BY name, id",
+        (group_id,),
+    ).fetchall()
+    return [LoopScript.model_validate(dict(row)) for row in rows]
+
+
+def update_loop_script(
+    conn: sqlite3.Connection, loop_id: int, **fields: Any
+) -> LoopScript:
+    columns = _check_columns(fields, LOOP_SCRIPT_COLUMNS)
+    conn.execute(
+        f"UPDATE loop_script SET {', '.join(f'{c} = ?' for c in columns)} WHERE id = ?",
+        [_encode(fields[column]) for column in columns] + [loop_id],
+    )
+    return _require(get_loop_script(conn, loop_id), "loop script")
+
+
+def delete_loop_script(conn: sqlite3.Connection, loop_id: int) -> None:
+    conn.execute("DELETE FROM loop_script WHERE id = ?", (loop_id,))
 
 
 # --- days and entries -------------------------------------------------------

@@ -17,6 +17,12 @@
 // sources play; tune seconds are the original file's, which is what the page
 // shows and seeks in. `stretch` is the speed the buffers were rendered at:
 // tune = buffer * stretch.
+//
+// A track can be shifted against the others (`shift`, tune seconds, positive
+// later): at tune time t it plays its own audio at t - shift, and is silent
+// where that falls off either end of its file. Every shifted source is still
+// started against the same `when`, so the lock holds — it is a fixed offset
+// between them, not a second clock.
 (function (global) {
   "use strict";
 
@@ -44,7 +50,7 @@
   }
 
   // The tracks and their mix, once: `buffers` rendered at `stretch`, `mix` an
-  // array of {gain, muted}. Each is source → gain → master.
+  // array of {gain, muted, shift}. Each is source → gain → master.
   Transport.prototype.load = function (buffers, stretch, mix) {
     var ctx = this.ctx;
     var master = this.master;
@@ -59,6 +65,7 @@
         gain: gain,
         level: wanted.gain == null ? 1 : wanted.gain,
         muted: !!wanted.muted,
+        shift: wanted.shift || 0,
         soloed: false,
         source: null
       };
@@ -80,13 +87,20 @@
     if (wasPlaying) this.start();
   };
 
-  // The length of the tune in tune seconds: the longest track's.
+  // The length of the tune in tune seconds: where the last track ends, its
+  // shift included.
   Transport.prototype.duration = function () {
+    var self = this;
     var longest = 0;
     this.tracks.forEach(function (track) {
-      longest = Math.max(longest, track.buffer.duration);
+      longest = Math.max(longest, track.buffer.duration + self.lag(track));
     });
     return longest * this.stretch;
+  };
+
+  // A track's shift in buffer seconds.
+  Transport.prototype.lag = function (track) {
+    return track.shift / this.stretch;
   };
 
   Transport.prototype.toBuffer = function (tune) {
@@ -157,16 +171,21 @@
     var run = ++this.run;
     this.ends = [];
     this.tracks.forEach(function (track) {
+      var lag = self.lag(track);
       var source = self.ctx.createBufferSource();
       source.buffer = track.buffer;
       if (span) {
+        // A loop reaching before a late track's start is clamped to its
+        // first sample: the silence before it is not in the buffer to loop.
         source.loop = true;
-        source.loopStart = span.start;
-        source.loopEnd = span.end;
+        source.loopStart = Math.max(0, span.start - lag);
+        source.loopEnd = Math.max(0, span.end - lag);
       }
       source.connect(track.gain);
       source.onended = function () { self.ended(run, track); };
-      source.start(when, Math.min(self.offset, track.buffer.duration));
+      var own = self.offset - lag; // where in its own file this track is
+      if (own >= 0) source.start(when, Math.min(own, track.buffer.duration));
+      else source.start(when - own, 0); // not in yet: start it late
       track.source = source;
     });
     this.t0 = when;
@@ -192,7 +211,7 @@
   // milliseconds of the spread are the event loop, not the audio.
   Transport.prototype.ended = function (run, track) {
     if (run !== this.run) return;
-    var expected = Math.max(0, track.buffer.duration - this.offset);
+    var expected = Math.max(0, track.buffer.duration + this.lag(track) - this.offset);
     this.ends.push(this.ctx.currentTime - this.t0 - expected);
     if (this.ends.length < this.tracks.length) return;
     var low = Math.min.apply(null, this.ends);
@@ -210,6 +229,17 @@
   Transport.prototype.setMuted = function (i, muted) {
     this.tracks[i].muted = muted;
     this.applyMix();
+  };
+
+  // Move one track against the others, in tune seconds. A playing transport
+  // restarts where it is, as a seek does, so every source is placed again.
+  Transport.prototype.setShift = function (i, shift) {
+    var at = this.bufferPosition();
+    var wasPlaying = this.playing;
+    this.stop();
+    this.tracks[i].shift = shift;
+    this.offset = Math.min(at, this.duration() / this.stretch);
+    if (wasPlaying) this.start();
   };
 
   Transport.prototype.setSolo = function (i, soloed) {

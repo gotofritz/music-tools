@@ -60,6 +60,10 @@ DEFAULT_ROOTS = (Path("~"),)
 #: megabytes.
 MAX_TRACKS = 8
 
+#: How far a track may be shifted against the rest of its set, either way.
+#: Enough for a beat or two of deliberate displacement, not for a typo.
+MAX_OFFSET_MS = 5000
+
 #: How far apart two members of a set may be, in seconds. Stems exported from
 #: one session differ by a frame or two; anything more is a different take.
 DURATION_TOLERANCE = 0.25
@@ -501,8 +505,9 @@ def describe(
     gain: float | None = None,
     pan: float | None = None,
     muted: bool | None = None,
+    offset_ms: int | None = None,
 ) -> MediaSource:
-    """Name a track, and set where it sits in the mix.
+    """Name a track, and set where it sits in the mix and in time.
 
     The mix state lives on the member because that is what Phase 5b reads.
     Solo is not here: it is a view over the mute state, and which track is
@@ -513,7 +518,18 @@ def describe(
         raise BadMedia(f"a gain runs from 0 to 2, not {gain}")
     if pan is not None and not -1.0 <= pan <= 1.0:
         raise BadMedia(f"a pan runs from -1 (left) to +1 (right), not {pan}")
-    fields = {"label": label, "gain": gain, "pan": pan, "muted": muted}
+    if offset_ms is not None and abs(offset_ms) > MAX_OFFSET_MS:
+        raise BadMedia(
+            f"a shift runs from -{MAX_OFFSET_MS} to +{MAX_OFFSET_MS} ms,"
+            f" not {offset_ms}"
+        )
+    fields = {
+        "label": label,
+        "gain": gain,
+        "pan": pan,
+        "muted": muted,
+        "offset_ms": offset_ms,
+    }
     given = {name: value for name, value in fields.items() if value is not None}
     if not given:
         return source

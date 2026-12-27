@@ -442,6 +442,16 @@ framework, no Node. Five decisions are load-bearing:
   as the attachment list, which follows the strip and which the strip follows;
   solo is a view and is not stored. A card swapped off the page closes its
   context.
+- **A track can be shifted, and the lock still holds.** `offset_ms` on the
+  member (migration 006, ±`media.MAX_OFFSET_MS`) is the strip's **shift**,
+  saved through the same `PATCH /media/{id}`; the attachment list leaves it
+  alone. Positive is later. The transport starts a shifted source against the
+  same `when` at `offset - shift` into its own file, or late by the
+  difference when that is negative, so it is a fixed offset between sources
+  on the one clock. The tune's length is where the last track ends, shift
+  included, and the lane's wave is drawn where it plays. It is a property of
+  the recording, which is why it lives on the member and not on a loop
+  (`docs/plans/11-loop-script.md`).
 - **The JS has no suite.** There is no Node toolchain to run one; the Python
   side (routes, cache, renders, tempo write-back, markup) is tested and the
   player is checked by hand against the list in the plan.
@@ -691,6 +701,51 @@ layer needs to catch these without depending on click.
 The practice half raises `click.ClickException` only from `cli.py`; the domain
 raises plain Python exceptions (`UnknownExercise`, `MigrationError`) so a web
 layer can catch them without depending on click.
+
+### Loop scripts (Phase 11)
+
+`music_tools/domain/loopscript/` is the language that is replacing the YAML
+and the drills: text → `tokens` → `parse` (a `Script`, no score needed) →
+`compile_script(source, score=, tracks=, target_bpm=)` → a `Timeline`. A
+timeline is a list of `Clip`s — score seconds in, a level per track — plus
+the loop's speed, pitch and warnings, and it is the only thing the renderer,
+the page and any preview will read. Four rules are load-bearing:
+
+- **Ranges include their end unit.** `[BAR2:BAR6]` runs to the end of bar 6,
+  the opposite of the CLI's `[2-6]`; the colon is what tells them apart. A
+  cue is a point and names itself at either end; `[UP1]` alone is an error.
+  An empty range plays nothing and warns, once per line.
+- **A level of None is the mixer's.** A passage that names no track plays
+  the strip as it is; a number is a fraction of the strip's gain and is heard
+  even through the strip's mute. `silent`, `mute` and `solo` are levels in
+  words, applied left to right.
+- **Four tracks at most.** A bigger set must name its four with `tracks`;
+  the rest are 0.0 in every clip, and cannot be set.
+- **Every error has a line and a column** (`ScriptError`), and its message is
+  the interface, so the tests pin each one verbatim.
+
+`domain/loop_render.py` turns a timeline into one wav: each member fetched
+at the loop's speed and pitch through `render.playable_audio`, cut into the
+clips at its own level and `offset_ms`, faded 5 ms at every cut that is not
+a straight continuation, and summed. It counts in sample frames, so hundreds
+of clips do not drift, and the result is a `render.cached` entry keyed by
+every member's content and mix plus the clips — the render cache's one
+multi-file key. `origin` is where score 0.0 falls in the files.
+
+Stored loops are `loop_script` rows (migration 007) on a media group:
+`domain/loops.py` keeps them, `check`s a script for the editor (never
+raising: a script error or a missing file is the answer) and `render`s the
+saved one, filling in the exercise's own speed when the script has none.
+Until Phase 6 a loop names a Transcribe! export; its timestamps are the
+files' own, so `origin` is the first marker's. `routes/loops.py` serves
+`/groups/{id}/loops`, the editor at `/loops/{id}` (a plain form; save is a
+POST), `POST /loops/{id}/check` as JSON for `static/loop_editor.js`, and
+`GET /loops/{id}/audio` — 422 for a script error, 409 for a missing file.
+A track is called by its label, or its file's stem.
+
+It reuses `Score` for the bars, beats and cues, but none of `Score`'s
+addressing: `address`/`resolve` keep the CLI's exclusive ends for as long as
+the CLI exists.
 
 ## Constraints
 

@@ -1,0 +1,140 @@
+// The loop editor: check the script as it is typed, and render it in place.
+// docs/plans/11-loop-script.md, step 5.
+//
+// The page works without this — save is a form, render a link. What this
+// adds: a debounced POST of the text to data-check-url, whose JSON answer
+// redraws the error or the summary and the strip of passes under the text;
+// and a render button that saves first, then fetches the rendered loop into
+// the player, showing the server's sentence if it refuses.
+(function () {
+  "use strict";
+
+  var WAIT = 300; // ms after the last keystroke before checking
+
+  function clock(seconds) {
+    var whole = Math.max(0, Math.round(seconds));
+    var rest = whole % 60;
+    return Math.floor(whole / 60) + ":" + (rest < 10 ? "0" : "") + rest;
+  }
+
+  function init(root) {
+    var form = root.querySelector(".loop-form");
+    var text = form.querySelector("textarea");
+    var problem = root.querySelector(".loop-problem");
+    var summary = root.querySelector(".loop-summary");
+    var warnings = root.querySelector(".loop-warnings");
+    var strip = root.querySelector(".loop-strip");
+    var render = root.querySelector("a.render");
+    var status = root.querySelector(".loop-status");
+    var audio = root.querySelector("audio");
+    var timer = 0;
+    var asked = 0;
+    var url = null;
+
+    function show(answer) {
+      var wrong = answer.problem || (answer.error && answer.error.text);
+      problem.textContent = wrong || "";
+      problem.hidden = !wrong;
+      summary.hidden = !!wrong;
+      summary.textContent = answer.passes.length
+        ? answer.passes.length + " passes, " + clock(answer.duration) + " before any speed change"
+        : "Nothing to play yet";
+      warnings.textContent = "";
+      answer.warnings.forEach(function (warning) {
+        var item = document.createElement("li");
+        item.textContent = warning;
+        warnings.appendChild(item);
+      });
+      strip.textContent = "";
+      answer.passes.slice(0, 400).forEach(function (one) {
+        var span = document.createElement("span");
+        span.className = one.silent ? "silent" : "sound";
+        span.style.flexGrow = one.length;
+        strip.appendChild(span);
+      });
+      if (answer.error) markLine(answer.error.line, answer.error.column);
+    }
+
+    // Put the caret where the error is only when asked (ctrl/cmd-.), so
+    // typing is never interrupted; the message says where anyway.
+    var where = null;
+    function markLine(line, column) { where = { line: line, column: column }; }
+    text.addEventListener("keydown", function (event) {
+      if (!where || event.key !== "." || !(event.ctrlKey || event.metaKey)) return;
+      event.preventDefault();
+      var lines = text.value.split("\n");
+      var at = 0;
+      for (var i = 0; i < where.line - 1 && i < lines.length; i++) at += lines[i].length + 1;
+      at += where.column - 1;
+      text.setSelectionRange(at, at);
+    });
+
+    function check() {
+      var ask = ++asked;
+      where = null;
+      fetch(root.dataset.checkUrl, { method: "POST", body: new URLSearchParams({ source: text.value }) })
+        .then(function (response) {
+          if (!response.ok) throw new Error(response.status);
+          return response.json();
+        })
+        .then(function (answer) { if (ask === asked) show(answer); })
+        .catch(function () {
+          if (ask !== asked) return;
+          problem.textContent = "The script could not be checked.";
+          problem.hidden = false;
+        });
+    }
+
+    text.addEventListener("input", function () {
+      clearTimeout(timer);
+      timer = setTimeout(check, WAIT);
+    });
+
+    // Tab indents rather than leaving the box: blocks are indented.
+    text.addEventListener("keydown", function (event) {
+      if (event.key !== "Tab" || event.shiftKey) return;
+      event.preventDefault();
+      var start = text.selectionStart;
+      text.setRangeText("    ", start, text.selectionEnd, "end");
+      text.dispatchEvent(new Event("input"));
+    });
+
+    render.addEventListener("click", function (event) {
+      event.preventDefault();
+      status.textContent = "Saving…";
+      var values = new URLSearchParams(new FormData(form));
+      fetch(root.dataset.saveUrl, { method: "POST", body: values, headers: { "HX-Request": "true" } })
+        .then(function (response) {
+          if (!response.ok) return response.text().then(function (body) { throw new Error(plain(body)); });
+          status.textContent = "Rendering…";
+          return fetch(root.dataset.audioUrl);
+        })
+        .then(function (response) {
+          if (!response.ok) return response.text().then(function (body) { throw new Error(plain(body)); });
+          return response.blob();
+        })
+        .then(function (blob) {
+          if (url) URL.revokeObjectURL(url);
+          url = URL.createObjectURL(blob);
+          audio.src = url;
+          audio.hidden = false;
+          status.textContent = "";
+        })
+        .catch(function (failed) {
+          status.textContent = "";
+          problem.textContent = failed.message || "The loop could not be rendered.";
+          problem.hidden = false;
+        });
+    });
+
+    // A refusal comes back as a page or a fragment; its words are what matter.
+    function plain(html) {
+      var box = document.createElement("div");
+      box.innerHTML = html;
+      var said = box.querySelector(".problem, #problem");
+      return ((said || box).textContent || "").trim() || "The loop could not be rendered.";
+    }
+  }
+
+  document.querySelectorAll(".loop-editor").forEach(init);
+})();
