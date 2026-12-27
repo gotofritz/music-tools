@@ -298,8 +298,8 @@ must not change when an exercise is renamed or moved. That is also what the
 spreadsheet did, by accident of being a spreadsheet.
 
 Media tables (`media_group` / `media_source`, then `marker_source` / `marker`,
-then the segment sequences) are added by Phases 4, 6 and 7 and sketched in
-their documents; the loop-editor tables are parked with `08-loop-editor.md`.
+then `loop_script`) are added by Phases 4, 6 and 11 and sketched in their
+documents.
 The group is there because a tune is often several files — stems split out of
 one recording — which play as one thing and are marked as one thing; markers
 and sequences hang off the group, never off a member.
