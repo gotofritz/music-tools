@@ -1,6 +1,7 @@
 """The five algorithms, ported from `addNextDue` and friends in bass.gs.
 
-Pure: no database, no clock, and the rng arrives as an argument."""
+Pure: no database, no clock, and the rng arrives as an argument.
+"""
 
 from datetime import date, timedelta
 

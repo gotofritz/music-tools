@@ -3,7 +3,8 @@
 Every action is a real form, so the editor works without JavaScript: save is a POST and
 a redirect, and the rendered loop is a link. `loop_editor.js` adds the two things that
 need it — checking the script as it is typed (`POST /loops/{id}/check`, JSON) and
-rendering into a player on the page."""
+rendering into a player on the page.
+"""
 
 import sqlite3
 from collections.abc import Generator

@@ -2,7 +2,8 @@
 
 The first half is storage — SQL in, pydantic out. The second half used to be
 `doneExercise_`, which tiled the session end to end; now **start** opens an entry and
-**done** closes it, and the gaps between them are gaps."""
+**done** closes it, and the gaps between them are gaps.
+"""
 
 from datetime import date, datetime, timedelta
 

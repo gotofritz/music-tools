@@ -1,7 +1,8 @@
 """Rendering a loop script's timeline into one sound file.
 
 Audio is generated: tones and silence written as wav into tmp_path, so nothing binary is
-checked in."""
+checked in.
+"""
 
 import math
 from pathlib import Path

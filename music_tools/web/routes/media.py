@@ -10,7 +10,8 @@ The attaching half lives on each module row, under the exercise's name
 (`_row_media.html`). Paths are typed rather than picked from a tree — there is no
 browsing of the filesystem from the browser — so the box says which roots a path may
 point into and the domain refuses anything else. A refusal is a message on the page: a
-mistyped path is a mistake to fix, not an error to hide."""
+mistyped path is a mistake to fix, not an error to hide.
+"""
 
 import sqlite3
 from collections.abc import Generator

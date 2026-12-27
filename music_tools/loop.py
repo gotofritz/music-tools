@@ -4,7 +4,8 @@ This was the `loop` command, which built rhythm-training tracks from a YAML file
 patterns and drills. Loop scripts replaced it: `practice loop` and the loops page
 compile a script against the `Score` read here. What remains is the reading, which
 `domain/loopscript` and `domain/loops` build on, and a stub that points anyone still
-typing `uv run loop` at the new command."""
+typing `uv run loop` at the new command.
+"""
 
 import re
 from collections import Counter

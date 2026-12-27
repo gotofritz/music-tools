@@ -1,7 +1,8 @@
 """The loop script language: text in, a timeline of clips out.
 
 No database and no audio: a score is built straight from marker entries, and a timeline
-is plain data."""
+is plain data.
+"""
 
 import math
 

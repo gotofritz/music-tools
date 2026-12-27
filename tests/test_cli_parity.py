@@ -4,7 +4,8 @@
 removed — its spans, repeats expanded, as (start, end, silent) — so these tests hold the
 scripts to the CLI's own output, not to a re-reading of it. Runs of contiguous spans
 with the same silence are merged on both sides before comparing: `[1][2]` and `[1-3]`
-are the same audio, cut differently."""
+are the same audio, cut differently.
+"""
 
 import json
 from pathlib import Path
