@@ -3,7 +3,7 @@
 Text goes through `tokens` and `parse` into a `Script`, needing no score, then
 `compile_script` resolves it against a `Score` and a set's track names into a
 `Timeline` — a flat list of clips with a level per track. Nothing here knows
-about audio. docs/plans/11-loop-script.md.
+about audio. The language is specified in `openspec/specs/loop-scripts/`.
 """
 
 from music_tools.domain.loopscript.compile import compile_script

@@ -12,10 +12,8 @@ repository.
 
 - The Architecture section below
 - Not by default, because they are long. Read only what your change touches:
-  - `docs/initial-context.md` — how each part works, and why. Find the section with
-    `grep -n '^#' docs/initial-context.md`
-  - `docs/user-guide.md` — the same way
-  - `docs/plans/NN-*.md` — only the plan you are working on
+  - `openspec/specs/<area>/spec.md`: what the app does. The folder names say the area
+  - `docs/user-guide.md`: find the section with `grep -n '^#' docs/user-guide.md`
 
 ## Architecture
 
@@ -27,7 +25,13 @@ being developed.
 ```
 music_tools/
   cli.py, web/routes/    thin: parse input, call the domain, render
-  domain/                the rules: session, catalogue, media, scheduling, loops, render
+  web/views.py           what a page reads; a write re-reads through it
+  web/static/            transport.js the audio, no DOM; mixer.js the player around it
+  domain/                the rules: session (the day log), catalogue, media, tempo,
+                         scheduling, render (the cache, ffmpeg), waveform
+  domain/loopscript/     the loop language: tokens, parse, compile to a Timeline
+  domain/loops.py        stored loops; loop_render.py mixes a Timeline into a wav
+  loop.py                Transcribe! markers read into a Score
   db/repository.py       SQL in, models out
   db/migrations/         numbered .sql, applied in order
   main.py, config.py, generator.py, markers.py    rearrange
@@ -37,28 +41,51 @@ Easy to break, and not obvious from any one file:
 
 - **`domain/tempo.py` and `domain/scheduling.py` are pure**: no I/O, clock or `random`.
 - **The clock and the random generator are injected.** Only `cli.py` and `web/deps.py`
-  make them. No test reads the wall clock.
+  make them. No test reads the wall clock: `--now` and `dependency_overrides` pin it.
 - **The domain composes writes**, one transaction for each operation. `db/repository.py`
   never opens one, and never decides anything.
-- **The domain raises plain exceptions.** Routes turn them into status codes, and only
-  `cli.py` raises click's for them.
+- **The domain raises plain exceptions.** Routes turn them into status codes, and `cli.py`
+  into click's. Only `loop.py` raises click's own, which `domain/loops.py` translates.
 - **The database is the only record of the practice history.** Never lose a row of it.
-- **Media files are referenced by path, never copied**, and only inside the allowed roots.
-- **The browser app binds to `127.0.0.1`** and has no login, by design.
-- **No Node and no JavaScript framework.** `htmx.min.js` is vendored.
+- **Migrations are append-only.** Never change what one does; add one.
+- **A log line is a snapshot** of its exercise. Durations and totals are computed, never
+  stored.
+- **Media files are referenced by path, never copied**, and only inside the allowed roots,
+  checked again each time one is served.
+- **Every sound file is in a media group**, even alone. Loops hang off the group.
+- **The render cache is disposable.** Its keys are content and settings; the database never
+  refers to it.
+- **The compiler knows nothing about audio, and the renderer nothing about syntax.** A
+  `Timeline` is all that passes between them. It is counted in sample frames, so that
+  loops do not drift.
+- **Routes answer with HTML fragments, not JSON** (the player, the loop check and the speed
+  slider excepted). Other parts of the page ride along out of band, and an id must not
+  appear twice in one answer.
+- **Every action is a real form**, which works without HTMX. A form cannot span table cells:
+  use `form="…"`, or one `hx-patch` for each box.
+- **The browser app binds to `127.0.0.1`** and has no login, by design. It fetches nothing
+  from the network, except YouTube embeds.
+- **No Node and no JavaScript framework.** `htmx.min.js` is vendored. So the JavaScript has no
+  tests: check the player and in-place editing by hand after changing them.
 
 Before merging a change to the architecture, boundaries or core patterns, update this
-section and the one in `docs/initial-context.md` that describes it.
+section.
 
-## Plans and OpenSpec
+## Scenarios and tests
 
-- A new change in behaviour starts in OpenSpec. An area gets its spec the first time it
-  changes, so `openspec/specs/` does not describe everything yet.
-- The plans in `docs/plans/` came before it, and are finished as they are, without a
-  proposal. No new ones.
-- When a plan is done, archive it in the same PR, as
-  `docs/archive/YYYY-MM-DD-HHMM-<shortsha>-<name>.md`, with the date, time and SHA of the
-  commit that archives it.
+A test names the scenario it covers in a comment above it:
+
+```python
+# @openspec practice-log#snapshot
+def test_the_snapshot_does_not_follow_a_rename(...):
+```
+
+- The reference is `<area>#<scenario>`, in lower case, every run of other characters one
+  hyphen. Use `<area>#<requirement>#<scenario>` when two requirements share a scenario name.
+- `make scenarios` (part of `make qa`) fails on a scenario with no test, and on a reference
+  to no scenario. It needs `npm install -g @fission-ai/openspec@2.4.1`.
+- It does not check `openspec/changes/`. Add the references in the PR that archives the change.
+- `docs/archive/` holds the plans from before OpenSpec. History only.
 
 ## Only here
 

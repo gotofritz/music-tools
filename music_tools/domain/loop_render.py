@@ -1,11 +1,10 @@
 """A loop script's `Timeline`, mixed from a set's files into one wav.
 
-Step 4 of docs/plans/11-loop-script.md. Each member is fetched at the loop's
-speed and pitch through the render cache (`render.playable_audio`, the same
-renders the player uses), cut into the timeline's clips at its own level and
-shift, and the tracks are summed. The result is itself a cache entry, keyed by
-every member's content, its mix, and the timeline, so the same script over
-the same files is rendered once.
+Each member is fetched at the loop's speed and pitch through the render cache
+(`render.playable_audio`, the same renders the player uses), cut into the timeline's
+clips at its own level and shift, and the tracks are summed. The result is itself a
+cache entry, keyed by every member's content, its mix, and the timeline, so the same
+script over the same files is rendered once.
 
 Everything is counted in sample frames, not milliseconds: a loop is hundreds
 of clips end to end, and rounding each one to a millisecond would let the

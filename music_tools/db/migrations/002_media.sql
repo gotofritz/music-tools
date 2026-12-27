@@ -1,10 +1,10 @@
 -- The material an exercise is practised from: audio, video, a score, a URL,
 -- a line of text. Files stay where they are on disk and are referenced by
--- absolute path — the rule since Phase 2 — so nothing here holds bytes.
+-- absolute path, so nothing here holds bytes.
 --
 -- Every audio file is in a group, and most groups have one member. A single
 -- attached file gets a group made for it, so there is one shape downstream:
--- Phase 5b plays a set of one, and Phase 6 hangs markers off the group without
+-- the player plays a set of one, and loops hang off the group without
 -- caring whether the tune arrived as stems. Adding a second file to an
 -- existing group is what makes a track set, and it is the only way to make one.
 --

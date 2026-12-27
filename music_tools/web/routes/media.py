@@ -1,19 +1,16 @@
 """The material an exercise is practised from: serving it, and attaching it.
 
-Serving is deliberately thin. A bare `<audio>` needs a URL, so one exists;
-Phase 5 is where it grows a render cache, speed and pitch, and the range
-handling Safari insists on. What it already has is the guard every path in this
-app goes through: a source's path is re-checked against the configured roots as
-it is served, not only as it was attached, because the roots can be narrowed
-after the fact and a stored path is not a promise.
+Serving is deliberately thin. A bare `<audio>` needs a URL, so one exists, with the
+render cache, speed and pitch, and the range handling Safari insists on behind it. Every
+path in this app goes through the same guard: a source's path is re-checked against the
+configured roots as it is served, not only as it was attached, because the roots can be
+narrowed after the fact and a stored path is not a promise.
 
 The attaching half lives on each module row, under the exercise's name
-(`_row_media.html`). Paths are typed rather than picked from a tree —
-browsing the filesystem from the browser belongs to the parked loop-editor
-plan — so the box says which roots a path may point into and the domain
-refuses anything else. A refusal is a message on the page: a mistyped path is
-a mistake to fix, not an error to hide.
-"""
+(`_row_media.html`). Paths are typed rather than picked from a tree — there is no
+browsing of the filesystem from the browser — so the box says which roots a path may
+point into and the domain refuses anything else. A refusal is a message on the page: a
+mistyped path is a mistake to fix, not an error to hide."""
 
 import sqlite3
 from collections.abc import Generator

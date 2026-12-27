@@ -1,5 +1,4 @@
 // The transport: one AudioContext, one clock, every track locked to it.
-// docs/plans/05-playback.md, 5b.
 //
 // No DOM in here, so the scheduling reads on its own; `mixer.js` is the page.
 //

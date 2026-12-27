@@ -1,10 +1,9 @@
 """Stored loop scripts: kept, checked as they are typed, and rendered.
 
-Step 5 of docs/plans/11-loop-script.md. A loop hangs off a media group, so its
-tracks are the group's members and its speed, unless the script says one, is
-the exercise's. Until Phase 6 stores markers, a loop reads them from a
-Transcribe! export named on the loop. Its timestamps are the file's own, so
-score time 0.0 — the first marker — is `origin` seconds into every member.
+A loop hangs off a media group, so its tracks are the group's members and its speed,
+unless the script says one, is the exercise's. Its markers come from a Transcribe!
+export named on the loop. Its timestamps are the file's own, so score time 0.0 — the
+first marker — is `origin` seconds into every member.
 """
 
 import sqlite3

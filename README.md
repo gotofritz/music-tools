@@ -57,7 +57,7 @@ player, which checks it as you type, or run one with `practice loop`. It
 replaced the `loop` command and its YAML drills.
 
 The two are heading towards being one thing: the exercise that is due *is* the
-tune the loop is built from. `docs/plans/00-practice-app.md` is the map.
+tune the loop is built from.
 
 There is also **`rearrange`**, an older generator driven by a nested step DSL.
 It works, it is not being developed, and folding it into loop scripts is a job for
@@ -65,8 +65,8 @@ later.
 
 **If you are here to practise rather than to write code, read the
 [user guide](docs/user-guide.md).** It covers a practice session end to end,
-the speed notation and the schedule, then marking up a tune, writing the
-settings file, every kind of pattern, drills, and what the error messages mean.
+the speed notation and the schedule, then marking up a tune, writing
+loop scripts, drills, and what the error messages mean.
 
 Everything below is for developers.
 
@@ -75,6 +75,8 @@ Everything below is for developers.
 ## Developer guide
 
 ### Setup
+
+`make qa` also needs the OpenSpec command: `npm install -g @fission-ai/openspec@2.4.1`.
 
 Requires Python 3.14, [uv](https://docs.astral.sh/uv/) **0.11 or newer**,
 and `ffmpeg` on `PATH` (pydub shells out to it
@@ -144,17 +146,18 @@ Upgrading it means running that with a newer version, checking the page still
 works, and saying so in the commit.
 
 The [user guide](docs/user-guide.md) is the reference for the loop script
-language, drills included; `docs/initial-context.md` says how it is built.
+language, drills included.
 
 ### Workflow
 
 ```bash
 make setup      # install the dependencies from uv.lock
-make qa         # lint, types, tests — run this before opening a PR
+make qa         # lint, types, tests, scenarios — run this before opening a PR
 make test       # pytest; narrow it with ARGS="tests/test_cli.py -k name"
 make test-cov   # pytest, failing under 95% coverage, with a report in htmlcov/
 make lint       # ruff check + ruff format --check
 make typecheck  # ty check
+make scenarios  # every scenario in openspec/specs has a test
 make db-dump    # back the practice database up to backups/practice.sql
 ```
 
@@ -179,30 +182,26 @@ music_tools/loop.py     Transcribe! markers read into a Score
 music_tools/domain/loopscript/  the loop script language: tokens, parse, compile
 music_tools/main.py     rearrange, plus config.py, generator.py, markers.py
 tests/                  conftest.py, fixtures, one suite per module
-docs/initial-context.md architecture, invariants and constraints
+AGENTS.md               architecture and the rules that are easy to break
+openspec/specs/         what the app does, one folder for each area
+openspec/changes/       what is proposed and not built yet
 docs/user-guide.md      for the player
-docs/plans/             the active plan, one document per phase
-docs/archive/           completed plans
+docs/archive/           the plans from before OpenSpec
 ```
 
-Two boundaries are load-bearing and are described in full in
-`docs/initial-context.md`: `domain/tempo.py` and `domain/scheduling.py` are
-pure, and **the clock and the rng are injected everywhere** — `cli.py` is the
-only module that calls `datetime.now()` or builds a `random.Random`. Tests
+Two boundaries are load-bearing: `domain/tempo.py` and `domain/scheduling.py` are
+pure, and **the clock and the rng are injected everywhere** — `cli.py` and
+`web/deps.py` are the only modules that make them. Tests
 assert exact dates because of it, with no `freezegun` and no monkeypatched
 `random`.
 
-`docs/initial-context.md` explains how `loop` is put together and which
-behaviours are load-bearing. Read it before changing anything, and update it in
-the same PR as any change to the architecture, the boundaries or the core
-patterns.
+The rest are in the Architecture section of [AGENTS.md](AGENTS.md). Update it in the
+same PR as any change to the architecture, the boundaries or the core patterns.
 
 ### Testing
 
 TDD throughout — failing test, watch it fail, minimal green, refactor
-(`.claude/skills/tdd.md`). The one exception is the Phase 1 `loop` suite, which
-is **characterisation**: it pins behaviour that already existed so later
-refactors break loudly.
+(the `tdd` skill). A test names the scenario in `openspec/specs/` that it covers.
 
 Marker fixtures are hand-written text in `tests/fixtures/`, small enough to read
 in a diff. There are no binary fixtures: audio in tests comes from
@@ -213,24 +212,8 @@ Nothing macOS-only may run in CI.
 ### Conventions
 
 - Small, atomic commits; imperative present tense; subject ≤ 72 characters.
-- Branches are `feature/<name>` or `fix/<name>`.
+- Branches are `[<issue>-]<type>-<slug>`, e.g. `58-feature-loop-templates`.
 - Ruff is pinned to the `E`/`F`/`I` rules at line length 88, and `ty` is scoped
   away from the `rearrange` modules. Both are documented in `pyproject.toml`
   and are clean-ups of their own rather than silent suppressions.
 - `AGENTS.md` is the full set of rules, and `CLAUDE.md` points at it.
-
-### Where this is going
-
-`docs/plans/00-practice-app.md` replaced the practice spreadsheet with a local
-app, and grows the audio tooling into it. Phase 1 (a test suite, CI and an
-importable `loop.py`), Phase 2 (the domain, the database and the `practice`
-CLI), Phase 3 (`practice serve`: the browser app over the same domain
-functions, and the cutover) and Phase 4 (media on an exercise, and **start**
-replacing the running clock) are done — the history is imported, the
-spreadsheet is retired, and the importer that carried it over has been removed
-along with it. Phases 5 to 7 play the attached media in the browser —
-waveform, slow-down, pitch, and then a tune's 3–8 stems from one transport with
-a mixer strip — mark it up there, and rebuild the loop output from the markers,
-replacing Transcribe! piece by piece. Phase 11 made loops short scripts,
-written on the page or run with `practice loop`, and retired the `loop`
-command and its YAML.

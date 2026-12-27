@@ -80,7 +80,7 @@ select = ["E", "F", "I"]
 
 [tool.ty.src]
 # The rearrange half of the repo predates any type checking and is out of
-# scope for the practice app (docs/plans/00-practice-app.md, "Out of scope").
+# scope for the practice app.
 # Drop these exclusions when that code is unified with loop.py.
 exclude = [
     "music_tools/config.py",

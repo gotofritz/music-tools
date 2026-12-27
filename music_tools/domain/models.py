@@ -68,7 +68,7 @@ class MediaSource(BaseModel):
 
     `kind` says which of `path`, `url` and `body` is the one that means
     anything. `gain`, `pan`, `muted` and `offset_ms` are the mix state of a
-    track within its set; Phase 5b is what reads them.
+    track within its set, which the player and the loops read.
     """
 
     id: int
@@ -91,14 +91,14 @@ class LoopScript(BaseModel):
     """A practice loop, written as a script over one group's markers and tracks.
 
     `source` is the text exactly as typed; it may not compile, and is kept
-    anyway. docs/plans/11-loop-script.md.
+    anyway.
     """
 
     id: int
     group_id: int
     name: str
     source: str = ""
-    marker_path: str  # the Transcribe! export, until Phase 6 stores markers
+    marker_path: str  # the Transcribe! export its markers come from
     created_at: datetime
     updated_at: datetime
 

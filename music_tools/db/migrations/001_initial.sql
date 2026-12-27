@@ -1,6 +1,6 @@
 -- The practice schema: modules, exercises, and the day log.
 --
--- No `instrument` column, though the sketch in docs/plans/00-practice-app.md
+-- No `instrument` column, though the first sketch of the schema
 -- had one: one player, one instrument, and nothing would ever have read it.
 --
 -- Durations, subtotals and day totals are computed, never stored. The
