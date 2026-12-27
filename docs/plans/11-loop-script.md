@@ -1,7 +1,7 @@
 # Phase 11 — Loop scripts
 
-**Supersedes Phase 7 (`../archive/2026-12-27-0000-0000000-07-segments.md`) and
-the parked Phase 8 (`../archive/2026-12-27-0000-0000000-08-loop-editor.md`).** Depends on Phase 5b (one transport, a mixer,
+**Supersedes Phase 7 (`../archive/2026-12-27-0237-ff506ae-07-segments.md`) and
+the parked Phase 8 (`../archive/2026-12-27-0237-ff506ae-08-loop-editor.md`).** Depends on Phase 5b (one transport, a mixer,
 sample-locked tracks) and on the first three steps of Phase 6 (markers as rows,
 editable). Wishlist stage: direction now, red/green detail when each step
 starts. Not everything here is meant to be built at once; the steps are

@@ -323,8 +323,8 @@ steps as its phase starts, and is expected to bend on contact with reality.
 | 4 | Exercise media, and the log rework | `../archive/2026-08-17-1951-4f9262a-04-exercise-media.md` (done) | Start it and it is in the log, tune showing; done when done |
 | 5 | Playback | `../archive/2026-10-10-2032-ed876f9-05-playback.md` (done) | The tune plays in the page: waveform, playhead, speed, pitch — then 3–8 stems from one transport, with a mixer |
 | 6 | Markers | `06-markers.md` | Markers placed, edited, guessed, exported — no Transcribe! |
-| 7 | Segments | `../archive/2026-12-27-0000-0000000-07-segments.md` (superseded by 11) | `loop.py`'s output built by pointing, no YAML in sight |
-| 8 | Loop editor | `../archive/2026-12-27-0000-0000000-08-loop-editor.md` (superseded by 11) | The YAML grid editor, if it is ever missed |
+| 7 | Segments | `../archive/2026-12-27-0237-ff506ae-07-segments.md` (superseded by 11) | `loop.py`'s output built by pointing, no YAML in sight |
+| 8 | Loop editor | `../archive/2026-12-27-0237-ff506ae-08-loop-editor.md` (superseded by 11) | The YAML grid editor, if it is ever missed |
 | 11 | Loop scripts | `11-loop-script.md` | Loops written as short scripts over markers and tracks; the `loop` CLI retired |
 
 **Phase 1 — Foundations.** `loop.py` is a PEP 723 single-file script, so nothing
