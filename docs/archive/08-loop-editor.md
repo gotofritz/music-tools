@@ -1,5 +1,8 @@
 # The loop editor, inside the practice app
 
+> **Archived 2026-12-27, superseded by Phase 11 (`11-loop-script.md`).** Loops
+> are scripts, not a YAML grid; nothing here was built.
+
 > **Superseded by `11-loop-script.md` (2026-12-26).** Scripts replace both the
 > YAML and the grid; this document is kept for its history until Phase 11
 > lands, then archived.
