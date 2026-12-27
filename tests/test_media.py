@@ -596,6 +596,37 @@ def test_the_mix_stays_inside_what_a_mixer_can_mean(db, le_freak, audio_file):
         media.describe(db, source_id=track.id, gain=-1.0)
 
 
+def test_a_track_can_be_shifted_against_the_others(db, le_freak, audio_file):
+    track = media.attach(
+        db,
+        exercise_id=le_freak.id,
+        kind="file",
+        path=str(audio_file("bass.wav")),
+        now=NOW,
+    )
+
+    assert track.offset_ms == 0
+    later = media.describe(db, source_id=track.id, offset_ms=20)
+    earlier = media.describe(db, source_id=track.id, offset_ms=-35)
+
+    assert (later.offset_ms, earlier.offset_ms) == (20, -35)
+
+
+def test_a_shift_stays_within_a_few_seconds(db, le_freak, audio_file):
+    track = media.attach(
+        db,
+        exercise_id=le_freak.id,
+        kind="file",
+        path=str(audio_file("bass.wav")),
+        now=NOW,
+    )
+
+    with pytest.raises(media.BadMedia, match="shift"):
+        media.describe(db, source_id=track.id, offset_ms=media.MAX_OFFSET_MS + 1)
+    with pytest.raises(media.BadMedia, match="shift"):
+        media.describe(db, source_id=track.id, offset_ms=-media.MAX_OFFSET_MS - 1)
+
+
 def test_a_set_can_be_labelled_as_a_whole(db, le_freak, audio_file):
     track = media.attach(
         db,

@@ -442,6 +442,16 @@ framework, no Node. Five decisions are load-bearing:
   as the attachment list, which follows the strip and which the strip follows;
   solo is a view and is not stored. A card swapped off the page closes its
   context.
+- **A track can be shifted, and the lock still holds.** `offset_ms` on the
+  member (migration 006, ±`media.MAX_OFFSET_MS`) is the strip's **shift**,
+  saved through the same `PATCH /media/{id}`; the attachment list leaves it
+  alone. Positive is later. The transport starts a shifted source against the
+  same `when` at `offset - shift` into its own file, or late by the
+  difference when that is negative, so it is a fixed offset between sources
+  on the one clock. The tune's length is where the last track ends, shift
+  included, and the lane's wave is drawn where it plays. It is a property of
+  the recording, which is why it lives on the member and not on a loop
+  (`docs/plans/11-loop-script.md`).
 - **The JS has no suite.** There is no Node toolchain to run one; the Python
   side (routes, cache, renders, tempo write-back, markup) is tested and the
   player is checked by hand against the list in the plan.

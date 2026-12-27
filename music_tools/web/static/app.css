@@ -211,6 +211,21 @@ tr.active {
   height: 0.8rem;
 }
 
+/* No spinner: it ate the digits of a four-figure shift, and the arrow keys
+   nudge just the same. */
+.player.set .side .shift input {
+  width: 3.6em;
+  font-size: inherit;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.player.set .side .shift input::-webkit-inner-spin-button,
+.player.set .side .shift input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 .player.set canvas.wave,
 .player.set audio {
   grid-column: 2;

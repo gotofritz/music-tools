@@ -260,7 +260,7 @@ Each is red/green with the Python side tested and the JavaScript checked by
 hand, as Phase 5 does. Fixtures are a marker `.txt` and
 `AudioSegment.silent` / generated tones; no binary files.
 
-1. **Track offset.** `offset_ms` on the member, written through
+1. **Track offset** *(done)*. `offset_ms` on the member, written through
    `PATCH /media/{id}` like gain; the transport starts each track's source at
    `offset + offset_ms`; the mixer strip shows and edits it. Useful on its
    own — aligning stems by ear — before any script exists.

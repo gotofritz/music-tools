@@ -67,8 +67,8 @@ class MediaSource(BaseModel):
     """One attachment: a file, a YouTube URL, a score, or a line of text.
 
     `kind` says which of `path`, `url` and `body` is the one that means
-    anything. `gain`, `pan` and `muted` are the mix state of a track within its
-    set; Phase 5b is what reads them.
+    anything. `gain`, `pan`, `muted` and `offset_ms` are the mix state of a
+    track within its set; Phase 5b is what reads them.
     """
 
     id: int
@@ -83,6 +83,7 @@ class MediaSource(BaseModel):
     gain: float = 1.0
     pan: float = 0.0  # -1 left … +1 right
     muted: bool = False
+    offset_ms: int = 0  # positive plays later than the rest of the set
     added_at: datetime
 
 

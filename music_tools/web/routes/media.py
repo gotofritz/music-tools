@@ -253,9 +253,10 @@ def describe(
     gain: float | None = Form(None),
     pan: float | None = Form(None),
     muted: bool = Form(False),
+    offset_ms: int | None = Form(None),
     conn: sqlite3.Connection = Depends(get_conn),
 ) -> Response:
-    """Name a track, and set where it sits in the mix.
+    """Name a track, and set where it sits in the mix and in time.
 
     `muted` is a checkbox, so its absence is a real answer — unlike the two
     numbers, where absence means "leave it alone".
@@ -269,6 +270,7 @@ def describe(
             gain=gain,
             pan=pan,
             muted=muted,
+            offset_ms=offset_ms,
         )
     return fragment_or_redirect(request, _list(request, conn, source.exercise_id))
 

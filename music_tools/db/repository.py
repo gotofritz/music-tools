@@ -63,6 +63,7 @@ MEDIA_SOURCE_COLUMNS = (
     "gain",
     "pan",
     "muted",
+    "offset_ms",
     "added_at",
 )
 

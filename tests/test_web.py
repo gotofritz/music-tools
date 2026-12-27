@@ -3474,6 +3474,68 @@ def test_the_strip_saves_through_the_tracks_own_columns(client, conn, le_freak, 
     assert "media-players" not in response.text  # the audio plays on
 
 
+def test_each_lane_carries_its_shift_in_the_strip(client, conn, le_freak, stems):
+    media.describe(conn, source_id=stems[1].id, offset_ms=-12)
+    start(client, le_freak.id)
+
+    page = client.get("/").text
+    lane = page.split(f'data-id="{stems[1].id}"')[1].split('class="track"')[0]
+    side = lane.split('class="side"')[1].split("</div>")[0]
+
+    assert 'data-offset-ms="-12"' in lane
+    assert 'class="shift"' in side
+    assert 'value="-12" aria-label="shift in ms"' in side
+
+
+def test_a_lone_file_has_no_shift(client, conn, le_freak, loop_wav):
+    media.attach(
+        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
+    )
+    start(client, le_freak.id)
+
+    assert 'class="shift"' not in client.get("/").text
+
+
+def test_the_strip_saves_a_shift_and_leaves_the_rest(client, conn, le_freak, stems):
+    media.describe(conn, source_id=stems[0].id, gain=0.5)
+
+    response = client.patch(
+        f"/media/{stems[0].id}",
+        data={"gain": "0.5", "offset_ms": "25"},
+        headers=hx(**{"HX-Target": "now-media-list"}),
+    )
+
+    assert response.status_code == 200
+    saved = repo.get_media_source(conn, stems[0].id)
+    assert saved is not None
+    assert (saved.gain, saved.offset_ms) == (0.5, 25)
+
+
+def test_the_attachment_list_leaves_a_shift_alone(client, conn, le_freak, stems):
+    media.describe(conn, source_id=stems[0].id, offset_ms=25)
+
+    client.patch(
+        f"/media/{stems[0].id}",
+        data={"label": "bass", "gain": "1"},
+        headers=hx(**{"HX-Target": "now-media-list"}),
+    )
+
+    saved = repo.get_media_source(conn, stems[0].id)
+    assert saved is not None
+    assert saved.offset_ms == 25
+
+
+def test_a_shift_past_the_limit_is_refused(client, conn, le_freak, stems):
+    response = client.patch(
+        f"/media/{stems[0].id}",
+        data={"offset_ms": "99999"},
+        headers=hx(**{"HX-Target": "now-media-list"}),
+    )
+
+    assert response.status_code == 400
+    assert "shift" in response.text
+
+
 def row_target(exercise_id: int) -> dict[str, str]:
     return hx(**{"HX-Target": f"row-media-{exercise_id}"})
 

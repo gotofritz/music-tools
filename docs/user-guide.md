@@ -335,7 +335,10 @@ A set plays as one tune: one player with a lane per track, every track locked
 to the same clock. The waveforms are stacked with nothing between them; to
 the left of each are the track's name (hover over it to see a long one in
 full), **M** (mute), **S** (solo — with any track soloed you hear only the
-soloed ones) and its **gain**. Gain and mute are kept with the track,
+soloed ones), its **gain** and its **shift**: how many milliseconds later
+(+) or earlier (−) it plays than the others, for a stem that was bounced a
+little out. The arrow keys nudge it by 1 ms, shift-arrow by 10, and the wave
+moves with it as you hear it. Gain, mute and shift are kept with the track,
 so the mix is the same next time; solo is not. Loading a set takes a moment (the card counts the tracks in), and a set
 plays in mono, which is what keeps eight tracks from filling the browser's
 memory. Play a set to the end and the card says how closely the tracks agreed.

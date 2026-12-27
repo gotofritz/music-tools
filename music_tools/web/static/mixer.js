@@ -10,8 +10,8 @@
 // Speed and pitch are server renders (`/media/{id}/audio?speed=&semitones=`):
 // moving either fetches every track again and swaps the buffers in at the same
 // place in the tune. The slider is the exercise's speed, written back through
-// POST data-speed-url. Gain and mute are the track's own columns, written
-// through PATCH /media/{id}; solo is a view and is not stored.
+// POST data-speed-url. Gain, mute and shift are the track's own columns,
+// written through PATCH /media/{id}; solo is a view and is not stored.
 (function () {
   "use strict";
 
@@ -85,7 +85,8 @@
       lane.strip = {
         mute: lane.querySelector(".mute input"),
         solo: lane.querySelector(".solo input"),
-        gain: lane.querySelector(".gain input")
+        gain: lane.querySelector(".gain input"),
+        shift: lane.querySelector(".shift input")
       };
     });
 
@@ -105,8 +106,14 @@
     function mixOf(lane) {
       return {
         gain: parseFloat(lane.dataset.gain),
-        muted: lane.dataset.muted === "1"
+        muted: lane.dataset.muted === "1",
+        shift: shiftOf(lane)
       };
+    }
+
+    // The lane's shift in seconds; the page and the database say ms.
+    function shiftOf(lane) {
+      return (parseInt(lane.dataset.offsetMs, 10) || 0) / 1000;
     }
 
     function urlFor(lane) {
@@ -174,13 +181,16 @@
       var total = length();
       var at = position();
       lanes.forEach(function (lane) {
-        drawLane(lane.querySelector("canvas.wave"), lane.peaks, at, total);
+        drawLane(lane.querySelector("canvas.wave"), lane.peaks, at, total, lane);
       });
       if (axis) drawAxis(total);
       if (time) time.textContent = clock(at) + " / " + clock(Math.round(total));
     }
 
-    function drawLane(canvas, peaks, at, total) {
+    // A shifted lane's wave is drawn where it plays: moved right by its shift
+    // across the shared time axis, blank where the file has not started or
+    // has already ended.
+    function drawLane(canvas, peaks, at, total, lane) {
       var ratio = window.devicePixelRatio || 1;
       var width = canvas.clientWidth;
       var height = canvas.clientHeight || 80;
@@ -198,8 +208,12 @@
       }
 
       ctx.fillStyle = style.getPropertyValue("--wave") || style.color;
+      var shift = shiftOf(lane);
+      var own = lane.duration || total; // this file's length, from its peaks
       for (var x = 0; x < width; x++) {
-        var peak = peaks[Math.min(peaks.length - 1, Math.floor((x / width) * peaks.length))];
+        var t = (x / width) * total - shift; // tune time, in this file's seconds
+        if (t < 0 || !(own > 0) || t >= own) continue;
+        var peak = peaks[Math.min(peaks.length - 1, Math.floor((t / own) * peaks.length))];
         if (!peak) continue;
         var top = mid - peak[1] * mid;
         var bottom = mid - peak[0] * mid;
@@ -251,7 +265,8 @@
         })
         .then(function (body) {
           lane.peaks = body.peaks;
-          known = Math.max(known, body.duration);
+          lane.duration = body.duration;
+          known = Math.max(known, body.duration + shiftOf(lane));
           draw();
         })
         .catch(function () {
@@ -352,13 +367,31 @@
         if (transport) transport.setSolo(i, strip.solo.checked);
       });
       strip.gain.addEventListener("change", function () { save(lane); });
+      // Heard and drawn as it is typed or nudged; saved when it is let go of.
+      strip.shift.addEventListener("input", function () {
+        var ms = parseInt(strip.shift.value, 10);
+        if (isNaN(ms)) return;
+        lane.dataset.offsetMs = ms;
+        if (transport) transport.setShift(i, ms / 1000);
+        draw();
+      });
+      strip.shift.addEventListener("keydown", function (event) {
+        // Shift-arrow nudges by 10: the ms that are audible as a flam.
+        if (!event.shiftKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+        event.preventDefault();
+        var ms = (parseInt(strip.shift.value, 10) || 0) + (event.key === "ArrowUp" ? 10 : -10);
+        strip.shift.value = Math.max(strip.shift.min, Math.min(strip.shift.max, ms));
+        strip.shift.dispatchEvent(new Event("input"));
+        strip.shift.dispatchEvent(new Event("change"));
+      });
+      strip.shift.addEventListener("change", function () { save(lane); });
     });
 
     function save(lane) {
       var strip = lane.strip;
       lane.dataset.gain = strip.gain.value;
       lane.dataset.muted = strip.mute.checked ? "1" : "0";
-      var values = { gain: strip.gain.value };
+      var values = { gain: strip.gain.value, offset_ms: lane.dataset.offsetMs || "0" };
       if (strip.mute.checked) values.muted = "on";
       // On the running card the attachment list shows the same columns, so it
       // is redrawn from the answer; elsewhere the answer is not needed.
