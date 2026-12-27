@@ -87,6 +87,22 @@ class MediaSource(BaseModel):
     added_at: datetime
 
 
+class LoopScript(BaseModel):
+    """A practice loop, written as a script over one group's markers and tracks.
+
+    `source` is the text exactly as typed; it may not compile, and is kept
+    anyway. docs/plans/11-loop-script.md.
+    """
+
+    id: int
+    group_id: int
+    name: str
+    source: str = ""
+    marker_path: str  # the Transcribe! export, until Phase 6 stores markers
+    created_at: datetime
+    updated_at: datetime
+
+
 class PracticeDay(BaseModel):
     """A day of practice, bounded at 4am rather than midnight."""
 

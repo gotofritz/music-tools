@@ -280,12 +280,19 @@ hand, as Phase 5 does. Fixtures are a marker `.txt` and
    cache, keyed by the timeline's hash and the members' content hashes. A
    group of one is the first case; a set of two with one track at 0 the
    second.
-5. **Stored scripts and the editor.** `loop_script`, its routes, and the page:
+5. **Stored scripts and the editor** *(done, first cut)*. `loop_script`, its routes, and the page:
    a script list per group, reached from the card; the editor beside the
    mixer lanes; validate-as-you-type returning the error or the timeline,
    drawn as passes under the waveform with the total duration; **render**
    and the player switches to the result, downloadable. Clicking a marked
    span inserts its range at the cursor.
+
+   *As built:* the editor is a page of its own (`/loops/{id}`), reached from
+   a **loops** link on the card, not a panel beside the mixer lanes, and the
+   strip of passes is drawn under the script rather than under the waveform.
+   Markers are read from a Transcribe! `.txt` named on the loop
+   (`loop_script.marker_path`) until Phase 6 stores them on the group.
+   Clicking a span to insert it waits for markers on the waveform.
 6. **Loop variables and level lanes.** `repeat n in a..b:`, `{…}`, `each
    bar|beat|phrase:` lanes, empty ranges. The shrinking-beat example as the
    acceptance test.

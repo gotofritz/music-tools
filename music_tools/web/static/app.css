@@ -744,3 +744,65 @@ details.day > summary {
   display: inline-block;
   margin: 0 0.4rem 0 0;
 }
+
+/* The loop editor (docs/plans/11-loop-script.md): the script, what it
+   compiles to underneath, and a strip of its passes — sound dark, silence
+   light — each as wide as it is long. */
+.loop-form textarea {
+  display: block;
+  width: 100%;
+  max-width: 48rem;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.9rem;
+  tab-size: 4;
+  margin: 0.4rem 0;
+}
+
+.loop-strip {
+  display: flex;
+  max-width: 48rem;
+  height: 0.8rem;
+  gap: 1px;
+  margin: 0.3rem 0 0.8rem;
+}
+
+.loop-strip span {
+  flex-basis: 0;
+  min-width: 1px;
+}
+
+.loop-strip .sound {
+  background: var(--wave, #5b7a99);
+}
+
+.loop-strip .silent {
+  background: rgba(91, 122, 153, 0.2);
+}
+
+.loop-warnings {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.loop-render audio {
+  display: block;
+  margin-top: 0.4rem;
+}
+
+.loop-names dt {
+  font-weight: bold;
+  float: left;
+  width: 5rem;
+}
+
+.loop-names dd {
+  margin-left: 5rem;
+}
+
+.loop-help pre {
+  font-size: 0.85rem;
+}
+
+.delete-loop {
+  margin-top: 2rem;
+}

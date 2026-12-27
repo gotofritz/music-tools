@@ -1,0 +1,63 @@
+{# One loop's editor. The script is a plain form: save posts it, and the
+   rendered loop is a link. loop_editor.js checks the script as it is typed
+   and renders into the player below. docs/plans/11-loop-script.md. #}
+{% extends "base.html" %}
+{% block title %}{{ script.name }} — loop{% endblock %}
+{% block main %}
+<h1>{{ script.name }} <span class="muted">a loop of
+  <a href="/groups/{{ group.id }}/loops">{{ exercise.name if exercise else "this track set" }}</a></span></h1>
+<div class="loop-editor" data-check-url="/loops/{{ script.id }}/check"
+     data-save-url="/loops/{{ script.id }}" data-audio-url="/loops/{{ script.id }}/audio">
+  <form class="loop-form" action="/loops/{{ script.id }}" method="post">
+    <label>name <input type="text" name="name" value="{{ script.name }}" required></label>
+    <textarea name="source" rows="14" cols="72" spellcheck="false" autocomplete="off"
+              aria-label="loop script"
+              placeholder="[BAR2:BAR6] * 8">{{ script.source }}</textarea>
+    <button type="submit">save</button>
+  </form>
+  <div class="loop-check" aria-live="polite">
+    <p class="loop-problem problem"{% if not (check.problem or check.error) %} hidden{% endif %}>
+      {{- check.problem or (check.error.text if check.error else "") -}}</p>
+    <p class="loop-summary muted"{% if check.problem or check.error %} hidden{% endif %}>
+      {%- if check.passes %}{{ check.passes | length }} passes, {{ "%d:%02d" | format(check.duration // 60, check.duration % 60) }} before any speed change
+      {%- else %}Nothing to play yet{% endif %}</p>
+    <ul class="loop-warnings">
+      {% for warning in check.warnings %}<li>{{ warning }}</li>{% endfor %}
+    </ul>
+    <div class="loop-strip" aria-hidden="true">
+      {% for one in check.passes[:400] %}<span class="{{ "silent" if one.silent else "sound" }}"
+        style="flex-grow: {{ "%g" | format(one.length) }}"></span>{% endfor %}
+    </div>
+  </div>
+  <div class="loop-render">
+    <a class="render" href="/loops/{{ script.id }}/audio" download="{{ script.name }}.wav">render</a>
+    <span class="loop-status muted"></span>
+    <audio controls hidden></audio>
+  </div>
+  <dl class="loop-names">
+    <dt>tracks</dt>
+    <dd>{% for track in check.tracks %}<code>{{ track }}</code> or <code>t{{ loop.index }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+    {% if check.bars %}<dt>bars</dt><dd><code>{{ check.bars }}</code>, and a beat as <code>BAR2.B3</code></dd>{% endif %}
+    {% if check.cues %}<dt>cues</dt><dd>{% for cue in check.cues %}<code>{{ cue }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+    <dt>markers</dt><dd class="muted">{{ script.marker_path }}</dd>
+  </dl>
+  <details class="loop-help">
+    <summary>how to write one</summary>
+<pre>[BAR2:BAR6] * 8          bars 2 to 6, the end of bar 6 included, eight times
+[BAR2:BAR8] * 2m         as many whole passes as fill two minutes
+[BAR3] silent            bar 3's length of silence
+[BAR2:BAR8] bass=0       one pass without the bass (0–100, or -6dB)
+[BAR2:BAR8] solo drums   one pass with only the drums; mute works the same
+let verse = [BAR2:BAR8]  name a range, then: verse * 4
+repeat 8:                a block, indented under it, eight times
+    verse bass=100
+    verse bass=0
+speed 80%                at the top: the whole loop's speed (default: the row's)
+pitch -2                 at the top: semitones</pre>
+  </details>
+</div>
+<form class="delete-loop" action="/loops/{{ script.id }}/delete" method="post">
+  <button type="submit">delete this loop</button>
+</form>
+<script src="/static/loop_editor.js" defer></script>
+{% endblock %}

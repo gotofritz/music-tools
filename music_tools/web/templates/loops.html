@@ -1,0 +1,25 @@
+{# A track set's loops, and the form that starts one. docs/plans/11-loop-script.md. #}
+{% extends "base.html" %}
+{% block title %}loops — {{ exercise.name if exercise else "track set" }}{% endblock %}
+{% block main %}
+<h1>Loops <span class="muted">{{ exercise.name if exercise else "" }}{% if group.label %} · {{ group.label }}{% endif %}</span></h1>
+{% if loops %}
+<ul class="loop-list">
+  {% for script in loops %}
+  <li><a href="/loops/{{ script.id }}">{{ script.name }}</a>
+    <span class="muted">{{ script.source.splitlines() | length }} lines</span></li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="muted">No loops for this one yet.</p>
+{% endif %}
+<form class="new-loop" action="/groups/{{ group.id }}/loops" method="post">
+  <h2>New loop</h2>
+  <label>name <input type="text" name="name" required placeholder="verse, the turnaround"></label>
+  <label>markers <input type="text" name="marker_path" required size="60"
+    placeholder="the Transcribe! .txt export, as an absolute path"></label>
+  <p class="muted">The marker file names the bars, beats and cues a script can use,
+    with the same timestamps as the audio. It must be inside {{ media_roots() | map("string") | join(" or ") }}.</p>
+  <button type="submit">create</button>
+</form>
+{% endblock %}

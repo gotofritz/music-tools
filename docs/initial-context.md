@@ -732,6 +732,17 @@ of clips do not drift, and the result is a `render.cached` entry keyed by
 every member's content and mix plus the clips — the render cache's one
 multi-file key. `origin` is where score 0.0 falls in the files.
 
+Stored loops are `loop_script` rows (migration 007) on a media group:
+`domain/loops.py` keeps them, `check`s a script for the editor (never
+raising: a script error or a missing file is the answer) and `render`s the
+saved one, filling in the exercise's own speed when the script has none.
+Until Phase 6 a loop names a Transcribe! export; its timestamps are the
+files' own, so `origin` is the first marker's. `routes/loops.py` serves
+`/groups/{id}/loops`, the editor at `/loops/{id}` (a plain form; save is a
+POST), `POST /loops/{id}/check` as JSON for `static/loop_editor.js`, and
+`GET /loops/{id}/audio` — 422 for a script error, 409 for a missing file.
+A track is called by its label, or its file's stem.
+
 It reuses `Score` for the bars, beats and cues, but none of `Score`'s
 addressing: `address`/`resolve` keep the CLI's exclusive ends for as long as
 the CLI exists.

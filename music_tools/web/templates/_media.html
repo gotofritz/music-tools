@@ -81,6 +81,10 @@
       </label>
     </div>
   </div>
+  {% if card.group %}
+  <p class="loops-link"><a href="/groups/{{ card.group.id }}/loops">loops</a>
+    <span class="muted">— practice loops written as scripts over this tune's markers</span></p>
+  {% endif %}
   {% else %}
   {# One grid per set: the names are a column and the players are a column, so
      they line up whatever the names' lengths. #}
