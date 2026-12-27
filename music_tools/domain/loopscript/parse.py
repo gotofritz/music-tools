@@ -388,6 +388,13 @@ class _Parser:
         token = self.token
         following = self.tokens[self.at + 1]
         opens = following.kind == "PUNCT" and following.text == ":"
+        if token.kind == "NAME" and following.text == "=":
+            value = self.tokens[self.at + 2]
+            raise self.fail(
+                f"{token.text}={value.text} is for the whole passage, so it goes on"
+                " the passage's own line, after the range. An indented line sets"
+                " one track over part of it, like: bass: [BAR2]=0"
+            )
         if token.kind != "NAME" or not (opens or following.text.lower() == "each"):
             raise self.fail(
                 "a line indented under a passage sets one track's levels,"

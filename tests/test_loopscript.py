@@ -456,6 +456,14 @@ def test_a_beat_label_names_that_beat(score):
 # Loop variables and level lanes (step 6)
 
 
+def test_a_whole_passage_level_indented_says_where_it_goes(run):
+    assert error(run, "[BAR1] bass=0\n    drums=100") == (
+        "line 2, column 5: drums=100 is for the whole passage, so it goes on the"
+        " passage's own line, after the range. An indented line sets one track"
+        " over part of it, like: bass: [BAR2]=0"
+    )
+
+
 def test_a_loop_variable_counts_through_its_range(run):
     timeline = run("repeat n in 1..3:\n    [BAR{n}]\n")
 
