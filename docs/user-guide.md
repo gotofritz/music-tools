@@ -365,6 +365,20 @@ speed 80%                at the top: the whole loop's speed
 pitch -2                 at the top: semitones
 ```
 
+Two more shapes, for loops that change as they go:
+
+```
+repeat n in 1..4:              n is 1, then 2, 3, 4; {…} works it out in a name
+    [BAR{n}:BAR{n+3}]          bars 1–4, then 2–5, 3–6, 4–7
+repeat n in 1..4:
+    [BAR2:BAR8] drums=100      a line indented under a passage is one
+        bass each bar: [B1:B{5-n}]=100  [B{6-n}:B4]=0   track's levels
+```
+
+The second plays the bass on all four beats of every bar the first time, then
+beats 1–3, then 1–2, then beat 1 alone. Without `each bar`, an indented line's
+ranges are ordinary bars and beats inside the passage: `bass: [BAR4]=0`.
+
 A track is called by its name in the set, or `t1`, `t2`… in order. A track
 the script does not mention plays as the mixer has it. With no `speed` line
 the loop plays at the row's speed. Anything wrong is shown under the text

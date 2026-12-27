@@ -293,9 +293,16 @@ hand, as Phase 5 does. Fixtures are a marker `.txt` and
    Markers are read from a Transcribe! `.txt` named on the loop
    (`loop_script.marker_path`) until Phase 6 stores them on the group.
    Clicking a span to insert it waits for markers on the waveform.
-6. **Loop variables and level lanes.** `repeat n in a..b:`, `{…}`, `each
+6. **Loop variables and level lanes** *(done; `each bar` only)*. `repeat n in a..b:`, `{…}`, `each
    bar|beat|phrase:` lanes, empty ranges. The shrinking-beat example as the
    acceptance test.
+
+   *As built:* a passage with lanes is split into contiguous clips wherever a
+   level changes, the first marked `opens_pass`, so the renderer's 5 ms ramps
+   fall exactly on the level changes and the page still counts passes.
+   `each beat` and `each phrase` wait for off beats and phrases (step 2); in
+   `each bar`, `[B5:B4]` is empty before it is checked for a fifth beat, so
+   arithmetic can run a range off the end on purpose.
 7. **Parity with the CLI, then its retirement.** Every pattern kind and drill
    step the CLI has (`bars`, `beats`, `markers`, `each`, `head`, `tail`,
    `build`, `widen`, `solo`) rewritten as a script, and each pair asserted to

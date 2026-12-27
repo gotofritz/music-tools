@@ -36,8 +36,9 @@
       problem.textContent = wrong || "";
       problem.hidden = !wrong;
       summary.hidden = !!wrong;
+      var passes = answer.passes.filter(function (one) { return one.opens; }).length;
       summary.textContent = answer.passes.length
-        ? answer.passes.length + " passes, " + clock(answer.duration) + " before any speed change"
+        ? passes + " passes, " + clock(answer.duration) + " before any speed change"
         : "Nothing to play yet";
       warnings.textContent = "";
       answer.warnings.forEach(function (warning) {
@@ -48,7 +49,7 @@
       strip.textContent = "";
       answer.passes.slice(0, 400).forEach(function (one) {
         var span = document.createElement("span");
-        span.className = one.silent ? "silent" : "sound";
+        span.className = (one.silent ? "silent" : "sound") + (one.opens ? "" : " continued");
         span.style.flexGrow = one.length;
         strip.appendChild(span);
       });

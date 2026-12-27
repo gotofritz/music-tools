@@ -7,12 +7,13 @@ whether BAR19 exists, or a track is called piano, is `compile`'s question.
     script    := header* statement*
     header    := 'speed' NUMBER | 'pitch' NUMBER | 'tracks' NAME (',' NAME)*
     statement := 'let' NAME '=' range
-               | 'repeat' count ':' NEWLINE INDENT statement+ DEDENT
-               | (range | NAME) word*
+               | 'repeat' (count | NAME 'in' NUMBER '..' NUMBER) ':' block
+               | (range | NAME) word* (NEWLINE INDENT lane+ DEDENT)?
     word      := '*' count | 'silent' | ('mute' | 'solo') NAME (',' NAME)*
                | NAME '=' level
+    lane      := NAME ('each' 'bar')? ':' (range '=' level)+
     range     := '[' address (':' address)? ']'
-    address   := NAME | STRING
+    address   := NAME | STRING     # a NAME may hold {…}: B{5-n}
 """
 
 from dataclasses import dataclass, field
@@ -99,11 +100,34 @@ Word = Level | Silent | Mute | Solo
 
 
 @dataclass(frozen=True)
+class Segment:
+    """One range of a lane, and the level the track plays at over it."""
+
+    range: Range
+    value: float
+
+
+@dataclass(frozen=True)
+class Lane:
+    """An indented line under a passage: one track's levels over parts of it.
+
+    With `each` set to 'bar', its ranges are beats, relative to every bar of
+    the passage; without, they are absolute and must lie inside it.
+    """
+
+    track: str
+    each: str | None
+    segments: list[Segment]
+    where: Where
+
+
+@dataclass(frozen=True)
 class Passage:
     target: Range | RangeName
     words: list[Word]
     count: Count | None
     where: Where
+    lanes: list[Lane] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -114,8 +138,17 @@ class Let:
 
 
 @dataclass(frozen=True)
+class Variable:
+    """`repeat n in 1..4`: the name, and the values it takes, in order."""
+
+    name: str
+    values: list[int]
+    where: Where
+
+
+@dataclass(frozen=True)
 class Repeat:
-    count: Count
+    count: Count | Variable
     body: "list[Statement]"
     where: Where
 
@@ -251,15 +284,41 @@ class _Parser:
 
     def repeat(self, where: Where) -> Repeat:
         self.take()
-        count = self.count("repeat")
-        self.expect("PUNCT", ":", after=f"repeat {count.text}")
+        count: Count | Variable
+        if self.looking_at("NAME"):
+            count = self.variable()
+            said = f"repeat {count.name} in {count.values[0]}..{count.values[-1]}"
+        else:
+            count = self.count("repeat")
+            said = f"repeat {count.text}"
+        self.expect("PUNCT", ":", after=said)
         self.end_of_line()
         if not self.looking_at("INDENT"):
-            raise self.fail(f"repeat {count.text} needs an indented block under it")
+            raise self.fail(f"{said} needs an indented block under it")
         self.take()
         body = self.statements()
         self.take()  # the DEDENT that ended them
         return Repeat(count, body, where)
+
+    def variable(self) -> Variable:
+        token = self.take()
+        self.expect("NAME", "in", after=f"repeat {token.text}")
+        first = self.whole()
+        self.expect("PUNCT", "..", after=f"repeat {token.text} in {first}")
+        last = self.whole()
+        step = 1 if last >= first else -1
+        return Variable(
+            token.text,
+            list(range(first, last + step, step)),
+            Where(token.line, token.column),
+        )
+
+    def whole(self) -> int:
+        token = self.token
+        if token.kind != "NUMBER" or token.unit or token.value != int(token.value):
+            raise self.fail(f"a loop runs between whole numbers, not {token.text}")
+        self.take()
+        return int(token.value)
 
     def count(self, after: str) -> Count:
         token = self.token
@@ -317,11 +376,60 @@ class _Parser:
             else:
                 raise self.fail(f"unexpected {token.text!r}")
         self.take()
-        return Passage(target, words, count, where)
+        lanes: list[Lane] = []
+        if self.looking_at("INDENT"):
+            self.take()
+            while not self.looking_at("DEDENT"):
+                lanes.append(self.lane())
+            self.take()
+        return Passage(target, words, count, where, lanes)
+
+    def lane(self) -> Lane:
+        token = self.token
+        following = self.tokens[self.at + 1]
+        opens = following.kind == "PUNCT" and following.text == ":"
+        if token.kind == "NAME" and following.text == "=":
+            value = self.tokens[self.at + 2]
+            raise self.fail(
+                f"{token.text}={value.text} is for the whole passage, so it goes on"
+                " the passage's own line, after the range. An indented line sets"
+                " one track over part of it, like: bass: [BAR2]=0"
+            )
+        if token.kind != "NAME" or not (opens or following.text.lower() == "each"):
+            raise self.fail(
+                "a line indented under a passage sets one track's levels,"
+                " like: bass: [BAR2]=0"
+            )
+        self.take()
+        each = None
+        if self.looking_at("NAME", "each"):
+            self.take()
+            kind = self.token
+            if not self.looking_at("NAME", "bar"):
+                raise self.fail(
+                    "each bar is the only one so far; phrases and beats need"
+                    " markers the score does not have yet"
+                )
+            self.take()
+            each = kind.text.lower()
+        self.expect("PUNCT", ":", after=token.text)
+        segments: list[Segment] = []
+        while not self.looking_at("NEWLINE"):
+            found = self.range()
+            self.expect("PUNCT", "=", after=found.text)
+            segments.append(Segment(found, self.level_value()))
+        if not segments:
+            raise self.fail("expected a range and its level, like [BAR2]=0")
+        self.take()
+        return Lane(token.text, each, segments, Where(token.line, token.column))
 
     def level(self) -> Level:
         name = self.take()
         self.expect("PUNCT", "=", after=name.text)
+        return Level(name.text, self.level_value(), Where(name.line, name.column))
+
+    def level_value(self) -> float:
+        """A level as a fraction: 0–100 as a percentage, or decibels at or below 0."""
         token = self.token
         if token.kind != "NUMBER" or token.unit not in ("", "%", "dB"):
             raise self.fail("expected a level, like 100 or -6dB")
@@ -329,12 +437,10 @@ class _Parser:
         if token.unit == "dB":
             if token.value > 0:
                 raise self.fail(f"a level in dB is 0 or below, not {token.text}", token)
-            value = 10 ** (token.value / 20)
-        else:
-            if not 0 <= token.value <= 100:
-                raise self.fail(f"a level runs from 0 to 100, not {token.text}", token)
-            value = token.value / 100
-        return Level(name.text, value, Where(name.line, name.column))
+            return 10 ** (token.value / 20)
+        if not 0 <= token.value <= 100:
+            raise self.fail(f"a level runs from 0 to 100, not {token.text}", token)
+        return token.value / 100
 
     def range(self) -> Range:
         opening = self.expect("PUNCT", "[")

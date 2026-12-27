@@ -17,6 +17,9 @@ class Clip:
     start: float
     end: float
     levels: tuple[float | None, ...]
+    #: False for a clip that continues a pass split by a level lane, so the
+    #: page can count passes rather than pieces.
+    opens_pass: bool = True
 
     @property
     def length(self) -> float:

@@ -779,6 +779,11 @@ details.day > summary {
   background: rgba(91, 122, 153, 0.2);
 }
 
+/* A piece a level lane split off a pass joins the one before it: no gap. */
+.loop-strip .continued {
+  margin-left: -1px;
+}
+
 .loop-warnings {
   margin: 0;
   font-size: 0.85rem;
