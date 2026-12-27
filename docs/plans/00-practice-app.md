@@ -307,7 +307,7 @@ and sequences hang off the group, never off a member.
 ## Phases
 
 Each phase leaves a working app and is worth stopping at. TDD throughout
-(`.claude/skills/tdd.md`): failing test, watch it fail, minimal green, refactor.
+(`.agents/skills/tdd/SKILL.md`): failing test, watch it fail, minimal green, refactor.
 Each has its own document with the steps; this is the map, not the territory.
 
 Phases 1–3 are done. Phases 4–7 are a direction rather than a promise — a

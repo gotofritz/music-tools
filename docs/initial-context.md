@@ -1,8 +1,8 @@
 # Initial context
 
-Architecture, boundaries and constraints. Read this before changing anything;
-update it in the same PR as any change to the architecture, the boundaries or
-the core patterns (`AGENTS.md`).
+Architecture, boundaries and constraints. Read the section about what you are
+changing; update it in the same PR as any change to the architecture, the
+boundaries or the core patterns. The short version is in `AGENTS.md`.
 
 Describing the repo as it stands at the end of Phase 5 of
 `docs/plans/00-practice-app.md` plus Phase 10 (`docs/plans/10-today-panel.md`),
@@ -785,7 +785,7 @@ addressing.
 `make qa` runs lint, types and tests. The Phase 1 suite is
 **characterisation** — it pinned `loop` behaviour that already existed so later
 refactors break loudly. Everything from Phase 2 on is red-first
-(`.claude/skills/tdd.md`): a failing test, watched failing, then the minimal
+(`.agents/skills/tdd/SKILL.md`): a failing test, watched failing, then the minimal
 green.
 
 Fixtures are hand-written text, small enough to read in a diff: marker exports
