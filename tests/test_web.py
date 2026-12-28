@@ -70,11 +70,6 @@ def start(client, exercise_id: int, **headers: str):
     return client.post(f"/exercises/{exercise_id}/start", headers=hx(**headers))
 
 
-def stop(client, exercise_id: int, **headers: str):
-    """Finished with it: the click a module row's stop button sends."""
-    return client.post(f"/exercises/{exercise_id}/stop", headers=hx(**headers))
-
-
 def running(conn):
     """The entry being practised, straight out of the database."""
     day = repo.get_day(conn, TODAY)
@@ -168,8 +163,8 @@ def test_two_apps_do_not_share_a_database(tmp_path, le_freak, db_path):
     migrate(conn)
     conn.close()
 
-    assert "le freak" in TestClient(create_app(db_path)).get("/modules/songs").text
-    assert TestClient(create_app(other)).get("/modules/songs").status_code == 404
+    assert "SONGS" in TestClient(create_app(db_path)).get("/catalogue").text
+    assert "SONGS" not in TestClient(create_app(other)).get("/catalogue").text
 
 
 # --- Step 2: today ----------------------------------------------------------
@@ -182,7 +177,7 @@ def test_with_nothing_running_there_are_no_entries_and_no_clock_to_stop(client):
 
 
 def test_starting_an_exercise_logs_it_straight_away(client, conn, le_freak):
-    response = start(client, le_freak.id, referer="http://localhost/modules/songs")
+    response = start(client, le_freak.id, referer="http://localhost/")
 
     assert response.status_code == 200
     entry = running(conn)
@@ -278,58 +273,7 @@ def test_the_running_entry_counts_up_to_now(client, conn, sample_block):
     assert "00:20" in page  # 22:27 to the pinned 22:47
 
 
-# @openspec today-page#queues-are-elsewhere
-def test_the_nav_names_every_module(client, songs, slap):
-    page = client.get("/").text
-
-    assert 'href="/modules/songs"' in page
-    assert 'href="/modules/slap"' in page
-
-
 # --- Step 3: a module view --------------------------------------------------
-
-
-# @openspec module-page#due-first
-def test_a_module_lists_its_queue_due_first(client, songs, le_freak, espresso):
-    page = client.get("/modules/songs").text
-
-    assert page.index("le freak") < page.index("espresso")
-    assert "SONGS" in page
-    assert "x8" in page  # the count
-    assert "2026-07-01" in page  # the due date
-    assert "overdue" in page  # and that it is one
-
-
-# @openspec module-page#no-target
-def test_speed_reads_as_bpm_when_there_is_a_target_and_verbatim_when_not(
-    client, songs, le_freak, conn
-):
-    repo.create_exercise(conn, module_id=songs.id, name="jeje", speed="fastish")
-
-    page = client.get("/modules/songs").text
-
-    assert "87.8 BPM (66%)" in page
-    assert "fastish" in page
-
-
-# @openspec module-page#no-target
-def test_a_row_with_no_target_is_flagged(client, songs, le_freak, espresso):
-    page = client.get("/modules/songs").text
-    row = page[page.index('id="exercise-%d"' % espresso.id) :]
-
-    assert "no target" in row[: row.index("</tr>")]
-
-
-# @openspec module-page#unknown-module
-def test_an_unknown_module_is_404(client):
-    assert client.get("/modules/nope").status_code == 404
-
-
-# @openspec module-page#due-first
-def test_an_archived_row_is_not_in_the_queue(client, conn, songs, le_freak):
-    repo.update_exercise(conn, le_freak.id, archived_at=NOW)
-
-    assert "le freak" not in client.get("/modules/songs").text
 
 
 # --- Step 4: done, in one click ---------------------------------------------
@@ -365,20 +309,6 @@ def test_done_answers_with_the_log_and_swaps_the_totals_out_of_band(
     assert '<section id="day-log"' in response.text
     assert '<section id="day-totals" hx-swap-oob="true"' in response.text
     assert 'id="clock"' not in response.text  # the clock is gone, card and all
-
-
-def test_done_from_a_module_page_answers_with_the_row(client, conn, le_freak, songs):
-    start(client, le_freak.id)
-
-    response = client.post(
-        f"/entries/{running(conn).id}/done",
-        headers=hx(referer=f"http://localhost/modules/{songs.slug}"),
-    )
-
-    assert f'id="exercise-{le_freak.id}"' in response.text
-    assert "start" in response.text  # finished, so the row offers a start again
-    assert '<section id="day-log"' not in response.text
-    assert '<section id="day-totals" hx-swap-oob="true"' in response.text
 
 
 def test_hold_leaves_the_front_of_the_queue_where_it_is(
@@ -471,7 +401,7 @@ def test_discarding_an_unknown_entry_is_404(client):
 # --- Step 5: editing in place -----------------------------------------------
 
 
-# @openspec module-page#speed-changed
+# @openspec catalogue#speed-changed
 def test_editing_the_speed_stores_it_verbatim_and_re_renders_the_row(
     client, conn, le_freak
 ):
@@ -529,7 +459,7 @@ def test_editing_an_unknown_row_is_404(client):
     assert client.patch("/exercises/404", data={"speed": "90"}).status_code == 404
 
 
-# @openspec module-page#name-taken
+# @openspec catalogue#exercise-card#name-taken
 def test_a_name_that_is_already_taken_is_refused(client, conn, le_freak, espresso):
     response = client.patch(
         f"/exercises/{espresso.id}", data={"name": "le freak"}, headers=hx()
@@ -551,19 +481,6 @@ def test_a_refused_write_is_logged_with_its_reason(client, caplog, le_freak):
     assert f"/exercises/{le_freak.id}" in caplog.text
     assert "400" in caplog.text
     assert "target BPM must be a positive number" in caplog.text
-
-
-def test_the_target_boxes_leave_checking_to_the_server(client, songs, le_freak):
-    """A `pattern` the box does not match makes HTMX drop the save, silently.
-
-    `120 ` or `92,5` never reached the server: no request, no log line, no
-    message on the page. The server already refuses a non-number with a
-    sentence the page shows, so the box sends whatever was typed.
-    """
-    page = client.get("/modules/songs").text
-
-    assert 'name="target_bpm"' in page
-    assert "pattern=" not in page
 
 
 def test_a_target_typed_with_spaces_round_it_is_saved(client, conn, le_freak):
@@ -600,7 +517,7 @@ def test_a_form_the_browser_will_not_send_says_why(client):
     assert "reportValidity" in script
 
 
-# @openspec module-page#while-typing
+# @openspec catalogue#while-typing
 def test_the_tempo_endpoint_resolves_what_is_being_typed(client, le_freak):
     response = client.get(f"/exercises/{le_freak.id}/tempo?written=123/2")
 
@@ -608,67 +525,13 @@ def test_the_tempo_endpoint_resolves_what_is_being_typed(client, le_freak):
     assert "246 BPM" in response.text
 
 
-# @openspec module-page#while-typing
+# @openspec catalogue#while-typing
 def test_the_tempo_endpoint_stays_quiet_on_half_typed_input(client, le_freak):
     """A keystroke, not a submission: nothing here is an error."""
     response = client.get(f"/exercises/{le_freak.id}/tempo?written=12%2F")
 
     assert response.status_code == 200
     assert "?" in response.text
-
-
-# @openspec module-page#add-and-archive-rows#added
-def test_adding_an_exercise_puts_it_in_the_module(client, conn, songs):
-    response = client.post(
-        "/exercises",
-        data={"module_id": str(songs.id), "name": "love me jeje", "speed": "70%"},
-        headers=hx(),
-    )
-
-    assert response.status_code == 200
-    added = repo.find_exercises(conn, "love me jeje")
-    assert [row.speed for row in added] == ["70%"]
-    assert "love me jeje" in response.text
-
-
-def test_adding_a_row_that_is_already_there_is_refused(client, songs, le_freak):
-    response = client.post(
-        "/exercises",
-        data={"module_id": str(songs.id), "name": "le freak"},
-        headers=hx(),
-    )
-
-    assert response.status_code == 409
-
-
-# @openspec module-page#add-and-archive-rows#added
-def test_a_new_row_is_due_straight_away(client, conn, songs):
-    """A row added mid-session is something to play now, not an undated one.
-
-    Everything that asks what is due — `practice next`, the due count on
-    `module list` — reads a date, so an undated row is invisible to all of
-    them. A row typed in during a session is due in that session.
-    """
-    client.post(
-        "/exercises",
-        data={"module_id": str(songs.id), "name": "love me jeje"},
-        headers=hx(),
-    )
-
-    added = repo.find_exercises(conn, "love me jeje")
-    assert [row.next_due for row in added] == [TODAY]
-    assert repo.exercises_due(conn, on=TODAY) == added
-
-
-def test_the_empty_boxes_on_a_row_say_what_they_are_for(client, songs, le_freak):
-    """A blank input in a table is a mystery; the label is only for readers."""
-    page = client.get("/modules/songs").text
-    row = page[page.index('id="exercise-%d"' % le_freak.id) :]
-    row = row[: row.index("</tr>")]
-
-    assert 'placeholder="80% or 96"' in row  # speed
-    assert 'placeholder="target BPM"' in row
-    assert 'placeholder="notes"' in row
 
 
 # --- the days before today, under today -------------------------------------
@@ -704,11 +567,11 @@ def test_today_shows_the_days_before_it_newest_first(client, earlier_days):
 
 # @openspec today-page#queues-are-elsewhere
 def test_today_no_longer_lists_what_is_due(client, le_freak):
-    """The queue belongs to the module pages; today is the log."""
+    """The queue belongs to the catalogue; today is the log."""
     page = client.get("/").text
 
     assert "le freak" not in page
-    assert 'href="/modules/songs"' in page  # still one click away
+    assert 'href="/catalogue"' in page  # still one click away
 
 
 # @openspec today-page#load-more
@@ -894,7 +757,7 @@ def test_a_picker_for_an_unknown_or_archived_module_is_404(client, conn, songs):
 # --- START opens a slot, a stop is a start ----------
 
 
-# @openspec today-page#start#pressed
+# @openspec today-page#start-then-a-row#pressed
 def test_with_nothing_running_start_opens_an_unassigned_line(
     client, conn, songs, le_freak
 ):
@@ -914,27 +777,6 @@ def test_with_nothing_running_start_opens_an_unassigned_line(
     assert running(conn) is None  # drawing the button writes nothing
 
 
-# @openspec today-page#then-stop-on-a-row
-def test_start_then_a_stop_on_a_module_row_makes_the_line_that_rows(
-    client, conn, songs, le_freak
-):
-    client.post("/entries", headers=hx(referer="http://localhost/"))
-    later = NOW.replace(minute=59)
-    client.app.dependency_overrides[get_now] = lambda: later
-
-    client.post(
-        f"/exercises/{le_freak.id}/stop",
-        data={"algorithm": "normal"},
-        headers=hx(referer="http://localhost/modules/songs"),
-    )
-
-    day = repo.get_day(conn, TODAY)
-    assert day is not None
-    [entry] = repo.entries_for_day(conn, day.id)
-    assert (entry.exercise_id, entry.description) == (le_freak.id, "le freak")
-    assert (entry.started_at, entry.ended_at) == (NOW, later)
-
-
 def test_the_picker_has_no_button_of_its_own_for_the_clock(client, songs):
     """START is the clock; a second button for it was one click too many."""
     page = client.get("/picker", headers=hx()).text
@@ -943,7 +785,7 @@ def test_the_picker_has_no_button_of_its_own_for_the_clock(client, songs):
     assert "just start" not in page
 
 
-# @openspec today-page#start#pressed
+# @openspec today-page#start-then-a-row#pressed
 def test_start_opens_an_untitled_practice_line_with_the_picker_under_it(
     client, conn, songs
 ):
@@ -971,6 +813,7 @@ def test_a_running_row_has_no_picker_under_it(client, conn, songs, le_freak):
 
 
 # @openspec today-page#row-picked
+# @openspec today-page#then-a-row-picked
 def test_picking_a_row_under_the_slot_makes_the_line_that_rows(
     client, conn, songs, le_freak
 ):
@@ -988,7 +831,7 @@ def test_picking_a_row_under_the_slot_makes_the_line_that_rows(
     assert 'id="picker"' not in response.text
 
 
-# @openspec today-page#start#pressed
+# @openspec today-page#start-then-a-row#pressed
 def test_start_closes_whatever_was_running(client, conn, songs, le_freak):
     start(client, le_freak.id)
 
@@ -1023,6 +866,7 @@ def test_the_picker_without_htmx_is_a_page_of_its_own(client, songs, le_freak):
 
 
 # @openspec today-page#row-picked
+# @openspec today-page#then-a-row-picked
 def test_starting_a_row_from_the_picker_shows_it_running_with_no_picker(
     client, conn, songs, le_freak
 ):
@@ -1093,16 +937,6 @@ def test_discard_lands_on_the_picker_too(client, conn, songs, le_freak):
     assert running(conn) is None
 
 
-def test_a_stop_from_a_module_page_does_not_draw_a_picker(
-    client, conn, songs, le_freak
-):
-    start(client, le_freak.id)
-
-    response = stop(client, le_freak.id, referer="http://localhost/modules/songs")
-
-    assert 'id="picker"' not in response.text
-
-
 # --- the current exercise, editable in place ---------------------
 
 
@@ -1159,19 +993,6 @@ def test_an_edit_aimed_at_the_card_answers_with_the_card_cells_only(
     after = repo.get_exercise(conn, le_freak.id)
     assert after is not None
     assert (after.notes, after.speed) == ("watch the thumb", "70%")
-
-
-def test_an_edit_aimed_at_the_tabs_row_still_answers_with_the_row(
-    client, songs, le_freak
-):
-    response = client.patch(
-        f"/exercises/{le_freak.id}",
-        data={"speed": "70%"},
-        headers=hx(**{"HX-Target": f"exercise-{le_freak.id}"}),
-    )
-
-    assert f'<tr id="exercise-{le_freak.id}"' in response.text
-    assert 'id="now-exercise"' not in response.text
 
 
 def test_a_refused_edit_in_the_card_is_a_message_not_a_redraw(
@@ -1308,19 +1129,11 @@ def test_a_refused_attach_from_the_card_is_a_message(
 # --- the tabs read as configuration -------------------------------
 
 
-def test_a_module_page_says_where_a_session_is_run(client, songs, le_freak):
-    page = client.get("/modules/songs").text
-
-    assert 'class="config-note muted"' in page
-    assert 'href="/"' in page[page.index('class="config-note muted"') :][:300]
-    assert "start" in page and "stop" in page  # still useful, still there
-
-
 # --- the site icon -------------------------------------------------------------------
 
 
 def test_every_page_links_the_svg_favicon_and_the_app_serves_it(client, songs):
-    for url in ("/", "/modules/songs"):
+    for url in ("/", "/catalogue"):
         assert (
             '<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">'
             in client.get(url).text
@@ -1887,55 +1700,6 @@ def test_removing_a_line_that_is_not_there_is_404(client):
 # --- taking a row out of a module -------------------------------------------
 
 
-# @openspec module-page#archived
-def test_a_row_can_be_archived_from_its_module(client, conn, songs, le_freak):
-    response = client.post(f"/exercises/{le_freak.id}/archive", headers=hx())
-
-    assert response.status_code == 200
-    assert response.text.strip() == ""  # the row goes, and nothing replaces it
-    assert "le freak" not in client.get("/modules/songs").text
-
-
-# @openspec module-page#archived
-def test_archiving_a_row_keeps_the_log_it_appears_in(client, conn, le_freak):
-    start(client, le_freak.id)
-    client.post(f"/entries/{running(conn).id}/done", headers=hx())
-
-    client.post(f"/exercises/{le_freak.id}/archive", headers=hx())
-
-    day = repo.get_day(conn, TODAY)
-    assert day is not None
-    logged = [entry for entry in repo.entries_for_day(conn, day.id) if entry.ended_at]
-    assert [entry.description for entry in logged] == ["le freak"]
-    # archived, not deleted: the log still has a row to point at
-    after = repo.get_exercise(conn, le_freak.id)
-    assert after is not None
-    assert after.archived_at == NOW
-
-
-# @openspec module-page#archived
-def test_the_module_page_offers_the_button_and_asks_first(client, songs, le_freak):
-    page = client.get("/modules/songs").text
-
-    assert f'action="/exercises/{le_freak.id}/archive"' in page
-    assert "hx-confirm" in page  # one click from gone is one click too few
-
-
-def test_archiving_a_row_that_is_not_there_is_404(client):
-    assert client.post("/exercises/404/archive", headers=hx()).status_code == 404
-
-
-def test_archiving_without_htmx_goes_back_to_the_module(client, songs, le_freak):
-    response = client.post(
-        f"/exercises/{le_freak.id}/archive",
-        headers={"Referer": "http://testserver/modules/songs"},
-        follow_redirects=False,
-    )
-
-    assert response.status_code == 303
-    assert response.headers["location"] == "/modules/songs"
-
-
 # --- the material on the card -----------------------------------------------
 
 
@@ -2182,148 +1946,6 @@ def test_the_file_route_is_404_for_media_that_is_not_there(client):
     assert client.get("/media/404/file").status_code == 404
 
 
-# @openspec module-page#stop
-def test_a_module_row_offers_start_and_stop_whatever_is_running(
-    client, conn, songs, le_freak
-):
-    page = client.get("/modules/songs").text
-    assert f'action="/exercises/{le_freak.id}/start"' in page
-    assert f'action="/exercises/{le_freak.id}/stop"' in page
-
-    start(client, le_freak.id)
-
-    page = client.get("/modules/songs").text
-    # both buttons stay put; the row that is running also offers a discard
-    assert f'action="/exercises/{le_freak.id}/start"' in page
-    assert f'action="/exercises/{le_freak.id}/stop"' in page
-    assert f'action="/entries/{running(conn).id}/discard"' in page
-
-
-# @openspec module-page#stop
-def test_stop_finishes_the_row_that_is_running(client, conn, le_freak, songs):
-    start(client, le_freak.id)
-
-    response = stop(
-        client, le_freak.id, referer=f"http://localhost/modules/{songs.slug}"
-    )
-
-    assert response.status_code == 200
-    assert f'id="exercise-{le_freak.id}"' in response.text
-    after = repo.get_exercise(conn, le_freak.id)
-    assert after is not None
-    assert after.practiced_count == 9
-    assert running(conn) is None
-
-
-# @openspec module-page#stop
-def test_stopping_a_row_re_sorts_the_queue_it_came_from(
-    client, conn, songs, le_freak, espresso
-):
-    # le freak is the overdue one, espresso is due on the 20th; stopping le
-    # freak schedules it past espresso, so the two swap places
-    start(client, le_freak.id)
-
-    response = stop(
-        client, le_freak.id, referer=f"http://localhost/modules/{songs.slug}"
-    )
-
-    assert 'id="queue"' in response.text  # the whole queue, not the row alone
-    assert response.text.index(f'id="exercise-{espresso.id}"') < response.text.index(
-        f'id="exercise-{le_freak.id}"'
-    )
-
-
-def test_done_from_a_module_page_re_sorts_the_queue_too(
-    client, conn, songs, le_freak, espresso
-):
-    start(client, le_freak.id)
-
-    response = client.post(
-        f"/entries/{running(conn).id}/done",
-        headers=hx(referer=f"http://localhost/modules/{songs.slug}"),
-    )
-
-    assert response.text.index(f'id="exercise-{espresso.id}"') < response.text.index(
-        f'id="exercise-{le_freak.id}"'
-    )
-
-
-# @openspec module-page#stop
-def test_stop_takes_the_algorithm_the_row_chose(client, conn, le_freak, espresso):
-    start(client, le_freak.id)
-
-    client.post(
-        f"/exercises/{le_freak.id}/stop", data={"algorithm": "rotate"}, headers=hx()
-    )
-
-    after = repo.get_exercise(conn, le_freak.id)
-    assert after is not None
-    assert after.next_due == espresso.next_due  # the back of the queue, jitter aside
-
-
-# @openspec module-page#stop-on-another-row
-def test_stop_on_a_row_that_is_not_the_running_one_changes_nothing(
-    client, conn, le_freak, espresso
-):
-    start(client, le_freak.id)
-
-    response = stop(client, espresso.id)
-
-    assert response.status_code == 200
-    assert running(conn).description == "le freak"  # still playing
-    after = repo.get_exercise(conn, espresso.id)
-    assert after is not None
-    assert after.practiced_count == 2
-
-
-def test_stop_with_nothing_running_changes_nothing(client, conn, le_freak):
-    response = stop(client, le_freak.id)
-
-    assert response.status_code == 200
-    assert repo.list_days(conn) == []
-    after = repo.get_exercise(conn, le_freak.id)
-    assert after is not None
-    assert after.practiced_count == 8
-
-
-def test_stop_with_nothing_running_logs_the_stretch_since_the_last_line(
-    client, conn, le_freak
-):
-    day = repo.create_day(conn, day=TODAY)
-    repo.create_entry(
-        conn,
-        day_id=day.id,
-        started_at=datetime(2026, 7, 5, 21, 50),
-        ended_at=datetime(2026, 7, 5, 22, 20),
-        description="warm-up",
-    )
-
-    response = stop(client, le_freak.id)
-
-    assert response.status_code == 200
-    after = repo.get_exercise(conn, le_freak.id)
-    assert after is not None
-    assert after.practiced_count == 9
-    logged = repo.entries_for_day(conn, day.id)[-1]
-    assert logged.description == "le freak"
-    assert logged.started_at == datetime(2026, 7, 5, 22, 20, 0, 1)
-    assert logged.ended_at == NOW
-
-
-def test_stop_on_an_exercise_that_is_not_there_is_404(client, conn):
-    assert client.post("/exercises/404/stop", headers=hx()).status_code == 404
-
-
-# @openspec browser-app#plain-form
-def test_stop_without_htmx_redirects_back_to_the_page(client, le_freak):
-    start(client, le_freak.id)
-
-    response = client.post(f"/exercises/{le_freak.id}/stop", follow_redirects=False)
-
-    assert response.status_code == 303
-    assert response.headers["location"] == "/"
-
-
 def test_starting_the_row_that_is_already_running_does_not_restart_it(
     client, conn, le_freak
 ):
@@ -2342,7 +1964,9 @@ def test_starting_the_row_that_is_already_running_does_not_restart_it(
 
 
 def test_the_attach_box_lists_the_roots_paths_are_confined_to(client, le_freak, roots):
-    page = client.get("/modules/songs").text
+    page = client.get(
+        f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}"
+    ).text
     box = page.split(f'<dialog id="media-add-{le_freak.id}"')[1].split("</dialog>")[0]
 
     assert str(roots) in box  # a path is typed in, so say where it may point
@@ -2484,7 +2108,9 @@ def test_a_refusal_without_htmx_is_a_page_rather_than_json(
 
 # @openspec browser-app#shown
 def test_the_page_carries_the_slot_a_refusal_lands_in(client, le_freak, roots):
-    page = client.get("/modules/songs").text
+    page = client.get(
+        f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}"
+    ).text
 
     assert 'id="problem"' in page
     # htmx throws a 4xx body away unless the page's own config says otherwise
@@ -2668,7 +2294,7 @@ def test_a_set_is_labelled_as_a_whole_from_the_page(client, conn, le_freak, loop
     assert media.exercise_media(conn, exercise_id=le_freak.id)[0].label == "stems"
 
 
-# @openspec module-page#listed
+# @openspec catalogue#media-on-the-card#listed
 def test_a_module_row_lists_its_media_in_place_of_a_link(
     client, conn, songs, le_freak, loop_wav
 ):
@@ -2681,11 +2307,13 @@ def test_a_module_row_lists_its_media_in_place_of_a_link(
         now=NOW,
     )
 
-    page = client.get("/modules/songs").text
-    row = page.split(f'id="exercise-{le_freak.id}"')[1].split("</tr>")[0]
+    page = client.get(
+        f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}"
+    ).text
+    row = page.split(f'id="row-media-{le_freak.id}"')[1].split("</section>")[0]
     shown = row.split("<dialog")[0]
 
-    assert f'id="row-media-{le_freak.id}"' in row
+    assert f'id="row-media-{le_freak.id}"' in page
     assert f'href="/exercises/{le_freak.id}/media"' not in row
     assert ">the loop<" in shown
     # the path is in the edit dialog, not on show
@@ -2702,198 +2330,22 @@ def test_attaching_without_htmx_redirects_back_to_the_module_page(
     response = client.post(
         f"/exercises/{le_freak.id}/media",
         data={"kind": "text", "body": "two octaves"},
-        headers={"Referer": "http://testserver/modules/songs"},
+        headers={"Referer": "http://testserver/catalogue"},
         follow_redirects=False,
     )
 
     assert response.status_code == 303
-    assert response.headers["location"] == "/modules/songs"
+    assert response.headers["location"] == "/catalogue"
 
 
 def test_there_is_no_separate_media_page_any_more(client, le_freak):
     assert client.get(f"/exercises/{le_freak.id}/media").status_code == 405
 
 
-# --- Moving rows between modules (#29) --------------------------------------
-
-
-def move(client, *, from_slug: str, module_id: int, exercise_ids: list[int], **headers):
-    """The click the move bar sends: the ticked rows, and where they go."""
-    return client.post(
-        f"/modules/{from_slug}/move",
-        data={
-            "module_id": str(module_id),
-            "exercise_id": [str(exercise_id) for exercise_id in exercise_ids],
-        },
-        headers=hx(**headers),
-    )
-
-
-# @openspec module-page#moved
-def test_ticked_rows_leave_the_queue_they_were_on(
-    client, conn, slap, songs, le_freak, espresso
-):
-    response = move(
-        client,
-        from_slug="songs",
-        module_id=slap.id,
-        exercise_ids=[le_freak.id, espresso.id],
-    )
-
-    assert response.status_code == 200
-    assert repo.exercises_due(conn, module_id=songs.id) == []
-    assert [row.name for row in repo.exercises_due(conn, module_id=slap.id)] == [
-        "le freak",
-        "espresso",
-    ]
-
-
-def test_the_answer_is_the_queue_the_rows_left(client, slap, songs, le_freak, espresso):
-    """A move takes rows off the page, so the fragment is the whole tbody."""
-    response = move(
-        client, from_slug="songs", module_id=slap.id, exercise_ids=[le_freak.id]
-    )
-
-    assert f'id="exercise-{espresso.id}"' in response.text
-    assert f'id="exercise-{le_freak.id}"' not in response.text
-
-
-def test_moving_one_row_is_one_ticked_box(client, conn, slap, songs, le_freak):
-    response = move(
-        client, from_slug="songs", module_id=slap.id, exercise_ids=[le_freak.id]
-    )
-
-    assert response.status_code == 200
-    assert [row.module_id for row in repo.find_exercises(conn, "le freak")] == [slap.id]
-
-
-def test_a_move_keeps_the_schedule_and_the_log(client, conn, slap, songs, le_freak):
-    start(client, le_freak.id)
-    stop(client, le_freak.id)
-    before = repo.get_exercise(conn, le_freak.id)
-    assert before is not None
-
-    move(client, from_slug="songs", module_id=slap.id, exercise_ids=[le_freak.id])
-
-    after = repo.get_exercise(conn, le_freak.id)
-    assert after is not None
-    assert (after.next_due, after.practiced_count) == (
-        before.next_due,
-        before.practiced_count,
-    )
-    day = repo.get_day(conn, TODAY)
-    assert day is not None
-    entries = repo.entries_for_day(conn, day.id)
-    assert [entry.log_group for entry in entries] == ["REPERTOIRE"]
-
-
-def test_ticking_nothing_moves_nothing(client, conn, slap, songs, le_freak):
-    response = move(client, from_slug="songs", module_id=slap.id, exercise_ids=[])
-
-    assert response.status_code == 200
-    assert [row.name for row in repo.exercises_due(conn, module_id=songs.id)] == [
-        "le freak"
-    ]
-
-
-# @openspec module-page#refused
-def test_a_name_the_target_already_uses_is_refused(client, conn, slap, songs, le_freak):
-    twin = repo.create_exercise(conn, module_id=slap.id, name="le freak")
-
-    response = move(
-        client, from_slug="songs", module_id=slap.id, exercise_ids=[le_freak.id]
-    )
-
-    assert response.status_code == 409
-    assert [row.module_id for row in repo.exercises_due(conn, module_id=songs.id)] == [
-        songs.id
-    ]
-    assert [row.id for row in repo.exercises_due(conn, module_id=slap.id)] == [twin.id]
-
-
-def test_moving_into_a_module_that_is_not_there_is_404(client, songs, le_freak):
-    response = move(
-        client, from_slug="songs", module_id=404, exercise_ids=[le_freak.id]
-    )
-
-    assert response.status_code == 404
-
-
-def test_moving_a_row_that_is_not_there_is_404(client, slap, songs):
-    assert (
-        move(
-            client, from_slug="songs", module_id=slap.id, exercise_ids=[404]
-        ).status_code
-        == 404
-    )
-
-
-def test_moving_from_a_module_that_is_not_there_is_404(client, slap, le_freak):
-    response = move(
-        client, from_slug="nope", module_id=slap.id, exercise_ids=[le_freak.id]
-    )
-
-    assert response.status_code == 404
-
-
-# @openspec browser-app#plain-form
-def test_a_move_without_htmx_redirects_back_to_the_page(client, slap, songs, le_freak):
-    """No JavaScript: the checkboxes are still in the form, the form still posts."""
-    response = client.post(
-        "/modules/songs/move",
-        data={
-            "module_id": str(slap.id),
-            "exercise_id": [str(le_freak.id)],
-        },
-        headers={"Referer": "http://testserver/modules/songs"},
-        follow_redirects=False,
-    )
-
-    assert response.status_code == 303
-    assert response.headers["location"] == "/modules/songs"
-
-
-# @openspec module-page#moved
-def test_the_move_bar_offers_every_other_live_module(client, slap, songs, le_freak):
-    page = client.get("/modules/songs").text
-
-    assert f'<option value="{slap.id}">SLAP</option>' in page
-    assert f'<option value="{songs.id}">' not in page
-
-
-def test_a_row_carries_a_tick_box_tied_to_the_move_form(client, songs, le_freak):
-    page = client.get("/modules/songs").text
-    row = page[page.index('id="exercise-%d"' % le_freak.id) :]
-    row = row[: row.index("</tr>")]
-
-    assert 'name="exercise_id"' in row
-    assert f'value="{le_freak.id}"' in row
-    assert 'form="move"' in row
-
-
-# @openspec module-page#nowhere-to-move
-def test_with_nowhere_to_move_to_there_is_no_move_bar(client, songs, le_freak):
-    """One module is the whole catalogue: the bar would offer nothing."""
-    page = client.get("/modules/songs").text
-
-    assert 'id="move"' not in page
-
-
-# @openspec module-page#moved
-def test_an_archived_module_is_not_offered_as_a_target(
-    client, conn, slap, songs, le_freak
-):
-    repo.update_module(conn, slap.id, archived_at=NOW)
-
-    page = client.get("/modules/songs").text
-
-    assert 'id="move"' not in page
-
-
 # --- Issues 34-38: form fixes, the start button, the running row ------------
 
 
-# @openspec module-page#bad-target
+# @openspec catalogue#bad-value
 def test_a_target_bpm_that_is_not_a_number_is_a_400_not_a_crash(client, conn, le_freak):
     response = client.patch(
         f"/exercises/{le_freak.id}", data={"target_bpm": "---"}, headers=hx()
@@ -2906,17 +2358,7 @@ def test_a_target_bpm_that_is_not_a_number_is_a_400_not_a_crash(client, conn, le
     assert after.target_bpm == 133.0
 
 
-def test_adding_a_row_with_a_target_bpm_that_is_not_a_number_is_a_400(client, songs):
-    response = client.post(
-        "/exercises",
-        data={"module_id": songs.id, "name": "x", "target_bpm": "fast"},
-        headers=hx(),
-    )
-
-    assert response.status_code == 400
-
-
-# @openspec module-page#bad-target
+# @openspec catalogue#bad-value
 def test_a_blank_target_bpm_clears_it(client, conn, le_freak):
     response = client.patch(
         f"/exercises/{le_freak.id}", data={"target_bpm": ""}, headers=hx()
@@ -2926,54 +2368,6 @@ def test_a_blank_target_bpm_clears_it(client, conn, le_freak):
     after = repo.get_exercise(conn, le_freak.id)
     assert after is not None
     assert after.target_bpm is None
-
-
-def test_the_target_bpm_boxes_ask_the_browser_for_a_number(client, songs, le_freak):
-    page = client.get("/modules/songs").text
-
-    assert page.count('name="target_bpm"') == 2
-    assert page.count('name="target_bpm" inputmode="decimal"') == 2
-
-
-def test_notes_are_a_textarea_on_the_row_and_on_the_add_form(client, songs, le_freak):
-    page = client.get("/modules/songs").text
-
-    assert len(re.findall(r'<textarea[^>]*name="notes"', page)) == 2
-    assert 'input type="text" name="notes"' not in page
-
-
-# @openspec module-page#running-row
-def test_the_running_exercise_is_first_in_its_queue_and_marked(
-    client, conn, songs, le_freak, espresso
-):
-    start(client, espresso.id)
-
-    page = client.get("/modules/songs").text
-
-    assert page.index(f'id="exercise-{espresso.id}"') < page.index(
-        f'id="exercise-{le_freak.id}"'
-    )
-    assert f'id="exercise-{espresso.id}"\n    class="active' in page
-    assert f'id="exercise-{le_freak.id}"\n    class="active' not in page
-
-
-def test_starting_from_a_module_page_answers_with_the_running_row_first(
-    client, songs, le_freak, espresso
-):
-    response = start(client, espresso.id, Referer="http://testserver/modules/songs")
-
-    assert response.text.index(f'id="exercise-{espresso.id}"') < response.text.index(
-        f'id="exercise-{le_freak.id}"'
-    )
-
-
-# @openspec module-page#speed-changed
-def test_an_exercise_row_saves_on_change_with_no_save_button(client, songs, le_freak):
-    page = client.get("/modules/songs").text
-
-    assert 'hx-trigger="change, submit"' in page
-    assert ">save<" not in page
-    assert f'id="exercise-{le_freak.id}-notes"' in page
 
 
 def test_clearing_the_notes_on_a_row_clears_them(client, conn, le_freak):
@@ -3016,18 +2410,6 @@ def test_the_log_shows_text_and_keeps_the_boxes_in_templates_until_a_click(
     assert 'class="cell-text" tabindex="0"' in page  # reachable by keyboard
 
 
-# @openspec module-page#speed-changed
-def test_exercise_rows_show_text_until_a_click(client, songs, le_freak):
-    page = client.get("/modules/songs").text
-    drawn = outside_templates(
-        page[page.index('<tbody id="queue">') : page.index("</tbody>")]
-    )
-
-    assert 'name="speed"' not in drawn
-    assert 'name="notes"' not in drawn
-    assert "le freak" in drawn
-
-
 def test_a_track_shows_text_until_a_click(client, conn, le_freak, loop_wav):
     media.attach(
         conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
@@ -3039,58 +2421,6 @@ def test_a_track_shows_text_until_a_click(client, conn, le_freak, loop_wav):
 
     assert 'name="gain"' not in drawn
     assert 'name="muted"' in drawn  # a checkbox is already a click
-
-
-def test_notes_open_as_a_wide_box_of_at_least_two_lines(
-    client, sample_block, songs, le_freak
-):
-    log = client.get("/").text
-    row = client.get("/modules/songs").text
-    row = row[row.index('<tbody id="queue">') : row.index("</tbody>")]
-
-    for page in (log, row):
-        assert 'class="cell-text wide"' in page
-        assert re.search(r'<textarea class="cell"[^>]*rows="2"', page)
-        assert 'cols="' not in " ".join(re.findall(r"<textarea.*?>", page, re.S))
-
-
-def test_stop_on_a_row_closes_the_start_button_line_and_schedules_the_row(
-    client, conn, le_freak
-):
-    session.start_ad_hoc(conn, rng=SteadyRandom(), description="Practice", now=NOW)
-
-    response = stop(client, le_freak.id)
-
-    assert response.status_code == 200
-    assert running(conn) is None
-    after = repo.get_exercise(conn, le_freak.id)
-    assert after is not None
-    assert after.practiced_count == 9
-
-
-def test_stop_is_a_box_of_buttons_one_per_algorithm_not_a_dropdown(
-    client, songs, le_freak
-):
-    page = client.get("/modules/songs").text
-    row = page[page.index('<tbody id="queue">') : page.index("</tbody>")]
-    box = row[row.index('class="stop-box"') : row.index("</fieldset>")]
-
-    assert "<select" not in row
-    assert "<legend>stop</legend>" in box
-    for algorithm in ("normal", "short", "long", "rotate", "hold"):
-        assert f'name="algorithm" value="{algorithm}"' in box
-    assert box.count("<button") == 5
-
-
-def test_a_stop_button_carries_its_algorithm_to_the_server(client, conn, le_freak):
-    start(client, le_freak.id)
-
-    response = client.post(
-        f"/exercises/{le_freak.id}/stop", data={"algorithm": "hold"}, headers=hx()
-    )
-
-    assert response.status_code == 200
-    assert running(conn) is None
 
 
 def test_the_stop_buttons_are_flat_colours_that_step_down_as_a_column():
@@ -3680,12 +3010,14 @@ def test_an_unlabelled_file_reads_as_its_name_on_the_row(
         conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
     )
 
-    row = client.get("/modules/songs").text.split(f'id="row-media-{le_freak.id}"')[1]
+    row = client.get(
+        f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}"
+    ).text.split(f'id="row-media-{le_freak.id}"')[1]
 
     assert '<span class="label" title="loop.wav">loop.wav</span>' in row
 
 
-# @openspec module-page#media-of-a-row#added
+# @openspec catalogue#media-on-the-card#added
 def test_attaching_and_removing_from_the_row_redraw_the_row_list(
     client, conn, le_freak, roots
 ):
@@ -3703,29 +3035,18 @@ def test_attaching_and_removing_from_the_row_redraw_the_row_list(
     assert "two octaves" not in removed.text
 
 
-# @openspec module-page#listed
+# @openspec catalogue#media-on-the-card#listed
 def test_a_set_on_the_row_lists_its_members_and_takes_another_track(
     client, conn, le_freak, stems
 ):
-    row = client.get("/modules/songs").text.split(f'id="row-media-{le_freak.id}"')[1]
+    row = client.get(
+        f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}"
+    ).text.split(f'id="row-media-{le_freak.id}"')[1]
 
     assert 'class="set-name' in row
     assert row.count('class="media-item member" id=') == 2
     assert "+ track" in row
     assert 'name="group_id"' in row
-
-
-def test_the_speed_and_target_are_edited_in_the_speed_column(client, le_freak):
-    """The column headed speed is where a player goes to change the speed."""
-    page = client.get("/modules/songs").text
-    row = page.split(f'id="exercise-{le_freak.id}"')[1].split("</tr>")[0]
-    cells = row.split("<td")
-    speed_cell = next(c for c in cells if f'id="tempo-{le_freak.id}"' in c)
-    name_cell = next(c for c in cells if 'name="name"' in c)
-
-    for field in ("speed", "target_bpm"):
-        assert f'id="exercise-{le_freak.id}-{field}"' in speed_cell
-        assert f'id="exercise-{le_freak.id}-{field}"' not in name_cell
 
 
 def test_speed_still_saves_from_its_own_form(client, conn, le_freak):
@@ -3812,23 +3133,7 @@ def test_an_end_moved_past_midnight_lands_on_the_next_date(client, conn, sample_
     assert after.ended_at == datetime(2026, 7, 6, 0, 10)
 
 
-def test_stop_after_moving_an_end_back_before_midnight_follows_on_from_it(
-    client, conn, le_freak, past_midnight, ran_past_midnight
-):
-    client.patch(
-        f"/entries/{ran_past_midnight.id}", data={"ended_at": "23:58"}, headers=hx()
-    )
-
-    response = stop(client, le_freak.id)
-
-    assert response.status_code == 200
-    logged = repo.entries_for_day(conn, ran_past_midnight.day_id)[-1]
-    assert logged.description == "le freak"
-    assert logged.started_at == datetime(2026, 7, 5, 23, 58, 0, 1)
-    assert logged.ended_at == past_midnight
-
-
-# @openspec module-page#media-of-a-row#added
+# @openspec catalogue#media-on-the-card#added
 @pytest.mark.parametrize(
     ("typed", "kind"),
     [
@@ -3860,7 +3165,9 @@ def test_a_path_in_the_one_box_is_a_file(client, conn, le_freak, loop_wav):
 
 
 def test_an_empty_row_offers_only_an_add_button(client, le_freak):
-    row = client.get("/modules/songs").text.split(f'id="row-media-{le_freak.id}"')[1]
+    row = client.get(
+        f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}"
+    ).text.split(f'id="row-media-{le_freak.id}"')[1]
     row = row.split("</dialog>")[0]
 
     assert "media-box" not in row
@@ -3882,7 +3189,9 @@ def test_the_row_list_is_a_framed_list_of_labels_with_edit_and_delete(
         now=NOW,
     )
 
-    row = client.get("/modules/songs").text.split(f'id="row-media-{le_freak.id}"')[1]
+    row = client.get(
+        f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}"
+    ).text.split(f'id="row-media-{le_freak.id}"')[1]
     row = row.split(f'<dialog id="media-add-{le_freak.id}"')[0]
 
     assert 'class="media-box"' in row
@@ -3894,7 +3203,7 @@ def test_the_row_list_is_a_framed_list_of_labels_with_edit_and_delete(
     assert row.count(f'data-opens="media-add-{le_freak.id}"') == 1
 
 
-# @openspec module-page#media-of-a-row#added
+# @openspec catalogue#media-on-the-card#added
 def test_adding_and_editing_happen_in_a_small_dialog_of_two_boxes(
     client, conn, le_freak, loop_wav, roots
 ):
@@ -3902,7 +3211,9 @@ def test_adding_and_editing_happen_in_a_small_dialog_of_two_boxes(
         conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
     )
 
-    row = client.get("/modules/songs").text.split(f'id="row-media-{le_freak.id}"')[1]
+    row = client.get(
+        f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}"
+    ).text.split(f'id="row-media-{le_freak.id}"')[1]
     add = row.split(f'<dialog id="media-add-{le_freak.id}"')[1].split("</dialog>")[0]
     edit = row.split(f'<dialog id="media-edit-{source.id}"')[1].split("</dialog>")[0]
 
@@ -3916,7 +3227,6 @@ def test_adding_and_editing_happen_in_a_small_dialog_of_two_boxes(
     assert str(roots) in help_text
 
 
-# @openspec module-page#edited
 def test_editing_from_the_row_sets_path_and_label_and_keeps_the_mute(
     client, conn, le_freak, loop_wav, roots
 ):
@@ -3944,7 +3254,6 @@ def test_editing_from_the_row_sets_path_and_label_and_keeps_the_mute(
     assert (saved.path, saved.label, saved.muted) == (str(take2), "groove", True)
 
 
-# @openspec module-page#edit-refused
 def test_an_edit_outside_the_roots_is_a_message_and_keeps_the_label(
     client, conn, le_freak, loop_wav
 ):

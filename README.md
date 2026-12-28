@@ -26,26 +26,23 @@ audio files can be one **track set** (stems, a click beside a backing track).
 Files are referenced by absolute path, never copied, and every path in is
 confined to the configured roots.
 
-To play a sound file: open the module page, press **+ add** under the row's
-name, paste the file's absolute path (it must be inside your home directory, or
-`MUSIC_TOOLS_MEDIA_ROOTS`) and press **add**; then press
-**start** on the row. The card on today's page plays it as a waveform you can
+To play a sound file: open the exercise's card in the catalogue, press **+ add**,
+paste the file's absolute path (it must be inside your home directory, or
+`MUSIC_TOOLS_MEDIA_ROOTS`) and press **add**; then press **START** on today's
+page and pick the exercise. The card on today's page plays it as a waveform you can
 click to seek, with loop, a speed slider that sets the row's speed without
 changing pitch, and a pitch control in semitones. The **?** in that box says
 how to get a path. Needs `ffmpeg` on the `PATH` for video, pitch shifts and anything that
 is not a wav.
 
-`practice serve` opens the same thing as a page on `127.0.0.1`: what is due, a
+`practice serve` opens the same thing as a page on `127.0.0.1`. **Today** is a
 card carrying the material for whatever is being practised right now, and a day
-log that fills itself in. Every row of a module carries a **start** and a
-**stop** button — starting one row closes whichever was running and schedules
-it the normal way, and stop is how you choose the interval instead. Rows filed
-in the wrong module are ticked and **moved** to another one, in bulk, keeping
-their schedule and their history.
+log that fills itself in. The **catalogue** sets up the modules and their
+exercises in three columns (modules, a module's exercises, an exercise's card):
+add, edit, drag an exercise to another module, archive, restore and delete.
 
-It needs no network — the one JavaScript file it uses is served from the
-package, and only a YouTube attachment reaches out — and it works with the
-JavaScript off, more slowly.
+It needs no network — the JavaScript it uses is served from the package, and
+only a YouTube attachment reaches out.
 
 **Drills** are the audio half. A drill is a short script written against a
 tune's markers and up to four of its tracks — `[BAR2:BAR6] * 8`, `[BAR2:BAR8]

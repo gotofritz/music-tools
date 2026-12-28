@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}catalogue — practice{% endblock %}
+{% block main %}
+{# Miller columns: the modules, the chosen module's exercises (or its card, from
+   the pencil), and the chosen exercise's card. A click redraws only the
+   columns to its right; the routes read `HX-Target` to know which. #}
+<div class="miller">
+  {% include "_catalogue_modules.html" %}
+  {% include "_catalogue_exercises.html" %}
+  {% include "_catalogue_card.html" %}
+</div>
+{% endblock %}

@@ -811,3 +811,113 @@ details.day > summary {
 .delete-drill {
   margin-top: 2rem;
 }
+
+/* The catalogue: miller columns, modules | exercises | the card. */
+main > div.miller:not(#day-log) {
+  max-width: none;
+}
+
+.miller {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) minmax(16rem, 1.4fr) minmax(20rem, 2fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.miller .column {
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  padding: 0.5rem;
+  min-height: 12rem;
+}
+
+.column-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.column-head h2 {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+}
+
+.column-head .filter {
+  text-decoration: none;
+  color: #888;
+}
+
+.miller .items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.miller .item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.25rem 0.4rem;
+  border-radius: 3px;
+}
+
+.miller .item > a:first-child {
+  flex: 1;
+  color: inherit;
+  text-decoration: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+}
+
+.miller .item .item-name {
+  font-weight: 500;
+}
+
+.miller .item .tempo,
+.miller .item .due {
+  color: #777;
+  font-size: 0.85rem;
+}
+
+.miller .item:hover { background: #f4f4f4; }
+.miller .item.chosen { background: #e8eef8; }
+.miller .item.overdue .due { color: #b00; }
+.miller .item.archived { opacity: 0.55; }
+.miller .item.drop { outline: 2px dashed #6a8fd0; }
+.miller .item[draggable="true"] { cursor: grab; }
+
+.miller .item .edit {
+  text-decoration: none;
+  color: #888;
+}
+
+.miller details.add {
+  margin-top: 0.5rem;
+}
+
+.miller details.add summary {
+  cursor: pointer;
+  list-style: none;
+  font-size: 1.2rem;
+  color: #666;
+}
+
+.miller .card label {
+  display: block;
+  margin-bottom: 0.4rem;
+}
+
+.miller .card input[type="text"],
+.miller .card textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.miller .card .buttons,
+.miller .card-actions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin: 0.5rem 0;
+}

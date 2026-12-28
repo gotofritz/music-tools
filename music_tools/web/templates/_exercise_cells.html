@@ -1,10 +1,7 @@
-{# The two forms that edit an exercise in place, shared by the tab's row and the
-   running card. `target` is what an edit swaps: the row's own `<tr>` on a tab,
-   `#now-exercise` on the card — the route reads `HX-Target` to know which.
-
-   Two forms rather than one because a form cannot span table cells, and the
-   row has the name and the speed in different ones. Each box has an id so the
-   cursor survives the redraw. #}
+{# The two forms that edit the running exercise in place, on its card. `target`
+   is what an edit swaps, `#now-exercise`: the route reads `HX-Target` to
+   answer with the card's cells rather than the catalogue's card. Each box has
+   an id so the cursor survives the redraw. #}
 {% from "_cells.html" import editable %}
 
 {% macro name_form(exercise, target) -%}

@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from music_tools.db import repository as repo
-from music_tools.domain import media
+from music_tools.domain import catalogue, media
 from music_tools.domain.models import DaySummary, Exercise, Module, PracticeEntry
 from music_tools.domain.session import (
     current_entry,
@@ -32,21 +32,6 @@ def running_entry(conn: sqlite3.Connection, *, now: datetime) -> PracticeEntry |
     invented moment.
     """
     return current_entry(conn, now=now)
-
-
-def running_first(
-    exercises: list[Exercise], *, conn: sqlite3.Connection, now: datetime
-) -> list[Exercise]:
-    """The exercise being practised at the top of its queue; the order is kept.
-
-    The queue is ordered by due date, and starting a row does not move it, so
-    the one being played would stay wherever it happened to be.
-    """
-    running = running_entry(conn, now=now)
-    if running is None or running.exercise_id is None:
-        return exercises
-    active = [row for row in exercises if row.id == running.exercise_id]
-    return active + [row for row in exercises if row.id != running.exercise_id]
 
 
 def chrome(conn: sqlite3.Connection, *, now: datetime) -> dict[str, Any]:
@@ -177,17 +162,6 @@ def picker_context(
     }
 
 
-def row_media(
-    conn: sqlite3.Connection, exercises: list[Exercise]
-) -> dict[int, list[media.MediaCard]]:
-    """Each row's attachments, for the list a module row carries in place of a
-    separate media page."""
-    return {
-        exercise.id: media.exercise_media(conn, exercise_id=exercise.id)
-        for exercise in exercises
-    }
-
-
 def group_order(conn: sqlite3.Connection) -> list[str]:
     """The log groups of the live modules, once each, in tab order.
 
@@ -198,3 +172,72 @@ def group_order(conn: sqlite3.Connection) -> list[str]:
     for module in repo.list_modules(conn):
         seen.setdefault(module.log_group)
     return list(seen)
+
+
+def catalogue_context(
+    conn: sqlite3.Connection,
+    *,
+    now: datetime,
+    module_id: int | None = None,
+    exercise_id: int | None = None,
+    edit: bool = False,
+    archived: bool = False,
+) -> dict[str, Any]:
+    """The three columns of the catalogue: modules, one module's exercises, a card.
+
+    Raises `catalogue.NotFound` for an address naming something that is not
+    there, or an exercise that is not in the module named with it.
+    """
+    today = practice_day_for(now)
+    module = None
+    exercises: list[Exercise] = []
+    if module_id is not None:
+        module = repo.get_module(conn, module_id)
+        if module is None:
+            raise catalogue.NotFound(f"module {module_id}")
+        exercises = [
+            row
+            for row in repo.exercises_due(
+                conn, module_id=module.id, include_archived=True
+            )
+            if archived or row.archived_at is None
+        ]
+    exercise = None
+    if exercise_id is not None:
+        exercise = repo.get_exercise(conn, exercise_id)
+        if exercise is None or module is None or exercise.module_id != module.id:
+            raise catalogue.NotFound(f"exercise {exercise_id} in that module")
+    return {
+        **chrome(conn, now=now),
+        "summaries": catalogue.module_overview(
+            conn, today=today, include_archived=archived
+        ),
+        "module": module,
+        "module_size": len(
+            repo.exercises_due(conn, module_id=module.id, include_archived=True)
+        )
+        if module
+        else 0,
+        "edit": edit and module is not None,
+        "exercises": exercises,
+        "exercise": exercise,
+        **(card_context(conn, exercise) if exercise else {}),
+        "archived": archived,
+    }
+
+
+def card_context(conn: sqlite3.Connection, exercise: Exercise) -> dict[str, Any]:
+    """What an exercise's card shows beside its fields: media, studio, targets."""
+    cards = media.exercise_media(conn, exercise_id=exercise.id)
+    studio = next(
+        (card.group for card in cards if card.kind == "file" and card.group), None
+    )
+    return {
+        "cards": cards,
+        "studio": studio,
+        "targets": [
+            module
+            for module in repo.list_modules(conn)
+            if module.id != exercise.module_id
+        ],
+    }

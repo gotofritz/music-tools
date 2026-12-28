@@ -178,3 +178,54 @@ document.addEventListener("htmx:afterSettle", () => {
 document.addEventListener("htmx:validation:halted", (event) => {
   event.target.reportValidity();
 });
+
+// The catalogue's columns. A click redraws the columns to its right, not the
+// one clicked, so the chosen row is marked here.
+document.addEventListener("click", (event) => {
+  const link = event.target.closest && event.target.closest(".miller .item > a");
+  if (!link) return;
+  const item = link.parentElement;
+  item.parentElement.querySelectorAll(".item.chosen").forEach((each) => {
+    each.classList.remove("chosen");
+  });
+  item.classList.add("chosen");
+});
+
+// Dragging an exercise onto a module moves it there: the same request as the
+// card's "move" form, so the server answers with the column it left.
+document.addEventListener("dragstart", (event) => {
+  const item = event.target.closest && event.target.closest("[data-exercise-id]");
+  if (!item) return;
+  event.dataTransfer.setData("text/x-exercise", item.dataset.exerciseId);
+  event.dataTransfer.effectAllowed = "move";
+});
+
+function dropTarget(event) {
+  const module = event.target.closest && event.target.closest("[data-module-id]");
+  return module && event.dataTransfer.types.includes("text/x-exercise") ? module : null;
+}
+
+document.addEventListener("dragover", (event) => {
+  const module = dropTarget(event);
+  if (!module) return;
+  event.preventDefault();
+  module.classList.add("drop");
+});
+
+document.addEventListener("dragleave", (event) => {
+  const module = dropTarget(event);
+  if (module && !module.contains(event.relatedTarget)) module.classList.remove("drop");
+});
+
+document.addEventListener("drop", (event) => {
+  const module = dropTarget(event);
+  if (!module) return;
+  event.preventDefault();
+  module.classList.remove("drop");
+  const exercise = event.dataTransfer.getData("text/x-exercise");
+  htmx.ajax("POST", `/catalogue/exercises/${exercise}/move`, {
+    target: "#exercises-column",
+    swap: "outerHTML",
+    values: { module_id: module.dataset.moduleId },
+  });
+});

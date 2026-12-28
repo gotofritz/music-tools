@@ -1,0 +1,73 @@
+{# The third column: the chosen exercise's card. Its fields are one form:
+   done saves them together, cancel draws the card again from what is stored.
+   A refusal lands in the page's problem slot, so what was typed stays.
+   Media, the move, archive and delete are outside the form and act when
+   pressed. Media are listed, not played: the studio is where they are worked. #}
+<section id="card-column" class="column"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% if exercise %}
+  {% set shown = "&archived=1" if archived else "" %}
+  <form class="card" action="/exercises/{{ exercise.id }}" method="post"
+        hx-post="/exercises/{{ exercise.id }}" hx-target="#card-column" hx-swap="outerHTML">
+    <label>name <input type="text" id="card-name" name="name" value="{{ exercise.name }}" required></label>
+    <label>speed <input type="text" id="card-speed" name="speed" value="{{ exercise.speed or "" }}"
+           placeholder="80% or 96"
+           hx-get="/exercises/{{ exercise.id }}/tempo" hx-trigger="keyup changed delay:300ms"
+           hx-params="speed,target_bpm" hx-target="#card-tempo" hx-swap="innerHTML"></label>
+    <label>target BPM <input type="text" id="card-target-bpm" name="target_bpm" inputmode="decimal"
+           value="{{ exercise.target_bpm or "" }}" placeholder="target BPM"
+           hx-get="/exercises/{{ exercise.id }}/tempo" hx-trigger="keyup changed delay:300ms"
+           hx-params="speed,target_bpm" hx-target="#card-tempo" hx-swap="innerHTML"></label>
+    <p><span id="card-tempo">{{ tempo_text(exercise) }}</span>
+      {% if exercise.target_bpm is none %}<span class="no-target">no target</span>{% endif %}</p>
+    <label>style <input type="text" id="card-style" name="style" value="{{ exercise.style or "" }}"></label>
+    <label>notes <textarea id="card-notes" name="notes" rows="3">{{ exercise.notes or "" }}</textarea></label>
+    <label>due <input type="date" id="card-next-due" name="next_due"
+           value="{{ exercise.next_due.isoformat() if exercise.next_due else "" }}"></label>
+    <label>count <input type="number" id="card-count" name="practiced_count" min="0" step="1"
+           value="{{ exercise.practiced_count }}"></label>
+    <div class="buttons">
+      <button type="submit">done</button>
+      <a href="/catalogue?module={{ exercise.module_id }}&exercise={{ exercise.id }}{{ shown }}"
+         hx-get="/catalogue?module={{ exercise.module_id }}&exercise={{ exercise.id }}{{ shown }}"
+         hx-target="#card-column" hx-swap="outerHTML">cancel</a>
+    </div>
+  </form>
+
+  {% if studio %}
+  <p><a class="studio" href="/groups/{{ studio.id }}/drills">open in the studio</a></p>
+  {% endif %}
+  {% include "_row_media.html" %}
+
+  <div class="card-actions">
+    {% if targets and not exercise.archived_at %}
+    <form action="/catalogue/exercises/{{ exercise.id }}/move" method="post"
+          hx-post="/catalogue/exercises/{{ exercise.id }}/move"
+          hx-target="#exercises-column" hx-swap="outerHTML">
+      <select name="module_id" aria-label="move to">
+        {% for target in targets %}
+        <option value="{{ target.id }}">{{ target.name }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit">move</button>
+    </form>
+    {% endif %}
+    {% if exercise.archived_at %}
+    <form action="/catalogue/exercises/{{ exercise.id }}/restore" method="post"
+          hx-post="/catalogue/exercises/{{ exercise.id }}/restore">
+      <button type="submit">restore</button>
+    </form>
+    {% else %}
+    <form action="/catalogue/exercises/{{ exercise.id }}/archive" method="post"
+          hx-post="/catalogue/exercises/{{ exercise.id }}/archive"
+          hx-confirm="Archive {{ exercise.name }}? The day log keeps it.">
+      <button type="submit" class="remove">archive</button>
+    </form>
+    {% endif %}
+    <form action="/catalogue/exercises/{{ exercise.id }}/delete" method="post"
+          hx-post="/catalogue/exercises/{{ exercise.id }}/delete"
+          hx-confirm="Delete {{ exercise.name }} and its media? The files stay where they are. This cannot be undone.">
+      <button type="submit" class="remove">delete</button>
+    </form>
+  </div>
+  {% endif %}
+</section>

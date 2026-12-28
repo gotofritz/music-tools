@@ -15,7 +15,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from music_tools.db import repository as repo
 from music_tools.domain import session
-from music_tools.domain.models import Exercise, Module
+from music_tools.domain.models import Module
 from music_tools.domain.scheduling import Algorithm
 from music_tools.domain.session import practice_day_for
 from music_tools.web import views
@@ -117,7 +117,7 @@ def end_the_day(
         raise HTTPException(
             status_code=409, detail="finish or discard what is running first"
         ) from None
-    return fragment_or_redirect(request, _redraw(request, conn, now=now, history=True))
+    return fragment_or_redirect(request, _redraw(conn, now=now, history=True))
 
 
 @router.post("/exercises/{exercise_id}/start")
@@ -138,16 +138,12 @@ def start(
     """
     was_ended = views.day_ended(conn, now=now)
     try:
-        result = session.start_exercise(conn, exercise_id=exercise_id, now=now, rng=rng)
+        session.start_exercise(conn, exercise_id=exercise_id, now=now, rng=rng)
     except session.UnknownExercise:
         raise HTTPException(
             status_code=404, detail="no exercise with that id"
         ) from None
-    exercise = repo.get_exercise(conn, result.entry.exercise_id or exercise_id)
-    return fragment_or_redirect(
-        request,
-        _redraw(request, conn, now=now, row=exercise, history=was_ended),
-    )
+    return fragment_or_redirect(request, _redraw(conn, now=now, history=was_ended))
 
 
 @router.post("/entries")
@@ -160,46 +156,14 @@ def just_start(
     """The clock first, the tune later: a line called `Practice` from now.
 
     The today page's **START**: the session begins before anyone has said what
-    is being played, and the picker is drawn under the line. Picking a row, or
-    a row's stop on its module page, makes the line that row's; a stop on the
+    is being played, and the picker is drawn under the line. Picking a row
+    makes the line that row's, from the moment START was pressed; a stop on the
     card closes it as it is, to be named afterwards. On an ended day it brings
     the day back, so `#history` is redrawn.
     """
     was_ended = views.day_ended(conn, now=now)
     session.start_ad_hoc(conn, rng=rng, description="Practice", now=now)
-    return fragment_or_redirect(
-        request, _redraw(request, conn, now=now, history=was_ended)
-    )
-
-
-@router.post("/exercises/{exercise_id}/stop")
-async def stop(
-    request: Request,
-    exercise_id: int,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
-    rng: random.Random = Depends(get_rng),
-) -> Response:
-    """Finished with this one: `done`, addressed to the row rather than the line.
-
-    Every row carries a stop as well as a start, so a stop aimed at anything
-    but the row that is running is a click on the wrong row: nothing is
-    written and the page redraws as it was.
-    """
-    exercise = repo.get_exercise(conn, exercise_id)
-    if exercise is None:
-        raise HTTPException(status_code=404, detail="no exercise with that id")
-    result = session.stop_exercise(
-        conn,
-        exercise_id=exercise_id,
-        algorithm=_algorithm(request, await _form(request)),
-        now=now,
-        rng=rng,
-    )
-    row = result.exercise if result is not None else exercise
-    return fragment_or_redirect(
-        request, _redraw(request, conn, now=now, row=row, picker=True)
-    )
+    return fragment_or_redirect(request, _redraw(conn, now=now, history=was_ended))
 
 
 @router.post("/entries/{entry_id}/done")
@@ -212,13 +176,12 @@ async def done(
 ) -> Response:
     """Done with it: the line closes and the exercise's due date moves.
 
-    One click changes the log, the totals and — where the click came from a
-    module page — the row itself, so one of them is the response and the rest
-    ride along as out-of-band swaps.
+    One click changes the log and the totals: the log is the response, and the
+    totals ride along out of band.
     """
     algorithm = _algorithm(request, await _form(request))
     try:
-        result = session.finish_entry(
+        session.finish_entry(
             conn, entry_id=entry_id, algorithm=algorithm, now=now, rng=rng
         )
     except session.UnknownEntry:
@@ -227,9 +190,7 @@ async def done(
         raise HTTPException(
             status_code=409, detail="that entry is already finished"
         ) from None
-    return fragment_or_redirect(
-        request, _redraw(request, conn, now=now, row=result.exercise, picker=True)
-    )
+    return fragment_or_redirect(request, _redraw(conn, now=now, picker=True))
 
 
 @router.post("/entries/{entry_id}/discard")
@@ -249,14 +210,7 @@ def discard(
         raise HTTPException(
             status_code=409, detail="that entry is already finished"
         ) from None
-    row = (
-        repo.get_exercise(conn, entry.exercise_id)
-        if entry.exercise_id is not None
-        else None
-    )
-    return fragment_or_redirect(
-        request, _redraw(request, conn, now=now, row=row, picker=True)
-    )
+    return fragment_or_redirect(request, _redraw(conn, now=now, picker=True))
 
 
 @router.api_route("/entries/{entry_id}", methods=["PATCH", "POST"])
@@ -348,24 +302,14 @@ def _picker_view(
 
 
 def _redraw(
-    request: Request,
     conn: sqlite3.Connection,
     *,
     now: datetime,
-    row: Exercise | None = None,
     picker: bool = False,
     history: bool = False,
 ) -> str:
-    """The piece that was clicked, and whatever else the write changed.
-
-    A click on a module page is targeting that module's queue; a click on the
-    today page is targeting the log. Whichever it is answers, and the rest are
-    out-of-band swaps — the same id twice in one response is a fight over the
-    swap.
-
-    The queue rather than the row, because these writes move due dates: the
-    row is re-read in the order it now belongs to, instead of keeping the
-    place it had when the page was drawn.
+    """The log, and whatever else the write changed, out of band — the same id
+    twice in one response is a fight over the swap.
 
     `picker` is for the writes that leave nothing running — a stop, a discard:
     on the today page the log comes back with the module picker open, because
@@ -378,18 +322,6 @@ def _redraw(
     context = views.today_context(conn, now=now)
     if picker and context["running"] is None:
         context |= views.picker_context(conn, now=now) | {"picker_open": True}
-    if row is not None and not _is_today_page(request):
-        exercises = views.running_first(
-            repo.exercises_due(conn, module_id=row.module_id), conn=conn, now=now
-        )
-        return render(
-            "_queue.html",
-            exercises=exercises,
-            row_media=views.row_media(conn, exercises),
-            modules_by_id=context["modules_by_id"],
-            today=context["today"],
-            running=context["running"],
-        ) + render("_day_totals.html", oob=True, **context)
     html = render("_day_log.html", **context) + render(
         "_day_totals.html", oob=True, **context
     )
@@ -472,9 +404,3 @@ def _algorithm(request: Request, form: dict[str, str]) -> Algorithm:
         raise HTTPException(
             status_code=400, detail=f"unknown algorithm {written!r}"
         ) from None
-
-
-def _is_today_page(request: Request) -> bool:
-    """Whether request came from today page (contains day-log element)."""
-    referer = request.headers.get("referer", "")
-    return "/modules/" not in referer
