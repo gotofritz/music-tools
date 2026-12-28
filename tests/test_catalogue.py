@@ -17,10 +17,13 @@ from music_tools.db import repository as repo
 from music_tools.domain.catalogue import (
     InUse,
     NotFound,
+    add_module,
     archive_exercise,
     archive_module,
     delete_exercise,
     delete_module,
+    edit_module,
+    exercise,
     module_overview,
     move_exercises,
     rename_module,
@@ -400,3 +403,45 @@ def test_rows_are_not_moved_into_an_archived_module(db, slap, songs):
         move_exercises(db, [exercise.id], module_id=songs.id)
 
     assert loaded(repo.get_exercise(db, exercise.id)).module_id == slap.id
+
+
+# @openspec catalogue#module-added
+def test_a_module_is_added_last(db, slap):
+    added = add_module(db, name="Songs", log_group="REPERTOIRE")
+
+    assert added.slug == "songs"
+    assert added.position > slap.position
+
+
+# @openspec catalogue#add-from-a-column#name-taken
+def test_a_module_cannot_be_added_under_a_name_in_use(db, slap):
+    with pytest.raises(InUse, match="already a module"):
+        add_module(db, name=slap.name.lower(), log_group="TECHNIQUE")
+
+
+# @openspec catalogue#module-card#edited
+def test_a_modules_card_saves_name_group_and_position_together(db, slap):
+    edited = edit_module(db, slap.id, name="Slap & pop", log_group="GROOVE", position=7)
+
+    assert (edited.name, edited.slug, edited.log_group, edited.position) == (
+        "Slap & pop",
+        repo.slugify("Slap & pop"),
+        "GROOVE",
+        7,
+    )
+
+
+# @openspec catalogue#module-card#name-taken
+def test_a_card_with_a_taken_name_saves_nothing(db, slap, songs):
+    with pytest.raises(InUse):
+        edit_module(db, slap.id, name=songs.name, log_group="GROOVE", position=7)
+
+    assert loaded(repo.get_module(db, slap.id)).log_group == slap.log_group
+
+
+def test_an_exercise_is_read_archived_or_not(db, slap):
+    row = repo.create_exercise(db, module_id=slap.id, name="pops", archived_at=NOW)
+
+    assert exercise(db, row.id).name == "pops"
+    with pytest.raises(NotFound):
+        exercise(db, 999)

@@ -1,0 +1,78 @@
+{# The second column: the chosen module's exercises, due first, or — from the
+   pencil — the module's card in their place, with done and cancel. Each
+   exercise is draggable onto a module in the first column (`static/app.js`). #}
+{% set shown = "&archived=1" if archived else "" %}
+<section id="exercises-column" class="column"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% if not module %}
+  <p class="muted">Pick a module.</p>
+  {% elif edit %}
+  <form class="card" action="/catalogue/modules/{{ module.id }}" method="post"
+        hx-post="/catalogue/modules/{{ module.id }}" hx-target="#exercises-column"
+        hx-swap="outerHTML">
+    <h2>{{ module.name }}</h2>
+    <label>name <input type="text" id="module-name" name="name" value="{{ module.name }}" required></label>
+    <label>log group <input type="text" id="module-log-group" name="log_group" value="{{ module.log_group }}" required></label>
+    <label>position <input type="number" id="module-position" name="position" value="{{ module.position }}" step="1" required></label>
+    <div class="buttons">
+      <button type="submit">done</button>
+      <a href="/catalogue?module={{ module.id }}{{ shown }}"
+         hx-get="/catalogue?module={{ module.id }}{{ shown }}" hx-target="#exercises-column"
+         hx-swap="outerHTML" hx-push-url="true">cancel</a>
+    </div>
+  </form>
+  <div class="card-actions">
+    {% if not module.archived_at %}
+    <form action="/catalogue/modules/{{ module.id }}/archive" method="post"
+          hx-post="/catalogue/modules/{{ module.id }}/archive"
+          hx-confirm="Archive {{ module.name }} and its exercises? Restore brings them back.">
+      <button type="submit" class="remove">archive</button>
+    </form>
+    {% endif %}
+    <form action="/catalogue/modules/{{ module.id }}/delete" method="post"
+          hx-post="/catalogue/modules/{{ module.id }}/delete"
+          hx-confirm="Delete {{ module.name }}{% if module_size %} and its {{ module_size }} exercise{{ 's' if module_size != 1 }}{% endif %}? This cannot be undone.">
+      <input type="hidden" name="force" value="1">
+      <button type="submit" class="remove">delete</button>
+    </form>
+  </div>
+  {% else %}
+  <header class="column-head">
+    <h2>{{ module.name }}</h2>
+    <a class="filter{% if archived %} on{% endif %}"
+       href="/catalogue?module={{ module.id }}{% if not archived %}&archived=1{% endif %}"
+       title="{{ 'hide' if archived else 'show' }} what is archived">{{ "▼" if archived else "▽" }}</a>
+  </header>
+  <ul class="items">
+    {% for each in exercises %}
+    <li class="item{% if each.archived_at %} archived{% elif each.next_due and each.next_due < today %} overdue{% endif %}{% if exercise and exercise.id == each.id %} chosen{% endif %}"{% if not each.archived_at %} draggable="true" data-exercise-id="{{ each.id }}"{% endif %}>
+      <a href="/catalogue?module={{ module.id }}&exercise={{ each.id }}{{ shown }}"
+         hx-get="/catalogue?module={{ module.id }}&exercise={{ each.id }}{{ shown }}"
+         hx-target="#card-column" hx-swap="outerHTML" hx-push-url="true">
+        <span class="item-name">{{ each.name }}</span>
+        <span class="tempo">{{ tempo_text(each) }}</span>
+        {% if each.target_bpm is none %}<span class="no-target">no target</span>{% endif %}
+        <span class="due">{{ format_when(each.next_due, today) }}</span></a>
+      {% if each.archived_at %}
+      <form action="/catalogue/exercises/{{ each.id }}/restore" method="post"
+            hx-post="/catalogue/exercises/{{ each.id }}/restore">
+        <button type="submit">restore</button>
+      </form>
+      {% endif %}
+    </li>
+    {% else %}
+    <li class="muted">Nothing in {{ module.name }} yet.</li>
+    {% endfor %}
+  </ul>
+  {% if not module.archived_at %}
+  <details class="add">
+    <summary title="add an exercise">+</summary>
+    <form action="/catalogue/exercises" method="post" hx-post="/catalogue/exercises"
+          hx-target="#exercises-column" hx-swap="outerHTML">
+      <input type="hidden" name="module_id" value="{{ module.id }}">
+      <input type="text" name="name" placeholder="what to practise" aria-label="exercise name" required>
+      <button type="submit">add</button>
+    </form>
+  </details>
+  {% endif %}
+  {% endif %}
+</section>

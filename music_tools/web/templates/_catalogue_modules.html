@@ -1,0 +1,45 @@
+{# The first column: every live module in its order, with its due count and a
+   pencil that opens its card in the second column. Each row is a drop target
+   for an exercise dragged from the second column (`static/app.js`). With the
+   filter on, archived ones are listed too, dimmed, each with restore. #}
+{% set shown = "&archived=1" if archived else "" %}
+<section id="modules-column" class="column"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <header class="column-head">
+    <h2>Modules</h2>
+    <a class="filter{% if archived %} on{% endif %}"
+       href="/catalogue{% if module %}?module={{ module.id }}{% if not archived %}&archived=1{% endif %}{% elif not archived %}?archived=1{% endif %}"
+       title="{{ 'hide' if archived else 'show' }} what is archived">{{ "▼" if archived else "▽" }}</a>
+  </header>
+  <ul class="items">
+    {% for summary in summaries %}
+    {% set each = summary.module %}
+    <li class="item{% if module and module.id == each.id %} chosen{% endif %}{% if each.archived_at %} archived{% endif %}"
+        data-module-id="{{ each.id }}">
+      <a href="/catalogue?module={{ each.id }}{{ shown }}"
+         hx-get="/catalogue?module={{ each.id }}{{ shown }}" hx-target="#exercises-column"
+         hx-swap="outerHTML" hx-push-url="true"><span class="item-name">{{ each.name }}</span>
+        {% if summary.due %}<span class="due">{{ summary.due }} due</span>{% endif %}</a>
+      {% if each.archived_at %}
+      <form action="/catalogue/modules/{{ each.id }}/restore" method="post"
+            hx-post="/catalogue/modules/{{ each.id }}/restore">
+        <button type="submit">restore</button>
+      </form>
+      {% else %}
+      <a class="edit" href="/catalogue?module={{ each.id }}&edit=1"
+         hx-get="/catalogue?module={{ each.id }}&edit=1" hx-target="#exercises-column"
+         hx-swap="outerHTML" hx-push-url="true"
+         aria-label="edit {{ each.name }}" title="edit">✎</a>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <details class="add">
+    <summary title="add a module">+</summary>
+    <form action="/catalogue/modules" method="post" hx-post="/catalogue/modules"
+          hx-target="#modules-column" hx-swap="outerHTML">
+      <input type="text" name="name" placeholder="module" aria-label="module name" required>
+      <input type="text" name="log_group" placeholder="log group" aria-label="log group" required>
+      <button type="submit">add</button>
+    </form>
+  </details>
+</section>

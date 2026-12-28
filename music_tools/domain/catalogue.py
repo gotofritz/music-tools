@@ -68,6 +68,37 @@ def module_overview(
 # --- modules ----------------------------------------------------------------
 
 
+def add_module(conn: sqlite3.Connection, *, name: str, log_group: str) -> Module:
+    """Add a module at the end of the list, refusing a name already in use."""
+    clash = repo.find_module(conn, name)
+    if clash is not None:
+        raise InUse(f"there is already a module called {clash.name}")
+    return repo.create_module(conn, name=name, log_group=log_group)
+
+
+def edit_module(
+    conn: sqlite3.Connection,
+    module_id: int,
+    *,
+    name: str,
+    log_group: str,
+    position: int,
+) -> Module:
+    """Save a module's card: all of it, or nothing if the name is taken."""
+    module = _module(conn, module_id)
+    clash = repo.find_module(conn, name)
+    if clash is not None and clash.id != module.id:
+        raise InUse(f"there is already a module called {clash.name}")
+    return repo.update_module(
+        conn,
+        module.id,
+        name=name,
+        slug=repo.slugify(name),
+        log_group=log_group,
+        position=position,
+    )
+
+
 def rename_module(conn: sqlite3.Connection, module_id: int, name: str) -> Module:
     """Rename a module, moving its slug with it."""
     module = _module(conn, module_id)
@@ -214,6 +245,11 @@ def delete_exercise(conn: sqlite3.Connection, exercise_id: int) -> None:
             " deleting the history"
         )
     repo.delete_exercise(conn, exercise.id)
+
+
+def exercise(conn: sqlite3.Connection, exercise_id: int) -> Exercise:
+    """An exercise, archived or not, or `NotFound`."""
+    return _exercise(conn, exercise_id, include_archived=True)
 
 
 def _module(
