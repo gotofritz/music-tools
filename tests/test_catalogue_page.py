@@ -188,7 +188,7 @@ def test_catalogue_nav_links_today_and_the_catalogue_only(client, songs):
     assert "/modules/" not in page
 
 
-# --- the exercises column ------------------------------------------------------
+# --- the exercises column ----------------------------------------------------
 
 
 # @openspec catalogue#due-first
@@ -221,7 +221,7 @@ def test_catalogue_an_exercise_with_no_target_is_flagged(
     assert "87.8 BPM" in column  # le freak: 66% of 133
 
 
-# --- adding from a column --------------------------------------------------------
+# --- adding from a column ----------------------------------------------------
 
 
 # @openspec catalogue#module-added
@@ -301,7 +301,7 @@ def test_catalogue_a_name_in_use_adds_nothing_and_says_why(
     assert len(repo.exercises_due(conn, module_id=songs.id)) == 1
 
 
-# --- the exercise card --------------------------------------------------------------
+# --- the exercise card -------------------------------------------------------
 
 
 def done(client, exercise, **fields):
@@ -422,7 +422,7 @@ def test_catalogue_done_without_htmx_goes_back_to_the_card(client, songs, le_fre
     )
 
 
-# --- the module card ------------------------------------------------------------
+# --- the module card ---------------------------------------------------------
 
 
 # @openspec catalogue#module-card#edited
@@ -502,7 +502,7 @@ def test_catalogue_the_module_card_without_htmx_redirects_to_the_module(client, 
     assert answer.headers["location"] == f"/catalogue?module={songs.id}"
 
 
-# --- moving an exercise -------------------------------------------------------------
+# --- moving an exercise ------------------------------------------------------
 
 
 @pytest.fixture
@@ -603,7 +603,7 @@ def test_catalogue_a_move_without_htmx_goes_back_to_the_module(
     assert answer.headers["location"] == f"/catalogue?module={songs.id}"
 
 
-# --- media on the card ---------------------------------------------------------------
+# --- media on the card -------------------------------------------------------
 
 
 # @openspec catalogue#media-on-the-card#listed
@@ -680,7 +680,7 @@ def test_catalogue_the_card_links_a_track_set_to_its_studio(
     assert "/drills" not in bare
 
 
-# --- archive and restore ----------------------------------------------------------------
+# --- archive and restore -----------------------------------------------------
 
 
 # @openspec catalogue#exercise-archived
@@ -776,7 +776,7 @@ def test_catalogue_restoring_over_a_live_name_changes_nothing(
     assert stored(conn, le_freak.id).archived_at is not None
 
 
-# --- delete ---------------------------------------------------------------------------------
+# --- delete ------------------------------------------------------------------
 
 
 # @openspec catalogue#exercise-deleted
