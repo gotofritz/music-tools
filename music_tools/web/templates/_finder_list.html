@@ -10,7 +10,7 @@
     {% else %}
     <form action="/exercises/{{ exercise.id }}/start" method="post"
           hx-post="/exercises/{{ exercise.id }}/start" hx-target="#day-log"
-          hx-swap="outerHTML" hx-include="#finder">
+          hx-swap="outerHTML">
       <button type="submit" class="pick">{{ exercise.name }}</button>
     </form>
     {% endif %}

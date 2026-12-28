@@ -29,7 +29,9 @@ room. The picker is `GET /picker` and `GET /picker/{slug}`, and picking posts
 - **The matching is a repository read**: live exercises in live modules, `name LIKE %q%` (case
   aside), optionally in one module, ordered like `exercises_due`. It goes in `views.py` as
   `finder_context`.
-- **A pick with nothing running posts `/exercises/{id}/start`**, as now.
+- **A pick with nothing running posts `/exercises/{id}/start`**, as now. A start or a switch
+  redraws the card with the finder empty; a stop or a discard keeps what was typed and chosen,
+  because those forms include the finder (`hx-include`).
 - **A pick while running opens a `<dialog>`** that `app.js` fills with the picked exercise's id.
   The dialog has one form, posting `POST /entries/{running}/switch` with `exercise_id` and the
   button pressed (`algorithm=normal|short|long|rotate|hold`, or `discard=1`). Cancel closes the

@@ -15,7 +15,7 @@ things: find the exercise, then run it. It can sit at reading width like the res
 - **START goes.** The clock starts when an exercise is picked, so the "untitled `Practice` line,
   claimed later" flow is retired (**BREAKING**). END stays, offered when nothing is running.
 - **Once an exercise is running**, its details (name, speed, target, notes and its media list)
-  and the stop box appear under the finder. The finder stays.
+  and the stop box appear under the finder. The finder stays, cleared by the start.
 - **Picking another exercise while one is running** opens a dialog: the five stops and discard
   for the running one, or cancel. Choosing one closes the running line that way and starts the
   new one.

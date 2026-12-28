@@ -120,7 +120,7 @@ def end_the_day(
 
 
 @router.post("/exercises/{exercise_id}/start")
-async def start(
+def start(
     request: Request,
     exercise_id: int,
     conn: sqlite3.Connection = Depends(get_conn),
@@ -144,7 +144,7 @@ async def start(
         ) from None
     return fragment_or_redirect(
         request,
-        _redraw(conn, now=now, history=was_ended, **_finder(await _form(request))),
+        _redraw(conn, now=now, history=was_ended),  # a start clears the finder
     )
 
 
@@ -236,7 +236,7 @@ async def switch(
         raise HTTPException(
             status_code=409, detail="that entry is already finished"
         ) from None
-    return fragment_or_redirect(request, _redraw(conn, now=now, **_finder(form)))
+    return fragment_or_redirect(request, _redraw(conn, now=now))  # cleared, as a start
 
 
 @router.post("/entries/{entry_id}/discard")
@@ -344,8 +344,9 @@ def _redraw(
     """The log, and whatever else the write changed, out of band — the same id
     twice in one response is a fight over the swap.
 
-    `q` and `module_id` are the finder as it was when the button was pressed
-    (the forms include it), so the list the player picked from stays put.
+    `q` and `module_id` are the finder as it was when a stop or a discard was
+    pressed (those forms include it), so the list stays put; a start or a
+    switch leaves them out, and the finder comes back empty.
 
     `history` is for the writes that change which days are Earlier — ending the
     day, or starting on one that was ended — and adds that list out of band.

@@ -41,7 +41,7 @@ END SHALL be offered when the day has lines and none is running. It SHALL move t
 ## ADDED Requirements
 
 ### Requirement: Finder
-Under the date, the card SHALL have a text box for part of an exercise's name and a menu of the live modules. Under them, a list of live exercises SHALL appear only when the box has at least 3 characters or a module is chosen. With both, it SHALL list that module's exercises whose names contain the text. The list SHALL be due first. Picking an exercise with nothing running SHALL start it. The finder SHALL stay while an exercise is running.
+Under the date, the card SHALL have a text box for part of an exercise's name and a menu of the live modules. Under them, a list of live exercises SHALL appear only when the box has at least 3 characters or a module is chosen. With both, it SHALL list that module's exercises whose names contain the text. The list SHALL be due first. Picking an exercise with nothing running SHALL start it. The finder SHALL stay while an exercise is running, and a start or a switch SHALL clear it.
 
 #### Scenario: Empty until asked
 - **WHEN** the box has fewer than 3 characters and no module is chosen
@@ -62,6 +62,10 @@ Under the date, the card SHALL have a text box for part of an exercise's name an
 #### Scenario: Picked
 - **WHEN** an exercise is picked with nothing running
 - **THEN** a line for it starts now, and its card shows under the finder
+
+#### Scenario: Cleared
+- **WHEN** an exercise is started, or switched to
+- **THEN** the box is empty, no module is chosen, and nothing is listed
 
 ### Requirement: Switching exercise
 Picking an exercise while another is running SHALL first ask how the running one ends: one of the five stops, discard, or cancel. A stop or discard SHALL close the running line that way and start the picked one, in one operation. Cancel SHALL change nothing.

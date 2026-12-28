@@ -2,8 +2,8 @@
 
    One form. The box sends it as it is typed and the menu when it changes, and
    the list under them is redrawn; without JavaScript, find loads today with
-   the list filled in. The writes on the card include it (`hx-include`), so
-   the list the player picked from is still there after a start or a stop. #}
+   the list filled in. A start or a switch clears it; a stop or a discard
+   includes it (`hx-include`), so the list is still there for the next one. #}
 <form id="finder" class="finder" action="/picker" method="get"
       hx-get="/picker" hx-target="#finder-list" hx-swap="outerHTML"
       hx-trigger="input changed delay:300ms from:#finder-q, change from:#finder-module, submit">

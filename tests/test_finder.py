@@ -385,3 +385,39 @@ def test_switch_from_a_closed_line_is_a_conflict(client, conn, le_freak, espress
     )
 
     assert answer.status_code == 409
+
+
+# @openspec today-page#cleared
+def test_finder_is_cleared_by_a_start_and_by_a_switch(
+    client, conn, songs, le_freak, espresso
+):
+    finder = {"q": "fre", "module": str(songs.id)}
+
+    started = client.post(f"/exercises/{le_freak.id}/start", data=finder, headers=hx())
+    switched = client.post(
+        f"/entries/{live(conn).id}/switch",
+        data={**finder, "exercise_id": espresso.id, "algorithm": "normal"},
+        headers=hx(),
+    )
+
+    for answer in (started, switched):
+        assert 'id="finder-q" name="q" value=""' in answer.text
+        assert (
+            " selected"
+            not in answer.text[answer.text.index('id="finder-module"') :].split(
+                "</select>"
+            )[0]
+        )
+        assert found(answer.text) == []
+
+
+def test_finder_is_kept_after_a_stop(client, conn, songs, le_freak):
+    picked(client, le_freak)
+
+    answer = client.post(
+        f"/entries/{live(conn).id}/done",
+        data={"q": "", "module": str(songs.id)},
+        headers=hx(),
+    )
+
+    assert found(answer.text) == ["le freak"]

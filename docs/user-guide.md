@@ -143,8 +143,8 @@ starts it without opening a window.
 - **The finder stays** while you practise. Click another exercise in it and a
   box asks how the one running ends: one of the five stops, **discard**, or
   **cancel**. Pick a stop or discard and the running one closes that way and
-  the new one starts. What you had typed and chosen in the finder is still
-  there after a start or a stop, so the next tune is one click away.
+  the new one starts. Starting or switching clears the finder; after a stop
+  or a discard, what you had typed and chosen is still there.
 - **Log** is today, line by line, with the entry that is running now counting
   up. **Totals** underneath is the subtotal per log group and the total for the
   day — the same numbers as `practice log`.
