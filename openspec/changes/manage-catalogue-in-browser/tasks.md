@@ -13,7 +13,7 @@ with `# @openspec`. `make qa` at the end of each group.
 - [ ] 2.1 `catalogue.add_module` (taken name raises `InUse`, goes last), with a domain test; verify with `make test ARGS=tests/test_catalogue.py`
 - [ ] 2.2 The **+** under each column; route tests for `#module-added`, `#exercise-added` and `catalogue#add-from-a-column#name-taken`
 - [ ] 2.3 The exercise card's in-place fields, with `next_due` and `practiced_count` editable; route tests for `#speed-changed`, `#while-typing`, `#bad-value`, `catalogue#exercise-card#name-taken` and `#order-follows`
-- [ ] 2.4 The module card behind the pencil; route tests for `#edited` and `catalogue#module-card#name-taken`
+- [ ] 2.4 The module card behind the pencil, in the second column, saved on done; route tests for `#edited`, `#cancelled` and `catalogue#module-card#name-taken`
 
 ## 3. Moving, media, archive and delete
 

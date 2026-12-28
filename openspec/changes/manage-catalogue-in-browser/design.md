@@ -23,14 +23,17 @@ modules by dragging (position is a number on the module card for now).
 ## Decisions
 
 - **One page, `/catalogue`, with the choice in the query string** (`?module=<id>&exercise=<id>`, or
-  `&edit=module`). A click is an `hx-get` of the columns to its right, with `hx-push-url`, so the back
+  `?module=<id>&edit=1` for the module card). A click is an `hx-get` of the columns to its right, with `hx-push-url`, so the back
   button and a reload give the same columns. Without HTMX the same links load the whole page. Ids
   rather than slugs, because a rename would otherwise break the address.
 - **Columns are fragments**: `_catalogue_modules.html`, `_catalogue_exercises.html`,
   `_catalogue_card.html` (exercise or module). A write answers with the fragment it changed, and the
   columns it affects out of band (a rename redraws the column it is listed in, a due date redraws the
   exercises' order, a move redraws both lists). An id appears once per answer.
-- **Cards save field by field** with `hx-patch` per input, as the module page's rows do now; the raw
+- **The module card is one form** in the second column: done posts it whole and answers with the
+  exercises list (and the modules column out of band); cancel is a plain `hx-get` of the list. A
+  refusal answers with the card again, its message and the values typed.
+- **The exercise card saves field by field** with `hx-patch` per input, as the module page's rows do now; the raw
   form is read so a missing field is left alone. `_fields` and `_bpm` move from `routes/modules.py`
   to the catalogue routes, and `EDITABLE` gains `next_due` and `practiced_count`.
 - **`catalogue.add_module`**, so the domain refuses a taken name with `InUse` instead of an

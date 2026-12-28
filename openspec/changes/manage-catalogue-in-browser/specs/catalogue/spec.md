@@ -7,7 +7,7 @@ Sets up the modules and their exercises in the browser, in three columns: the mo
 ## ADDED Requirements
 
 ### Requirement: Three columns
-The catalogue SHALL show the live modules in their order in the first column, the chosen module's live exercises in the second, and the chosen exercise's or module's card in the third. Choosing SHALL redraw only the columns to its right. The choice SHALL be in the address, so that a reload or a link opens the same columns. The nav SHALL link to today and to the catalogue.
+The catalogue SHALL show the live modules in their order in the first column, the chosen module's live exercises in the second, and the chosen exercise's card in the third. Choosing SHALL redraw only the columns to its right. The choice SHALL be in the address, so that a reload or a link opens the same columns. The nav SHALL link to today and to the catalogue.
 
 #### Scenario: Module chosen
 - **WHEN** a module is clicked
@@ -75,15 +75,19 @@ An exercise's name, speed, target BPM, style, notes, due date and count SHALL be
 - **THEN** the exercises column is in its new order
 
 ### Requirement: Module card
-The pencil on a module SHALL open its card in the third column, where its name, log group and position are edited and saved when changed. A new name SHALL change its slug. A name in use SHALL be refused.
+The pencil on a module SHALL open its card in the second column, in place of the exercises, to edit its name, log group and position. **Done** SHALL save them together and bring the list back; **cancel** SHALL bring it back with nothing saved. A new name SHALL change the module's slug. A name in use SHALL be refused, and the card stay open.
 
 #### Scenario: Edited
-- **WHEN** a module's name, log group or position is changed on its card
-- **THEN** the modules column shows the change
+- **WHEN** a module's name, log group or position is changed on its card and done is pressed
+- **THEN** the exercises list is back and the modules column shows the change
+
+#### Scenario: Cancelled
+- **WHEN** fields are changed on the card and cancel is pressed
+- **THEN** the exercises list is back and nothing is saved
 
 #### Scenario: Name taken
 - **WHEN** another module's name is typed
-- **THEN** it is refused with a message and the name stays
+- **THEN** it is refused with a message, nothing is saved, and the card stays open
 
 ### Requirement: Move an exercise
 An exercise SHALL be moved to another live module by dragging it onto that module, or by choosing the module on its card. Its schedule and media SHALL go with it. A move the catalogue refuses SHALL leave it where it was, with the reason.
