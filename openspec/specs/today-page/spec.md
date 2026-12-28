@@ -15,18 +15,7 @@ The page SHALL show the lines of the practice day in the order they were started
 
 #### Scenario: Queues are elsewhere
 - **WHEN** exercises are due
-- **THEN** the page links to the modules and does not list them
-
-### Requirement: START
-START SHALL open a line called `Practice` from that moment, finishing whatever was running, with the picker under it.
-
-#### Scenario: Pressed
-- **WHEN** START is pressed
-- **THEN** the line is running and the picker is shown
-
-#### Scenario: Then stop on a row
-- **WHEN** START is pressed, and then stop on a row of a module
-- **THEN** the time since START is that row's
+- **THEN** the page links to the catalogue and does not list them
 
 ### Requirement: Picker
 The picker SHALL have a button for each live module, in order, which opens its live rows, those due first, read-only. Picking a row SHALL start it.
@@ -137,3 +126,14 @@ Every finished line, today's or an earlier day's, SHALL be editable in place, ea
 #### Scenario: Running line
 - **WHEN** a line is running
 - **THEN** it has no boxes and no remove
+
+### Requirement: START, then a row
+START SHALL open a line called `Practice` from that moment, finishing whatever was running, with the picker under it. The row picked next SHALL take that line, and the time since START.
+
+#### Scenario: Pressed
+- **WHEN** START is pressed
+- **THEN** the line is running and the picker is shown
+
+#### Scenario: Then a row picked
+- **WHEN** START is pressed, and then a row is picked
+- **THEN** the line is that row's, from the moment START was pressed

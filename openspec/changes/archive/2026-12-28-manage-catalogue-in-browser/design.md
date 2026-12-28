@@ -63,7 +63,7 @@ modules by dragging (position is a number on the module card for now).
 
 - [Forgetting to press START no longer has a fix in the page] → today, a row's stop on a module page
   with nothing running wrote the line backwards from the last one. With the module pages gone, that
-  path has no button. The domain keeps it; a button for it on today is a follow-up issue.
+  path has no button. The domain keeps it; a button for it on today is issue #74.
 - [Out-of-band redraws get the ids wrong] → each write's route test checks the ids in the answer
   appear once.
 - [The JavaScript has no tests] → the drag and the in-place saving are checked by hand, as AGENTS.md
