@@ -20,7 +20,7 @@ load-bearing.
   arranges their music is not this module's business.
 - **Every audio file is in a group, and most groups have one member.** A
   single file gets a group made for it, so a set of one and a set of stems are
-  the same shape downstream: the player plays a set, and loops hang
+  the same shape downstream: the player plays a set, and drills hang
   off the group. Adding a file to an existing group is what makes a track set,
   and it is the only way to make one.
 """

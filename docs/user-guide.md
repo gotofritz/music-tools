@@ -9,11 +9,11 @@ There are two halves, and they are heading towards being one:
   are playing it, when you last did it, and when it comes back. It is the
   spreadsheet, as a program. It has two doors into the same file: the commands
   below, and a page in your browser (`practice serve`, further down).
-- **Loops** build the practice track itself: a passage over and over with
-  bits of it — a bar, a beat, a track — taken out. A loop is a short script,
-  written on the loops page or run with `practice loop`.
+- **Drills** build the practice track itself: a passage over and over with
+  bits of it — a bar, a beat, a track — taken out. A drill is a short script,
+  written on the drills page or run with `practice drill`.
 
-Part 1 below is keeping track. Part 2 is loops. Read whichever you need.
+Part 1 below is keeping track. Part 2 is drills. Read whichever you need.
 
 Ask a developer to do the one-off setup in [README.md](../README.md#setup)
 first.
@@ -345,9 +345,9 @@ plays in mono, which is what keeps eight tracks from filling the browser's
 memory. Play a set to the end and the card says how closely the tracks agreed.
 Without JavaScript a set is a stack of separate players, not in sync.
 
-## Loops, written as scripts
+## Drills, written as scripts
 
-Under a tune's player is a **loops** link. A loop is a few lines saying what
+Under a tune's player is a **drills** link. A drill is a few lines saying what
 to play and how, written against the tune's bars and tracks, and the page
 checks it as you type. To start one, give it a name and the Transcribe!
 marker export for the tune (an absolute path, like an attachment's). Then:
@@ -362,11 +362,11 @@ let verse = [BAR2:BAR8]  name a range, then use it: verse * 4
 repeat 8:                everything indented under it, eight times
     verse bass=100
     verse bass=0
-speed 80%                at the top: the whole loop's speed
+speed 80%                at the top: the whole drill's speed
 pitch -2                 at the top: semitones
 ```
 
-Two more shapes, for loops that change as they go:
+Two more shapes, for drills that change as they go:
 
 ```
 repeat n in 1..4:              n is 1, then 2, 3, 4; {…} works it out in a name
@@ -382,10 +382,10 @@ ranges are ordinary bars and beats inside the passage: `bass: [BAR4]=0`.
 
 A track is called by its name in the set, or `t1`, `t2`… in order. A track
 the script does not mention plays as the mixer has it. With no `speed` line
-the loop plays at the row's speed. Anything wrong is shown under the text
+the drill plays at the row's speed. Anything wrong is shown under the text
 with its line and column; **render** saves the script and plays the result,
 which you can also download. A set of more than four tracks starts with a
-`tracks` line naming the four the loop uses.
+`tracks` line naming the four the drill uses.
 
 ## How fast you are playing it
 
@@ -545,18 +545,18 @@ read in a diff.
 
 # Part 2 — Building a practice track
 
-## What a loop is for
+## What a drill is for
 
 You have a tricky four bars. You can play them slowly. You cannot play them
 in time, and you cannot play them without looking.
 
-A loop is the same passage, over and over, with bits of it taken out — a
+A drill is the same passage, over and over, with bits of it taken out — a
 bar, a beat, one track of a set. The silence is the point. Where the
 recording stops, you keep playing, and the next time it comes back in you
 find out whether you were still in the right place. Nothing is stretched:
 silence is exactly as long as the audio it replaces, so the pulse never moves.
 
-A loop is written as a short **script**. The loops page (Part 1, "Loops,
+A drill is written as a short **script**. The drills page (Part 1, "Drills,
 written as scripts") is the easy way in: it checks the script as you type and
 plays the result. This part is the same thing from Terminal, with the whole
 language and a recipe for every drill the old `loop` command had.
@@ -577,7 +577,7 @@ beat. Then **File → Export markers** to a `.txt` file next to your audio.
 
 Three things are worth knowing:
 
-- **Mark the pickup.** A loop lines the first bar up with the very start of
+- **Mark the pickup.** A drill lines the first bar up with the very start of
   the snippet. Any audio *before* your first marker cannot be reached, and it
   pushes everything else out of place. If your snippet starts on an upbeat,
   put a marker on that upbeat.
@@ -649,14 +649,14 @@ repeat n in 1..4:
 
 The last one plays the bass on all four beats of every bar, then beats 1–3,
 then 1–2, then beat 1 alone. At the top of a script, `speed 80%` slows the
-whole loop down at the same pitch, and `pitch -2` moves it in semitones. A
+whole drill down at the same pitch, and `pitch -2` moves it in semitones. A
 set of more than four tracks starts with `tracks bass, drums, keys, click`,
-naming the four the loop uses. `#` starts a comment.
+naming the four the drill uses. `#` starts a comment.
 
 `config/example.loop` is a real one, thinning a four-bar passage out a beat
 at a time.
 
-## Drills, as scripts
+## The old named drills, as scripts
 
 The old `loop` command had named drills. Each one is a few lines of script,
 here over a four-bar phrase with bar 1 kept and the rest drilled (the old
@@ -689,7 +689,7 @@ anything the named drills never offered.
 Open Terminal, go to the project folder, and run:
 
 ```bash
-uv run practice loop verse.loop --audio "loop 1.wav" --markers "loop 1.txt"
+uv run practice drill verse.loop --audio "verse 1.wav" --markers "verse 1.txt"
 ```
 
 Give `--audio` once per track for a set. It writes `verse.wav` beside the
@@ -709,7 +709,7 @@ be read:
 - **"UP1 is a point, not a span"** — a cue on its own is a moment, not a
   stretch of time; give the range an end, like `[UP1:END]`.
 - **"[BAR6:BAR2] ends before it starts, so it plays nothing"** — a warning,
-  not an error; the rest of the loop plays.
+  not an error; the rest of the drill plays.
 - **"… is for the whole passage, so it goes on the passage's own line"** —
   `bass=0` indented under a passage; move it up onto the passage's line.
 - **"Markers run past the end of the snippet"** — the marker file and the

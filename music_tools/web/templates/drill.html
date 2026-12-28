@@ -1,47 +1,47 @@
-{# One loop's editor. The script is a plain form: save posts it, and the
-   rendered loop is a link. loop_editor.js checks the script as it is typed
+{# One drill's editor. The script is a plain form: save posts it, and the
+   rendered drill is a link. drill_editor.js checks the script as it is typed
    and renders into the player below. #}
 {% extends "base.html" %}
-{% block title %}{{ script.name }} — loop{% endblock %}
+{% block title %}{{ script.name }} — drill{% endblock %}
 {% block main %}
-<h1>{{ script.name }} <span class="muted">a loop of
-  <a href="/groups/{{ group.id }}/loops">{{ exercise.name if exercise else "this track set" }}</a></span></h1>
-<div class="loop-editor" data-check-url="/loops/{{ script.id }}/check"
-     data-save-url="/loops/{{ script.id }}" data-audio-url="/loops/{{ script.id }}/audio">
-  <form class="loop-form" action="/loops/{{ script.id }}" method="post">
+<h1>{{ script.name }} <span class="muted">a drill of
+  <a href="/groups/{{ group.id }}/drills">{{ exercise.name if exercise else "this track set" }}</a></span></h1>
+<div class="drill-editor" data-check-url="/drills/{{ script.id }}/check"
+     data-save-url="/drills/{{ script.id }}" data-audio-url="/drills/{{ script.id }}/audio">
+  <form class="drill-form" action="/drills/{{ script.id }}" method="post">
     <label>name <input type="text" name="name" value="{{ script.name }}" required></label>
     <textarea name="source" rows="14" cols="72" spellcheck="false" autocomplete="off"
-              aria-label="loop script"
+              aria-label="drill script"
               placeholder="[BAR2:BAR6] * 8">{{ script.source }}</textarea>
     <button type="submit">save</button>
   </form>
-  <div class="loop-check" aria-live="polite">
-    <p class="loop-problem problem"{% if not (check.problem or check.error) %} hidden{% endif %}>
+  <div class="drill-check" aria-live="polite">
+    <p class="drill-problem problem"{% if not (check.problem or check.error) %} hidden{% endif %}>
       {{- check.problem or (check.error.text if check.error else "") -}}</p>
-    <p class="loop-summary muted"{% if check.problem or check.error %} hidden{% endif %}>
+    <p class="drill-summary muted"{% if check.problem or check.error %} hidden{% endif %}>
       {%- if check.passes %}{{ check.passes | selectattr("opens") | list | length }} passes, {{ "%d:%02d" | format(check.duration // 60, check.duration % 60) }} before any speed change
       {%- else %}Nothing to play yet{% endif %}</p>
-    <ul class="loop-warnings">
+    <ul class="drill-warnings">
       {% for warning in check.warnings %}<li>{{ warning }}</li>{% endfor %}
     </ul>
-    <div class="loop-strip" aria-hidden="true">
+    <div class="drill-strip" aria-hidden="true">
       {% for one in check.passes[:400] %}<span class="{{ "silent" if one.silent else "sound" }}{{ "" if one.opens else " continued" }}"
         style="flex-grow: {{ "%g" | format(one.length) }}"></span>{% endfor %}
     </div>
   </div>
-  <div class="loop-render">
-    <a class="render" href="/loops/{{ script.id }}/audio" download="{{ script.name }}.wav">render</a>
-    <span class="loop-status muted"></span>
+  <div class="drill-render">
+    <a class="render" href="/drills/{{ script.id }}/audio" download="{{ script.name }}.wav">render</a>
+    <span class="drill-status muted"></span>
     <audio controls hidden></audio>
   </div>
-  <dl class="loop-names">
+  <dl class="drill-names">
     <dt>tracks</dt>
     <dd>{% for track in check.tracks %}<code>{{ track }}</code> or <code>t{{ loop.index }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</dd>
     {% if check.bars %}<dt>bars</dt><dd><code>{{ check.bars }}</code>, and a beat as <code>BAR2.B3</code></dd>{% endif %}
     {% if check.cues %}<dt>cues</dt><dd>{% for cue in check.cues %}<code>{{ cue }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
     <dt>markers</dt><dd class="muted">{{ script.marker_path }}</dd>
   </dl>
-  <details class="loop-help">
+  <details class="drill-help">
     <summary>how to write one</summary>
 <pre>[BAR2:BAR6] * 8          bars 2 to 6, the end of bar 6 included, eight times
 [BAR2:BAR8] * 2m         as many whole passes as fill two minutes
@@ -52,7 +52,7 @@ let verse = [BAR2:BAR8]  name a range, then: verse * 4
 repeat 8:                a block, indented under it, eight times
     verse bass=100
     verse bass=0
-speed 80%                at the top: the whole loop's speed (default: the row's)
+speed 80%                at the top: the whole drill's speed (default: the row's)
 pitch -2                 at the top: semitones
 
 repeat n in 1..4:        n counts 1, 2, 3, 4; {…} works it out in a name
@@ -62,8 +62,8 @@ repeat n in 1..4:        n counts 1, 2, 3, 4; {…} works it out in a name
     keys each bar: [B3:B4]=0 or over the same beats of every bar</pre>
   </details>
 </div>
-<form class="delete-loop" action="/loops/{{ script.id }}/delete" method="post">
-  <button type="submit">delete this loop</button>
+<form class="delete-drill" action="/drills/{{ script.id }}/delete" method="post">
+  <button type="submit">delete this drill</button>
 </form>
-<script src="/static/loop_editor.js" defer></script>
+<script src="/static/drill_editor.js" defer></script>
 {% endblock %}

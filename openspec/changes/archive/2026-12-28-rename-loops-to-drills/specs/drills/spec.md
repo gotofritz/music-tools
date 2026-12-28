@@ -1,16 +1,16 @@
-# loops Specification
+# Spec Delta
 
 ## Purpose
 
-Keeps loop scripts with the tune they are written for, checks them while they are typed, and renders them to sound.
+Keeps drills, the scripts written for a tune, with its track set, checks them while they are typed, and renders them to sound.
 
-## Requirements
+## ADDED Requirements
 
-### Requirement: Loops belong to a track set
-A loop SHALL belong to a track set, have a name and a script, and be removed with the set. Its tracks SHALL be called by their labels, or by their file names without the extension. It SHALL be renamed and deleted on its own.
+### Requirement: Drills belong to a track set
+A drill SHALL belong to a track set, have a name and a script, and be removed with the set. Its tracks SHALL be called by their labels, or by their file names without the extension. It SHALL be renamed and deleted on its own.
 
-#### Scenario: New loop
-- **WHEN** a loop is created
+#### Scenario: New drill
+- **WHEN** a drill is created
 - **THEN** it is on its set with an empty script, and its editor opens
 
 #### Scenario: No name
@@ -19,18 +19,18 @@ A loop SHALL belong to a track set, have a name and a script, and be removed wit
 
 #### Scenario: Set removed
 - **WHEN** the track set is removed
-- **THEN** its loops go with it
+- **THEN** its drills go with it
 
 #### Scenario: Deleted
-- **WHEN** a loop is deleted
-- **THEN** it is gone and the page goes back to the set's loops
+- **WHEN** a drill is deleted
+- **THEN** it is gone and the page goes back to the set's drills
 
-### Requirement: Markers of a loop
-A loop SHALL read its bars, beats and cues from a Transcribe! export named when it is made, which SHALL exist and be in the allowed folders. The times in it SHALL be the tune's own.
+### Requirement: Markers of a drill
+A drill SHALL read its bars, beats and cues from a Transcribe! export named when it is made, which SHALL exist and be in the allowed folders. The times in it SHALL be the tune's own.
 
 #### Scenario: File refused
 - **WHEN** the export is missing or outside the allowed folders
-- **THEN** the loop is not made and the page says why
+- **THEN** the drill is not made and the page says why
 
 #### Scenario: Tune with an intro
 - **WHEN** the first marker is one second into the tune
@@ -63,10 +63,10 @@ The editor SHALL show a script's error, or its length, passes and warnings, with
 - **THEN** the check names it as the problem
 
 ### Requirement: Rendered sound
-A loop SHALL render to one sound file as long as its passes, each track at its level, gain and shift, at the script's speed or else the exercise's, with its pitch kept. A muted track SHALL sound only where the script sets its level. Cuts SHALL be faded so that they do not click.
+A drill SHALL render to one sound file as long as its passes, each track at its level, gain and shift, at the script's speed or else the exercise's, with its pitch kept. A muted track SHALL sound only where the script sets its level. Cuts SHALL be faded so that they do not click.
 
 #### Scenario: Passes in order
-- **WHEN** a loop is rendered
+- **WHEN** a drill is rendered
 - **THEN** its passes follow each other and silent ones keep their length
 
 #### Scenario: Levels
@@ -93,8 +93,8 @@ A loop SHALL render to one sound file as long as its passes, each track at its l
 - **WHEN** the script has an error, or a file is gone
 - **THEN** there is no sound and the message says why
 
-### Requirement: Loops from the terminal
-`practice loop SCRIPT --audio FILE --markers FILE` SHALL render a script without the database, with each `--audio` a track, to the script's name as `.wav` or to `--output`. The audio SHALL begin at the first marker, unless `--whole` says the markers' times are the file's own.
+### Requirement: Drills from the terminal
+`practice drill SCRIPT --audio FILE --markers FILE` SHALL render a script without the database, with each `--audio` a track, to the script's name as `.wav` or to `--output`. The audio SHALL begin at the first marker, unless `--whole` says the markers' times are the file's own.
 
 #### Scenario: Rendered
 - **WHEN** a script is run with two audio files

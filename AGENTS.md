@@ -19,7 +19,7 @@ repository.
 
 Bass practice tooling for one player, on one machine. `practice` is a tracker of
 exercises, with a CLI and a local browser app (FastAPI, Jinja2, HTMX) over one
-domain, in SQLite. Its loops are built from scripts. `rearrange` is older, and is not
+domain, in SQLite. Its drills are built from scripts. `rearrange` is older, and is not
 being developed.
 
 ```
@@ -30,7 +30,7 @@ music_tools/
   domain/                the rules: session (the day log), catalogue, media, tempo,
                          scheduling, render (the cache, ffmpeg), waveform
   domain/loopscript/     the loop language: tokens, parse, compile to a Timeline
-  domain/loops.py        stored loops; loop_render.py mixes a Timeline into a wav
+  domain/drills.py       stored drills; drill_render.py mixes a Timeline into a wav
   loop.py                Transcribe! markers read into a Score
   db/repository.py       SQL in, models out
   db/migrations/         numbered .sql, applied in order
@@ -45,20 +45,20 @@ Easy to break, and not obvious from any one file:
 - **The domain composes writes**, one transaction for each operation. `db/repository.py`
   never opens one, and never decides anything.
 - **The domain raises plain exceptions.** Routes turn them into status codes, and `cli.py`
-  into click's. Only `loop.py` raises click's own, which `domain/loops.py` translates.
+  into click's. Only `loop.py` raises click's own, which `domain/drills.py` translates.
 - **The database is the only record of the practice history.** Never lose a row of it.
 - **Migrations are append-only.** Never change what one does; add one.
 - **A log line is a snapshot** of its exercise. Durations and totals are computed, never
   stored.
 - **Media files are referenced by path, never copied**, and only inside the allowed roots,
   checked again each time one is served.
-- **Every sound file is in a media group**, even alone. Loops hang off the group.
+- **Every sound file is in a media group**, even alone. Drills hang off the group.
 - **The render cache is disposable.** Its keys are content and settings; the database never
   refers to it.
 - **The compiler knows nothing about audio, and the renderer nothing about syntax.** A
   `Timeline` is all that passes between them. It is counted in sample frames, so that
-  loops do not drift.
-- **Routes answer with HTML fragments, not JSON** (the player, the loop check and the speed
+  drills do not drift.
+- **Routes answer with HTML fragments, not JSON** (the player, the drill check and the speed
   slider excepted). Other parts of the page ride along out of band, and an id must not
   appear twice in one answer.
 - **Every action is a real form**, which works without HTMX. A form cannot span table cells:

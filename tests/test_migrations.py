@@ -130,6 +130,44 @@ def test_an_end_a_day_out_from_its_start_is_brought_back(memory_db):
     }
 
 
+# @openspec practice-database#older-file
+def test_a_loop_script_stored_before_the_rename_is_a_drill(memory_db):
+    # "Loop" is to name a span between two markers; 008 renames the stored
+    # scripts to drills in place, so a script written before it still opens.
+    memory_db.executescript(
+        "BEGIN;"
+        + "".join(
+            path.read_text() for path in sorted(MIGRATIONS_DIR.glob("00[1-7]_*.sql"))
+        )
+        + "PRAGMA user_version = 7;COMMIT;"
+    )
+    with transaction(memory_db):
+        memory_db.execute(
+            "INSERT INTO module (name, slug, log_group, position)"
+            " VALUES ('SONGS', 'songs', 'REPERTOIRE', 0)"
+        )
+        memory_db.execute("INSERT INTO exercise (module_id, name) VALUES (1, 'x')")
+        memory_db.execute(
+            "INSERT INTO media_group (exercise_id, position, added_at)"
+            " VALUES (1, 0, '2026-12-28T21:00')"
+        )
+        memory_db.execute(
+            "INSERT INTO loop_script"
+            " (id, group_id, name, source, marker_path, created_at, updated_at)"
+            " VALUES (4, 1, 'verse', '[BAR1:BAR4]', '/tunes/x.txt',"
+            " '2026-12-28T21:00', '2026-12-28T21:00')"
+        )
+
+    migrate(memory_db)
+
+    row = memory_db.execute(
+        "SELECT id, group_id, name, source, marker_path FROM drill"
+    ).fetchone()
+    assert tuple(row) == (4, 1, "verse", "[BAR1:BAR4]", "/tunes/x.txt")
+    assert "loop_script" not in names(memory_db, "table")
+    assert "drill_group" in names(memory_db, "index")
+
+
 # @openspec practice-database#new-file
 def test_migrate_is_idempotent(memory_db):
     migrate(memory_db)

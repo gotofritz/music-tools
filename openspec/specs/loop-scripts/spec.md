@@ -62,7 +62,7 @@ Lines SHALL play from top to bottom. `* 8` SHALL repeat a range, and `repeat 8:`
 
 #### Scenario: Nothing written
 - **WHEN** the script is empty
-- **THEN** it is a loop of no length and not an error
+- **THEN** it is a drill of no length and not an error
 
 ### Requirement: Levels
 A range MAY set levels for its pass: `bass=50` and `bass=-6dB` relative to the mixer's gain, `all=50`, `silent`, `mute bass` and `solo drums`, later ones winning. A track SHALL be named by its label in any case, or `t1` to `t4`. A track not named SHALL play as the mixer has it. Silence SHALL last as long as the range.
@@ -126,11 +126,11 @@ An indented line under a range SHALL set one track's level over parts of it, as 
 - **THEN** it is an error
 
 ### Requirement: Header
-Before the first range a script MAY set `speed` (50% to 100%, or a BPM against the exercise's target), `pitch` (12 semitones either way) and `tracks`, for the whole loop. A script SHALL use at most four tracks: a bigger set SHALL name its four, and the others are silent.
+Before the first range a script MAY set `speed` (50% to 100%, or a BPM against the exercise's target), `pitch` (12 semitones either way) and `tracks`, for the whole drill. A script SHALL use at most four tracks: a bigger set SHALL name its four, and the others are silent.
 
 #### Scenario: Speed and pitch
 - **WHEN** a script begins with `speed 80%` and `pitch -2`
-- **THEN** the whole loop has them
+- **THEN** the whole drill has them
 
 #### Scenario: No speed
 - **WHEN** the script gives none

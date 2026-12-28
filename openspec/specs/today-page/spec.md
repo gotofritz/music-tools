@@ -66,9 +66,9 @@ The running line SHALL be a card with the exercise's name, speed, target and not
 - **WHEN** a file is attached, removed or moved on the card
 - **THEN** the players are redrawn; a label or a gain leaves them alone
 
-#### Scenario: Loops
+#### Scenario: Drills
 - **WHEN** the exercise has a track set
-- **THEN** the card links to its loops
+- **THEN** the card links to its drills
 
 ### Requirement: END
 END SHALL be offered when the day has lines and none is running. It SHALL move the day under Earlier and leave the page blank. START, or starting a row, SHALL bring the day back.

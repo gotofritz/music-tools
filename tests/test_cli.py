@@ -524,7 +524,7 @@ def test_subcommands_take_the_short_help_too(run):
     assert "close the line" in result.output
 
 
-# practice loop: a script file rendered from the terminal
+# practice drill: a script file rendered from the terminal
 
 
 def _snippet(folder, name: str, seconds: float = 4.0):
@@ -545,7 +545,7 @@ def _markers(folder, *bars: float):
 
 
 @pytest.fixture
-def loop_files(tmp_path, monkeypatch):
+def drill_files(tmp_path, monkeypatch):
     monkeypatch.setenv("MUSIC_TOOLS_DB", str(tmp_path / "practice.db"))
     bass = _snippet(tmp_path, "bass.wav")
     drums = _snippet(tmp_path, "drums.wav")
@@ -556,13 +556,13 @@ def loop_files(tmp_path, monkeypatch):
     return tmp_path, script, bass, drums, markers
 
 
-# @openspec loops#rendered
-def test_loop_renders_a_script_file(run, loop_files):
-    folder, script, bass, drums, markers = loop_files
+# @openspec drills#rendered
+def test_drill_renders_a_script_file(run, drill_files):
+    folder, script, bass, drums, markers = drill_files
     script.write_text("repeat 2:\n    [BAR1:BAR2]\n    [BAR1:BAR2] bass=0\n")
 
     result = run(
-        "loop",
+        "drill",
         str(script),
         "--audio",
         str(bass),
@@ -580,14 +580,14 @@ def test_loop_renders_a_script_file(run, loop_files):
     assert str(out) in result.output
 
 
-# @openspec loops#rendered
-def test_loop_writes_where_it_is_told(run, loop_files):
-    folder, script, bass, _, markers = loop_files
+# @openspec drills#rendered
+def test_drill_writes_where_it_is_told(run, drill_files):
+    folder, script, bass, _, markers = drill_files
     script.write_text("[BAR1]")
     out = folder / "elsewhere" / "practice.wav"
 
     result = run(
-        "loop",
+        "drill",
         str(script),
         "--audio",
         str(bass),
@@ -601,25 +601,25 @@ def test_loop_writes_where_it_is_told(run, loop_files):
     assert out.is_file()
 
 
-# @openspec loops#script-error
-def test_loop_reports_a_script_error_with_its_place(run, loop_files):
-    _, script, bass, _, markers = loop_files
+# @openspec drills#script-error
+def test_drill_reports_a_script_error_with_its_place(run, drill_files):
+    _, script, bass, _, markers = drill_files
     script.write_text("[BAR1]\n[BAR9]\n")
 
-    result = run("loop", str(script), "--audio", str(bass), "--markers", str(markers))
+    result = run("drill", str(script), "--audio", str(bass), "--markers", str(markers))
 
     assert result.exit_code != 0
     assert "verse.loop, line 2, column 2: no bar called BAR9" in result.output
 
 
-# @openspec loops#whole-file
-def test_loop_with_whole_files_reads_marker_times_as_the_files_own(run, loop_files):
-    folder, script, bass, _, _ = loop_files
+# @openspec drills#whole-file
+def test_drill_with_whole_files_reads_marker_times_as_the_files_own(run, drill_files):
+    folder, script, bass, _, _ = drill_files
     markers = _markers(folder, 1.0, 2.0, 3.0)  # 1 s into a 4 s file
     script.write_text("[BAR1:END]")
 
     result = run(
-        "loop",
+        "drill",
         str(script),
         "--audio",
         str(bass),
@@ -632,12 +632,12 @@ def test_loop_with_whole_files_reads_marker_times_as_the_files_own(run, loop_fil
     assert len(AudioSegment.from_file(folder / "verse.wav")) == 3000
 
 
-# @openspec loops#no-audio
-def test_loop_needs_audio(run, loop_files):
-    _, script, _, _, markers = loop_files
+# @openspec drills#no-audio
+def test_drill_needs_audio(run, drill_files):
+    _, script, _, _, markers = drill_files
     script.write_text("[BAR1]")
 
-    result = run("loop", str(script), "--markers", str(markers))
+    result = run("drill", str(script), "--markers", str(markers))
 
     assert result.exit_code != 0
     assert "--audio" in result.output

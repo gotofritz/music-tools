@@ -1,9 +1,9 @@
-// The loop editor: check the script as it is typed, and render it in place.
+// The drill editor: check the script as it is typed, and render it in place.
 //
 // The page works without this — save is a form, render a link. What this
 // adds: a debounced POST of the text to data-check-url, whose JSON answer
 // redraws the error or the summary and the strip of passes under the text;
-// and a render button that saves first, then fetches the rendered loop into
+// and a render button that saves first, then fetches the rendered drill into
 // the player, showing the server's sentence if it refuses.
 (function () {
   "use strict";
@@ -17,14 +17,14 @@
   }
 
   function init(root) {
-    var form = root.querySelector(".loop-form");
+    var form = root.querySelector(".drill-form");
     var text = form.querySelector("textarea");
-    var problem = root.querySelector(".loop-problem");
-    var summary = root.querySelector(".loop-summary");
-    var warnings = root.querySelector(".loop-warnings");
-    var strip = root.querySelector(".loop-strip");
+    var problem = root.querySelector(".drill-problem");
+    var summary = root.querySelector(".drill-summary");
+    var warnings = root.querySelector(".drill-warnings");
+    var strip = root.querySelector(".drill-strip");
     var render = root.querySelector("a.render");
-    var status = root.querySelector(".loop-status");
+    var status = root.querySelector(".drill-status");
     var audio = root.querySelector("audio");
     var timer = 0;
     var asked = 0;
@@ -122,7 +122,7 @@
         })
         .catch(function (failed) {
           status.textContent = "";
-          problem.textContent = failed.message || "The loop could not be rendered.";
+          problem.textContent = failed.message || "The drill could not be rendered.";
           problem.hidden = false;
         });
     });
@@ -132,9 +132,9 @@
       var box = document.createElement("div");
       box.innerHTML = html;
       var said = box.querySelector(".problem, #problem");
-      return ((said || box).textContent || "").trim() || "The loop could not be rendered.";
+      return ((said || box).textContent || "").trim() || "The drill could not be rendered.";
     }
   }
 
-  document.querySelectorAll(".loop-editor").forEach(init);
+  document.querySelectorAll(".drill-editor").forEach(init);
 })();
