@@ -154,23 +154,62 @@ def start_exercise(
             and running.description == DEFAULT_DESCRIPTION
         ):
             return StartResult(entry=_claim(conn, running, exercise), closed=None)
-        module = repo.get_module(conn, exercise.module_id)
-        tempo = parse_tempo(exercise.speed or "", target_bpm=exercise.target_bpm)
-
         day = _start_day(conn, now=now)
         closed = _close_running(conn, day_id=day.id, now=now, rng=rng)
-        entry = repo.create_entry(
-            conn,
-            day_id=day.id,
-            started_at=now,
-            exercise_id=exercise.id,
-            description=exercise.name,
-            speed=exercise.speed,
-            bpm=tempo.bpm,
-            log_group=module.log_group if module else None,
-            notes=exercise.notes,
+        return StartResult(
+            entry=_open(conn, exercise, day_id=day.id, now=now), closed=closed
         )
-        return StartResult(entry=entry, closed=closed)
+
+
+def switch_exercise(
+    conn: sqlite3.Connection,
+    *,
+    entry_id: int,
+    exercise_id: int,
+    algorithm: Algorithm | None,
+    now: datetime,
+    rng: random.Random,
+) -> PracticeEntry:
+    """On to another exercise, saying how the running line ends.
+
+    `algorithm` finishes it and moves its schedule, as `finish_entry` does;
+    `None` discards it, as `discard_entry` does. Then the next one starts now.
+    It is one transaction, so a refusal leaves the running line as it was.
+    """
+    with transaction(conn):
+        entry = repo.get_entry(conn, entry_id)
+        if entry is None:
+            raise UnknownEntry(entry_id)
+        if entry.ended_at is not None:
+            raise EntryClosed(entry_id)
+        exercise = repo.get_exercise(conn, exercise_id)
+        if exercise is None:
+            raise UnknownExercise(exercise_id)
+        if algorithm is None:
+            repo.delete_entry(conn, entry.id)
+        else:
+            _finish(conn, entry, algorithm=algorithm, now=now, rng=rng)
+        day = _start_day(conn, now=now)
+        return _open(conn, exercise, day_id=day.id, now=now)
+
+
+def _open(
+    conn: sqlite3.Connection, exercise: Exercise, *, day_id: int, now: datetime
+) -> PracticeEntry:
+    """A new line for an exercise, snapshotted as it reads now."""
+    module = repo.get_module(conn, exercise.module_id)
+    tempo = parse_tempo(exercise.speed or "", target_bpm=exercise.target_bpm)
+    return repo.create_entry(
+        conn,
+        day_id=day_id,
+        started_at=now,
+        exercise_id=exercise.id,
+        description=exercise.name,
+        speed=exercise.speed,
+        bpm=tempo.bpm,
+        log_group=module.log_group if module else None,
+        notes=exercise.notes,
+    )
 
 
 def start_ad_hoc(

@@ -1,0 +1,22 @@
+{# What the finder found, due first. With nothing running a row is a start;
+   with something running it opens the switch dialog, which asks how the
+   running line ends (`app.js`). Without JavaScript that is a page of its own. #}
+<ul id="finder-list" class="finder-list">
+  {% for exercise in found %}
+  <li class="{% if exercise.next_due and exercise.next_due < today %}overdue{% endif %}">
+    {% if running %}
+    <a class="pick" href="/entries/{{ running.id }}/switch?exercise_id={{ exercise.id }}"
+       data-switch="{{ exercise.id }}" data-name="{{ exercise.name }}">{{ exercise.name }}</a>
+    {% else %}
+    <form action="/exercises/{{ exercise.id }}/start" method="post"
+          hx-post="/exercises/{{ exercise.id }}/start" hx-target="#day-log"
+          hx-swap="outerHTML">
+      <button type="submit" class="pick">{{ exercise.name }}</button>
+    </form>
+    {% endif %}
+    <span class="muted">{{ modules_by_id[exercise.module_id].name }}
+      {%- if exercise.speed %} · {{ tempo_text(exercise) }}{% endif %}
+      · {{ format_when(exercise.next_due, today) }}</span>
+  </li>
+  {% endfor %}
+</ul>

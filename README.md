@@ -28,16 +28,16 @@ confined to the configured roots.
 
 To play a sound file: open the exercise's card in the catalogue, press **+ add**,
 paste the file's absolute path (it must be inside your home directory, or
-`MUSIC_TOOLS_MEDIA_ROOTS`) and press **add**; then press **START** on today's
-page and pick the exercise. The card on today's page plays it as a waveform you can
+`MUSIC_TOOLS_MEDIA_ROOTS`) and press **add**. The player — a waveform you can
 click to seek, with loop, a speed slider that sets the row's speed without
-changing pitch, and a pitch control in semitones. The **?** in that box says
+changing pitch, and a pitch control in semitones — is coming back on the studio
+page; today's card no longer plays anything. The **?** in that box says
 how to get a path. Needs `ffmpeg` on the `PATH` for video, pitch shifts and anything that
 is not a wav.
 
-`practice serve` opens the same thing as a page on `127.0.0.1`. **Today** is a
-card carrying the material for whatever is being practised right now, and a day
-log that fills itself in. The **catalogue** sets up the modules and their
+`practice serve` opens the same thing as a page on `127.0.0.1`. **Today** has a
+finder (part of a name, a module, or both), the card of whatever is being
+practised right now, and a day log that fills itself in. The **catalogue** sets up the modules and their
 exercises in three columns (modules, a module's exercises, an exercise's card):
 add, edit, drag an exercise to another module, archive, restore and delete.
 

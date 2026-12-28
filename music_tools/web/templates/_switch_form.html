@@ -1,0 +1,22 @@
+{# How the running line ends before the next one starts: a stop, or discard.
+   `switch_to` is the exercise picked, when it is known (the page); in the
+   dialog `app.js` fills it in. #}
+<form action="/entries/{{ running.id }}/switch" method="post"
+      hx-post="/entries/{{ running.id }}/switch" hx-target="#day-log"
+      hx-swap="outerHTML">
+  <p>Before <strong class="switch-to">{{ switch_to.name if switch_to else "" }}</strong>,
+    how does {{ running.description or "this line" }} end?</p>
+  <input type="hidden" name="exercise_id" value="{{ switch_to.id if switch_to else "" }}">
+  <fieldset class="stop-box">
+    <legend>stop</legend>
+    {% for algorithm in ("normal", "short", "long", "rotate", "hold") %}
+    <button type="submit" name="algorithm" value="{{ algorithm }}">{{ algorithm }}</button>
+    {% endfor %}
+  </fieldset>
+  <button type="submit" name="discard" value="1" class="remove">discard</button>
+  {% if dialog %}
+  <button type="button" data-closes>cancel</button>
+  {% else %}
+  <a href="/">cancel</a>
+  {% endif %}
+</form>

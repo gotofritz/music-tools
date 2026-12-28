@@ -33,6 +33,7 @@ from music_tools.domain.session import (
     start_day,
     start_exercise,
     stop_exercise,
+    switch_exercise,
 )
 from tests.conftest import SteadyRandom
 
@@ -1004,3 +1005,84 @@ def test_the_running_line_is_not_deleted_by_hand(db, logged):
 def test_deleting_something_that_is_not_there_is_an_error(db):
     with pytest.raises(UnknownEntry):
         delete_entry(db, entry_id=404)
+
+
+# --- switching from one exercise to the next ----------------------------------
+
+
+@pytest.fixture
+def pops(db, slap):
+    return repo.create_exercise(db, module_id=slap.id, name="pops", speed="90")
+
+
+LATER = NOW + timedelta(minutes=10)
+
+
+# @openspec today-page#switched-with-a-stop
+def test_switch_exercise_with_a_stop_finishes_the_line_that_way(db, stomp, pops):
+    first = start_exercise(db, exercise_id=stomp.id, now=NOW, rng=RNG).entry
+
+    started = switch_exercise(
+        db,
+        entry_id=first.id,
+        exercise_id=pops.id,
+        algorithm=Algorithm.HOLD,
+        now=LATER,
+        rng=RNG,
+    )
+
+    closed = loaded(repo.get_entry(db, first.id))
+    assert closed.ended_at == LATER
+    assert loaded(repo.get_exercise(db, stomp.id)).practiced_count == 9
+    assert (started.exercise_id, started.started_at) == (pops.id, LATER)
+    assert loaded(current_entry(db, now=LATER)).id == started.id
+
+
+# @openspec today-page#switched-with-discard
+def test_switch_exercise_with_discard_drops_the_line(db, stomp, pops):
+    first = start_exercise(db, exercise_id=stomp.id, now=NOW, rng=RNG).entry
+
+    started = switch_exercise(
+        db, entry_id=first.id, exercise_id=pops.id, algorithm=None, now=LATER, rng=RNG
+    )
+
+    assert [entry.exercise_id for entry in repo.entries_for_day(db, first.day_id)] == [
+        pops.id
+    ]
+    assert loaded(repo.get_exercise(db, stomp.id)).practiced_count == 8
+    assert started.exercise_id == pops.id
+
+
+def test_switch_exercise_to_nothing_leaves_the_running_line(db, stomp):
+    first = start_exercise(db, exercise_id=stomp.id, now=NOW, rng=RNG).entry
+
+    with pytest.raises(UnknownExercise):
+        switch_exercise(
+            db,
+            entry_id=first.id,
+            exercise_id=404,
+            algorithm=Algorithm.NORMAL,
+            now=LATER,
+            rng=RNG,
+        )
+
+    assert loaded(repo.get_entry(db, first.id)).ended_at is None
+
+
+def test_switch_exercise_from_a_closed_line_is_refused(db, stomp, pops):
+    first = start_exercise(db, exercise_id=stomp.id, now=NOW, rng=RNG).entry
+    finish_entry(db, entry_id=first.id, algorithm=Algorithm.NORMAL, now=NOW, rng=RNG)
+
+    with pytest.raises(EntryClosed):
+        switch_exercise(
+            db,
+            entry_id=first.id,
+            exercise_id=pops.id,
+            algorithm=None,
+            now=LATER,
+            rng=RNG,
+        )
+    with pytest.raises(UnknownEntry):
+        switch_exercise(
+            db, entry_id=404, exercise_id=pops.id, algorithm=None, now=LATER, rng=RNG
+        )

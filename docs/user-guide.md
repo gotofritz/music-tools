@@ -127,23 +127,24 @@ starts it without opening a window.
 
 **The first page is today.**
 
-- **The card at the top of the log** is what you are practising right now:
-  what it is, how long you have been on it, its name, speed, target BPM and
-  notes — editable where they are — and its material: the audio, the video, the
-  YouTube player, the score, your own notes. Its media is editable in the card
-  too (names, order, remove, mix, add to a set, and **+ add**), so a
-  whole session never leaves this page. Under it are the five **stop** buttons
-  — `normal`, `short`, `long`, `rotate`, `hold` — and **discard**. Typing in
-  the card never restarts the player.
-- **START** starts the clock: it opens a line called `Practice` from now,
-  before you have said what you are playing, and shows one button per module
-  under it. Click one and its rows appear in a panel under the buttons, due
-  ones first; click the module again, or **close**, to hide the list. Click a
-  row and the line becomes that row's, keeping the time you pressed START.
-  A stop on the card before you pick closes it as it is (click its name in
-  the log to rename it).
-- Any stop (and discard) puts you back on the module buttons, so the next tune
-  is one click away.
+- **The card at the top of the log** starts with the **finder**: a box where
+  you type part of an exercise's name, and under it a menu of the modules.
+  The list under them stays empty until the box has at least three letters,
+  or a module is chosen, or both. Three letters search every module; a module
+  lists its exercises, overdue first; both together list that module's
+  matches. Click an exercise and it starts: the clock starts then.
+- **Under the finder is what you are practising right now**: what it is, how
+  long you have been on it, its name, speed, target BPM and notes — editable
+  where they are — and the list of its media (names, order, remove, mix, add
+  to a set, and **+ add**), with a **drills** link when it has a sound file.
+  Nothing plays here for now: the player is coming back on the studio page.
+  Under it are the five **stop** buttons — `normal`, `short`, `long`,
+  `rotate`, `hold` — and **discard**.
+- **The finder stays** while you practise. Click another exercise in it and a
+  box asks how the one running ends: one of the five stops, **discard**, or
+  **cancel**. Pick a stop or discard and the running one closes that way and
+  the new one starts. Starting or switching clears the finder; after a stop
+  or a discard, what you had typed and chosen is still there.
 - **Log** is today, line by line, with the entry that is running now counting
   up. **Totals** underneath is the subtotal per log group and the total for the
   day — the same numbers as `practice log`.
@@ -170,11 +171,11 @@ starts it without opening a window.
 - The line that is **running** gets no boxes: that one is
   what you are playing, and **done** and **discard** on the card are what move
   it. It becomes editable once it is closed, like every other line.
-- With nothing running, the card holds a **START** button (see above), and,
-  once the day has something in it, **END**. END is "done for the day": its
-  log, totals and all, moves to the top of **Earlier**, and today starts blank.
-  Nothing is deleted. Click **START** again — or start anything, here or from
-  the terminal — and the day is today's again, log and totals back. END is
+- With nothing running, the card holds the finder and, once the day has
+  something in it, **END**. END is "done for the day": its log, totals and
+  all, moves to the top of **Earlier**, and today starts blank. Nothing is
+  deleted. Start anything — here or from the terminal — and the day is
+  today's again, log and totals back. END is
   refused while something is running: stop or discard that first.
 
 **The catalogue** is where the modules and their exercises are *set up*:
@@ -275,12 +276,15 @@ with a message rather than quietly read.
 3. Paste it into the first box, name it in the second if you like, and press
    **add**. A path outside the allowed folders, or to a file that is not
    there, is refused with a message in the box.
-4. On today's page, press **START** and pick the exercise. The card at the
-   top of the log now has the player.
+4. The player is coming back on the studio page; for now nothing in the app
+   plays the file. It is kept, and so are its rendered speeds.
 
 ### The player
 
-The card shows the **waveform** with a red playhead. Click anywhere on it to
+*The player is off today's card until the studio page is built. This is how
+it worked, and how it will work there.*
+
+The card showed the **waveform** with a red playhead. Click anywhere on it to
 jump there; drag across it to pick a stretch to **loop**. **play**/**pause**,
 the time, and **loop** (your stretch, or the whole file) sit underneath, then:
 
@@ -332,7 +336,7 @@ Without JavaScript a set is a stack of separate players, not in sync.
 
 ## Drills, written as scripts
 
-Under a tune's player is a **drills** link. A drill is a few lines saying what
+On the running card, an exercise with a sound file has a **drills** link. A drill is a few lines saying what
 to play and how, written against the tune's bars and tracks, and the page
 checks it as you type. To start one, give it a name and the Transcribe!
 marker export for the tune (an absolute path, like an attachment's). Then:

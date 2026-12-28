@@ -229,3 +229,17 @@ document.addEventListener("drop", (event) => {
     values: { module_id: module.dataset.moduleId },
   });
 });
+
+// Picking another exercise in the finder while one is running: ask how the
+// running line ends first. The row is a link to the same question as a page,
+// for a browser with no JavaScript.
+document.addEventListener("click", (event) => {
+  const pick = event.target.closest && event.target.closest("[data-switch]");
+  if (!pick) return;
+  const dialog = document.getElementById("switch-dialog");
+  if (!dialog) return;
+  event.preventDefault();
+  dialog.querySelector('input[name="exercise_id"]').value = pick.dataset.switch;
+  dialog.querySelector(".switch-to").textContent = pick.dataset.name;
+  dialog.showModal();
+});
