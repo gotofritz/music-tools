@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}switch — practice{% endblock %}
+{% block main %}
+{% with running = entry %}{% include "_switch_form.html" %}{% endwith %}
+{% endblock %}

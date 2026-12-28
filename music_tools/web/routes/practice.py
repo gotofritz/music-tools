@@ -9,13 +9,14 @@ reload per exercise.
 import random
 import sqlite3
 from datetime import date, datetime, time, timedelta
+from typing import Any
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from music_tools.db import repository as repo
 from music_tools.domain import session
-from music_tools.domain.models import Module
 from music_tools.domain.scheduling import Algorithm
 from music_tools.domain.session import practice_day_for
 from music_tools.web import views
@@ -36,35 +37,33 @@ AMENDABLE = ("started_at", "ended_at", "description", "speed", "log_group", "not
 
 @router.get("/", response_class=HTMLResponse)
 def today(
+    q: str = "",
+    module: str = "",
     conn: sqlite3.Connection = Depends(get_conn),
     now: datetime = Depends(get_now),
 ) -> HTMLResponse:
-    """Today: the running log, the totals, and the days before this one."""
-    return HTMLResponse(render("today.html", **views.today_context(conn, now=now)))
+    """Today: the finder, the running card, the log, and the days before."""
+    context = views.today_context(conn, now=now, q=q, module_id=_module_id(module))
+    return HTMLResponse(render("today.html", **context))
 
 
 @router.get("/picker", response_class=HTMLResponse)
-def picker(
+def finder(
     request: Request,
+    q: str = "",
+    module: str = "",
     conn: sqlite3.Connection = Depends(get_conn),
     now: datetime = Depends(get_now),
-) -> HTMLResponse:
-    """The module buttons alone: START's answer, and what closing a list gives."""
-    return _picker_view(request, conn, now=now)
-
-
-@router.get("/picker/{slug}", response_class=HTMLResponse)
-def picker_list(
-    request: Request,
-    slug: str,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
-) -> HTMLResponse:
-    """The buttons with one module's live rows open under them."""
-    module = repo.find_module(conn, slug)
-    if module is None or module.archived_at is not None:
-        raise HTTPException(status_code=404, detail=f"no module called {slug}")
-    return _picker_view(request, conn, now=now, active=module)
+) -> Response:
+    """The finder's list for what is typed and chosen; today's page without HTMX."""
+    if not is_htmx(request):
+        return RedirectResponse(f"/?{urlencode({'q': q, 'module': module})}", 303)
+    context = views.finder_context(conn, q=q, module_id=_module_id(module))
+    running = views.running_entry(conn, now=now)
+    today = practice_day_for(now)
+    return HTMLResponse(
+        render("_finder_list.html", **context, running=running, today=today)
+    )
 
 
 @router.get("/days", response_class=HTMLResponse)
@@ -121,7 +120,7 @@ def end_the_day(
 
 
 @router.post("/exercises/{exercise_id}/start")
-def start(
+async def start(
     request: Request,
     exercise_id: int,
     conn: sqlite3.Connection = Depends(get_conn),
@@ -143,27 +142,10 @@ def start(
         raise HTTPException(
             status_code=404, detail="no exercise with that id"
         ) from None
-    return fragment_or_redirect(request, _redraw(conn, now=now, history=was_ended))
-
-
-@router.post("/entries")
-def just_start(
-    request: Request,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
-    rng: random.Random = Depends(get_rng),
-) -> Response:
-    """The clock first, the tune later: a line called `Practice` from now.
-
-    The today page's **START**: the session begins before anyone has said what
-    is being played, and the picker is drawn under the line. Picking a row
-    makes the line that row's, from the moment START was pressed; a stop on the
-    card closes it as it is, to be named afterwards. On an ended day it brings
-    the day back, so `#history` is redrawn.
-    """
-    was_ended = views.day_ended(conn, now=now)
-    session.start_ad_hoc(conn, rng=rng, description="Practice", now=now)
-    return fragment_or_redirect(request, _redraw(conn, now=now, history=was_ended))
+    return fragment_or_redirect(
+        request,
+        _redraw(conn, now=now, history=was_ended, **_finder(await _form(request))),
+    )
 
 
 @router.post("/entries/{entry_id}/done")
@@ -179,7 +161,8 @@ async def done(
     One click changes the log and the totals: the log is the response, and the
     totals ride along out of band.
     """
-    algorithm = _algorithm(request, await _form(request))
+    form = await _form(request)
+    algorithm = _algorithm(request, form)
     try:
         session.finish_entry(
             conn, entry_id=entry_id, algorithm=algorithm, now=now, rng=rng
@@ -190,11 +173,74 @@ async def done(
         raise HTTPException(
             status_code=409, detail="that entry is already finished"
         ) from None
-    return fragment_or_redirect(request, _redraw(conn, now=now, picker=True))
+    return fragment_or_redirect(request, _redraw(conn, now=now, **_finder(form)))
+
+
+@router.get("/entries/{entry_id}/switch", response_class=HTMLResponse)
+def switch_page(
+    entry_id: int,
+    exercise_id: int,
+    conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
+) -> HTMLResponse:
+    """How the running line ends, as a page: the switch dialog without JavaScript."""
+    entry = repo.get_entry(conn, entry_id)
+    exercise = repo.get_exercise(conn, exercise_id)
+    if entry is None or exercise is None:
+        raise HTTPException(status_code=404, detail="no such line or exercise")
+    return HTMLResponse(
+        render(
+            "switch.html",
+            entry=entry,
+            switch_to=exercise,
+            **views.chrome(conn, now=now),
+        )
+    )
+
+
+@router.post("/entries/{entry_id}/switch")
+async def switch(
+    request: Request,
+    entry_id: int,
+    conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
+    rng: random.Random = Depends(get_rng),
+) -> Response:
+    """On to another exercise: the running line ends the way chosen, or goes.
+
+    The stop pressed in the switch dialog sends its `algorithm`; discard sends
+    `discard`. Both happen in one call, so a refusal leaves the line running.
+    """
+    form = await _form(request)
+    algorithm = None if form.get("discard") else _algorithm(request, form)
+    try:
+        exercise_id = int(form.get("exercise_id", ""))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="which exercise is next?") from None
+    try:
+        session.switch_exercise(
+            conn,
+            entry_id=entry_id,
+            exercise_id=exercise_id,
+            algorithm=algorithm,
+            now=now,
+            rng=rng,
+        )
+    except session.UnknownEntry:
+        raise HTTPException(status_code=404, detail="no entry with that id") from None
+    except session.UnknownExercise:
+        raise HTTPException(
+            status_code=404, detail="no exercise with that id"
+        ) from None
+    except session.EntryClosed:
+        raise HTTPException(
+            status_code=409, detail="that entry is already finished"
+        ) from None
+    return fragment_or_redirect(request, _redraw(conn, now=now, **_finder(form)))
 
 
 @router.post("/entries/{entry_id}/discard")
-def discard(
+async def discard(
     request: Request,
     entry_id: int,
     conn: sqlite3.Connection = Depends(get_conn),
@@ -210,7 +256,9 @@ def discard(
         raise HTTPException(
             status_code=409, detail="that entry is already finished"
         ) from None
-    return fragment_or_redirect(request, _redraw(conn, now=now, picker=True))
+    return fragment_or_redirect(
+        request, _redraw(conn, now=now, **_finder(await _form(request)))
+    )
 
 
 @router.api_route("/entries/{entry_id}", methods=["PATCH", "POST"])
@@ -285,43 +333,25 @@ def remove_entry(
     )
 
 
-def _picker_view(
-    request: Request,
-    conn: sqlite3.Connection,
-    *,
-    now: datetime,
-    active: Module | None = None,
-) -> HTMLResponse:
-    """The picker as a fragment for HTMX, and as a page for a plain browser."""
-    context = views.picker_context(conn, now=now, active=active)
-    if is_htmx(request):
-        return HTMLResponse(render("_picker.html", **context))
-    return HTMLResponse(
-        render("picker.html", **{**views.chrome(conn, now=now), **context})
-    )
-
-
 def _redraw(
     conn: sqlite3.Connection,
     *,
     now: datetime,
-    picker: bool = False,
     history: bool = False,
+    q: str = "",
+    module_id: int | None = None,
 ) -> str:
     """The log, and whatever else the write changed, out of band — the same id
     twice in one response is a fight over the swap.
 
-    `picker` is for the writes that leave nothing running — a stop, a discard:
-    on the today page the log comes back with the module picker open, because
-    a stop is a start for the next one.
+    `q` and `module_id` are the finder as it was when the button was pressed
+    (the forms include it), so the list the player picked from stays put.
 
     `history` is for the writes that change which days are Earlier — ending the
     day, or starting on one that was ended — and adds that list out of band.
     Not every time: redrawing it would close the days the player has opened.
     """
-    context = views.today_context(conn, now=now)
-    if picker and context["running"] is None:
-        context |= views.picker_context(conn, now=now) | {"picker_open": True}
+    context = views.today_context(conn, now=now, q=q, module_id=module_id)
     html = render("_day_log.html", **context) + render(
         "_day_totals.html", oob=True, **context
     )
@@ -381,6 +411,16 @@ def _log_fragments(conn: sqlite3.Connection, *, now: datetime) -> str:
     return render("_day_log.html", **context) + render(
         "_day_totals.html", oob=True, **context
     )
+
+
+def _module_id(written: str) -> int | None:
+    """The finder's module menu: blank, or anything not an id, is every module."""
+    return int(written) if written.isdigit() else None
+
+
+def _finder(form: dict[str, str]) -> dict[str, Any]:
+    """The finder's box and menu, as a form that included them posted them."""
+    return {"q": form.get("q", ""), "module_id": _module_id(form.get("module", ""))}
 
 
 async def _form(request: Request) -> dict[str, str]:

@@ -34,7 +34,6 @@ from music_tools.db import repository as repo
 from music_tools.domain import media, waveform
 from music_tools.domain import render as renders
 from music_tools.domain.models import Exercise, MediaSource
-from music_tools.web import views
 from music_tools.web.deps import (
     exercise_ratio,
     fragment_or_redirect,
@@ -172,9 +171,7 @@ def attach(
         )
     if request.app.state.prerender and source.group_id is not None:
         _prerender(conn, background, group_id=source.group_id)
-    return fragment_or_redirect(
-        request, _list(request, conn, exercise_id, players=True, now=now)
-    )
+    return fragment_or_redirect(request, _list(request, conn, exercise_id))
 
 
 def _prerender(
@@ -219,9 +216,7 @@ def detach(
     source = _source(conn, source_id)
     with _reporting():
         media.detach(conn, source_id=source_id)
-    return fragment_or_redirect(
-        request, _list(request, conn, source.exercise_id, players=True, now=now)
-    )
+    return fragment_or_redirect(request, _list(request, conn, source.exercise_id))
 
 
 @router.post("/media/{source_id}/move")
@@ -238,9 +233,7 @@ def move(
         media.move(conn, source_id=source_id, direction=direction)
     except ValueError as unknown:
         raise HTTPException(status_code=400, detail=str(unknown)) from None
-    return fragment_or_redirect(
-        request, _list(request, conn, source.exercise_id, players=True, now=now)
-    )
+    return fragment_or_redirect(request, _list(request, conn, source.exercise_id))
 
 
 @router.api_route("/media/{source_id}", methods=["PATCH", "POST"])
@@ -309,7 +302,7 @@ def edit(
     repo.update_media_source(conn, source.id, label=label or None)
     return fragment_or_redirect(
         request,
-        _list(request, conn, source.exercise_id, players=changed, now=now),
+        _list(request, conn, source.exercise_id),
     )
 
 
@@ -382,21 +375,11 @@ def _source(conn: sqlite3.Connection, source_id: int) -> MediaSource:
     return source
 
 
-def _list(
-    request: Request,
-    conn: sqlite3.Connection,
-    exercise_id: int,
-    *,
-    players: bool = False,
-    now: datetime | None = None,
-) -> str:
+def _list(request: Request, conn: sqlite3.Connection, exercise_id: int) -> str:
     """The attachment list, as it now reads: what every write answers with.
 
     Aimed at the running card (`HX-Target: now-media-list`) the list keeps the
-    card's id. A write that changed the source set — `players` — also swaps the
-    card's players out of band, so a new file gets its waveform and a removed
-    one stops; a label or a gain leaves them, and the audio playing in them,
-    where they are.
+    card's id; aimed at a catalogue card (`row-media-N`) it is that card's list.
     """
     exercise = _exercise(conn, exercise_id)
     cards = media.exercise_media(conn, exercise_id=exercise_id)
@@ -404,16 +387,6 @@ def _list(
         return render("_row_media.html", exercise=exercise, cards=cards)
     if request.headers.get("HX-Target") != NOW_MEDIA_LIST:
         return render("_media_list.html", exercise=exercise, cards=cards)
-    html = render(
+    return render(
         "_media_list.html", exercise=exercise, cards=cards, list_id=NOW_MEDIA_LIST
     )
-    if players and now is not None:
-        running = views.running_entry(conn, now=now)
-        if running is not None and running.exercise_id == exercise.id:
-            html += render(
-                "_media_players.html",
-                oob=True,
-                cards=cards,
-                running_exercise=exercise,
-            )
-    return html

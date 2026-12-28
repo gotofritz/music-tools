@@ -1,0 +1,20 @@
+{# The finder: part of a name, a module, or both, and the list they narrow to.
+
+   One form. The box sends it as it is typed and the menu when it changes, and
+   the list under them is redrawn; without JavaScript, find loads today with
+   the list filled in. The writes on the card include it (`hx-include`), so
+   the list the player picked from is still there after a start or a stop. #}
+<form id="finder" class="finder" action="/picker" method="get"
+      hx-get="/picker" hx-target="#finder-list" hx-swap="outerHTML"
+      hx-trigger="input changed delay:300ms from:#finder-q, change from:#finder-module, submit">
+  <input type="search" id="finder-q" name="q" value="{{ finder_q }}"
+         placeholder="find an exercise" aria-label="find an exercise" autocomplete="off">
+  <select id="finder-module" name="module" aria-label="module">
+    <option value="">every module</option>
+    {% for module in finder_modules %}
+    <option value="{{ module.id }}"{% if finder_module == module.id %} selected{% endif %}>{{ module.name }}</option>
+    {% endfor %}
+  </select>
+  <noscript><button type="submit">find</button></noscript>
+</form>
+{% include "_finder_list.html" %}

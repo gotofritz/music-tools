@@ -71,7 +71,13 @@ def is_live_day(conn: sqlite3.Connection, *, day: date, now: datetime) -> bool:
     return day == practice_day_for(now) and not day_ended(conn, now=now)
 
 
-def today_context(conn: sqlite3.Connection, *, now: datetime) -> dict[str, Any]:
+def today_context(
+    conn: sqlite3.Connection,
+    *,
+    now: datetime,
+    q: str = "",
+    module_id: int | None = None,
+) -> dict[str, Any]:
     """Today's block and totals, and the days behind it — the whole of `GET /`.
 
     A day that has been ended is no longer today's: it is the first of the days
@@ -81,13 +87,9 @@ def today_context(conn: sqlite3.Connection, *, now: datetime) -> dict[str, Any]:
     today = practice_day_for(now)
     ended = day_ended(conn, now=now)
     summary = DaySummary(day=today) if ended else day_summary(conn, day=today, now=now)
-    page = chrome(conn, now=now)
-    running = page["running"]
-    if running is not None and running.exercise_id is None:
-        # START's line: the picker sits under it until a row claims it.
-        page |= picker_context(conn, now=now)
     return {
-        **page,
+        **chrome(conn, now=now),
+        **finder_context(conn, q=q, module_id=module_id),
         "day": today,
         "summary": summary,
         "day_ended": ended,
@@ -144,21 +146,35 @@ def modules_by_id(conn: sqlite3.Connection) -> dict[int, Module]:
     }
 
 
-def picker_context(
-    conn: sqlite3.Connection, *, now: datetime, active: Module | None = None
-) -> dict[str, Any]:
-    """The module buttons, and — for the open one — its live rows in queue order.
+#: How much of a name the finder needs before it searches every module.
+FINDER_MIN = 3
 
-    Overdue first and then by due date is what `exercises_due` already says, so
-    the list reads in the order the tab does.
+
+def finder_context(
+    conn: sqlite3.Connection, *, q: str = "", module_id: int | None = None
+) -> dict[str, Any]:
+    """The finder: its box, its menu, and the live exercises they narrow to.
+
+    Nothing is listed until the box has `FINDER_MIN` characters or a module is
+    chosen: a list of every exercise is the catalogue's job, not today's.
     """
+    text = q.strip()
+    asked = len(text) >= FINDER_MIN or module_id is not None
+    found = (
+        [
+            exercise
+            for exercise in repo.exercises_due(conn, module_id=module_id)
+            if text.casefold() in exercise.name.casefold()
+        ]
+        if asked
+        else []
+    )
     return {
-        "today": practice_day_for(now),
-        "picker_modules": repo.list_modules(conn),
-        "active": active,
-        "picker_rows": (
-            repo.exercises_due(conn, module_id=active.id) if active else []
-        ),
+        "finder_modules": repo.list_modules(conn),
+        "finder_q": q,
+        "finder_module": module_id,
+        "found": found,
+        "modules_by_id": modules_by_id(conn),
     }
 
 

@@ -1,10 +1,11 @@
-{# What is being practised right now: the line the log already has, the
-   material to play it from, and the ways out of it.
+{# Today's card: the finder, and under it what is being practised now.
 
    Any of the five stops moves the schedule on; `discard` takes a false start
    out again and logs nothing for it. There is no clock to stop — the entry is
-   the clock, and these are what move it. #}
+   the clock, and these are what move it. Nothing is played here: the player
+   is the studio's. #}
 <div id="now-playing" class="now-playing">
+  {% include "_finder.html" %}
   {% if running %}
   <h3>{{ running.description or "something" }}
     <span class="muted">since {{ running.started_at.strftime("%H:%M") }}
@@ -13,11 +14,9 @@
   {% with exercise = running_exercise %}
   {% include "_now_exercise.html" %}
   {% endwith %}
-  {% with cards = running_media %}
-  {% include "_media_players.html" %}
-  {% endwith %}
-  {# The list, and the same add dialog a module row has, answering into this
-     card. #}
+  {% for card in running_media if card.kind == "file" and card.group %}
+  <p><a class="studio" href="/groups/{{ card.group.id }}/drills">drills</a></p>
+  {% endfor %}
   {% with exercise = running_exercise, cards = running_media, list_id = "now-media-list" %}
   {% include "_media_list.html" %}
   <button type="button" class="add" data-opens="media-add-now"
@@ -27,16 +26,9 @@
   </dialog>
   {% endwith %}
   {% endif %}
-  {% if running.exercise_id is none %}
-  {# START's line, not yet anyone's: pick the tune here, and the row claims it. #}
-  {% include "_picker.html" %}
-  {% endif %}
-  {# The stops: one button per way it comes back, each sending its own
-     `algorithm`. Whatever it is, the answer is the log with the picker under
-     it — a stop is a start for the next one. #}
   <form class="finish" action="/entries/{{ running.id }}/done" method="post"
         hx-post="/entries/{{ running.id }}/done" hx-target="#day-log"
-        hx-swap="outerHTML">
+        hx-swap="outerHTML" hx-include="#finder">
     <fieldset class="stop-box">
       <legend>stop</legend>
       {% for algorithm in ("normal", "short", "long", "rotate", "hold") %}
@@ -46,23 +38,14 @@
   </form>
   <form action="/entries/{{ running.id }}/discard" method="post"
         hx-post="/entries/{{ running.id }}/discard" hx-target="#day-log"
-        hx-swap="outerHTML"
+        hx-swap="outerHTML" hx-include="#finder"
         hx-confirm="Discard this line? No time is logged for it.">
     <button type="submit" class="remove">discard</button>
   </form>
-  {% elif picker_open %}
-  {# A stop or a discard has just left nothing running: pick the next tune. #}
-  {% include "_picker.html" %}
-  {% if day_has_entries %}{% include "_end_day.html" %}{% endif %}
-  {% else %}
-  {# Nothing running: START is the clock. It opens an untitled `Practice` line
-     from now, and the row picked next makes it that row's, keeping its
-     start. On an ended day it brings the day back too. END,
-     once there is something to end, moves the day's log into Earlier. #}
-  <form class="start" action="/entries" method="post" hx-post="/entries"
-        hx-target="#day-log" hx-swap="outerHTML">
-    <button type="submit">START</button>
-  </form>
-  {% if day_has_entries and not day_ended %}{% include "_end_day.html" %}{% endif %}
+  <dialog id="switch-dialog" class="media-dialog">
+    {% with dialog = True, switch_to = None %}{% include "_switch_form.html" %}{% endwith %}
+  </dialog>
+  {% elif day_has_entries and not day_ended %}
+  {% include "_end_day.html" %}
   {% endif %}
 </div>

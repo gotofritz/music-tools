@@ -676,105 +676,7 @@ def test_a_day_page_is_open_and_its_edits_redraw_it_open(client, conn, earlier_d
 # --- the picker ---------------------------------------------
 
 
-# @openspec today-page#module-opened
-def test_the_picker_is_one_button_per_live_module_in_tab_order(
-    client, conn, slap, songs
-):
-    archived = repo.create_module(conn, name="OLD", log_group="TECHNIQUE")
-    repo.update_module(conn, archived.id, archived_at=NOW)
-
-    page = client.get("/picker", headers=hx()).text
-
-    assert page.index("SLAP") < page.index("SONGS")
-    assert "OLD" not in page
-    assert 'hx-get="/picker/slap"' in page
-    assert 'hx-get="/picker/songs"' in page
-    assert "<table" not in page  # buttons only until one is clicked
-
-
-# @openspec today-page#module-opened
-def test_a_modules_list_has_its_name_on_top_and_its_live_rows_due_first(
-    client, conn, songs, le_freak, espresso
-):
-    gone = repo.create_exercise(conn, module_id=songs.id, name="gone", next_due=TODAY)
-    repo.update_exercise(conn, gone.id, archived_at=NOW)
-
-    page = client.get("/picker/songs", headers=hx()).text
-
-    assert 'class="picker-list"' in page
-    assert page.index("<h3") < page.index("le freak") < page.index("espresso")
-    assert "SONGS" in page[page.index("<h3") :][:80]
-    assert "gone" not in page
-
-
-# @openspec today-page#module-opened
-def test_the_list_is_the_tabs_table_minus_what_only_a_tab_needs(
-    client, songs, le_freak
-):
-    page = client.get("/picker/songs", headers=hx()).text
-    table = page[page.index("<table") : page.index("</table>")]
-
-    for absent in (
-        'type="checkbox"',
-        "archive",
-        "stop",
-        "media",
-        "<template",
-        "hx-patch",
-    ):
-        assert absent not in table
-    assert "66%" in table and "133" in table  # speed and target, read-only
-
-
-def test_clicking_a_row_starts_it_with_the_tabs_own_call(client, songs, le_freak):
-    page = client.get("/picker/songs", headers=hx()).text
-
-    assert f'hx-post="/exercises/{le_freak.id}/start"' in page
-    assert f'action="/exercises/{le_freak.id}/start"' in page  # and with no JS
-    assert 'hx-target="#day-log"' in page
-
-
-# @openspec today-page#closed
-def test_the_open_modules_button_closes_the_list_and_a_close_control_does_too(
-    client, slap, songs, le_freak
-):
-    page = client.get("/picker/songs", headers=hx()).text
-
-    assert 'hx-get="/picker/slap"' in page  # the others still open theirs
-    assert 'hx-get="/picker/songs"' not in page  # this one now hides it
-    assert 'class="picker-close"' in page
-    assert page.count('hx-get="/picker"') >= 2  # the active button, and the close
-
-
-# @openspec today-page#module-gone
-def test_a_picker_for_an_unknown_or_archived_module_is_404(client, conn, songs):
-    assert client.get("/picker/nothing", headers=hx()).status_code == 404
-
-    repo.update_module(conn, songs.id, archived_at=NOW)
-    assert client.get("/picker/songs", headers=hx()).status_code == 404
-
-
 # --- START opens a slot, a stop is a start ----------
-
-
-# @openspec today-page#start-then-a-row#pressed
-def test_with_nothing_running_start_opens_an_unassigned_line(
-    client, conn, songs, le_freak
-):
-    """START is the clock: the line is there before the tune is chosen.
-
-    The habit is START, then off to a module tab, then a row's stop — which
-    makes the line that row's. A START that only showed the picker logged
-    nothing when the player went straight to a tab.
-    """
-    page = client.get("/").text
-    now_playing = page[page.index('id="now-playing"') : page.index("<h2>Log</h2>")]
-
-    assert ">START<" in now_playing
-    assert 'hx-post="/entries"' in now_playing
-    assert 'action="/entries"' in now_playing  # and with no JS
-    assert 'hx-get="/picker"' not in now_playing
-    assert running(conn) is None  # drawing the button writes nothing
 
 
 def test_the_picker_has_no_button_of_its_own_for_the_clock(client, songs):
@@ -785,91 +687,14 @@ def test_the_picker_has_no_button_of_its_own_for_the_clock(client, songs):
     assert "just start" not in page
 
 
-# @openspec today-page#start-then-a-row#pressed
-def test_start_opens_an_untitled_practice_line_with_the_picker_under_it(
-    client, conn, songs
-):
-    response = client.post("/entries", headers=hx(referer="http://localhost/"))
-
-    assert response.status_code == 200
-    entry = running(conn)
-    assert entry is not None
-    assert (entry.description, entry.exercise_id) == ("Practice", None)
-    assert '<section id="day-log"' in response.text
-    assert 'id="picker"' in response.text
-    assert f'hx-post="/entries/{entry.id}/done"' in response.text
-
-
-def test_the_picker_stays_under_the_slot_when_the_page_is_reloaded(client, conn, songs):
-    client.post("/entries", headers=hx(referer="http://localhost/"))
-
-    assert 'id="picker"' in client.get("/").text
-
-
 def test_a_running_row_has_no_picker_under_it(client, conn, songs, le_freak):
     start(client, le_freak.id)
 
     assert 'id="picker"' not in client.get("/").text
 
 
-# @openspec today-page#row-picked
-# @openspec today-page#then-a-row-picked
-def test_picking_a_row_under_the_slot_makes_the_line_that_rows(
-    client, conn, songs, le_freak
-):
-    client.post("/entries", headers=hx(referer="http://localhost/"))
-    later = NOW.replace(minute=59)
-    client.app.dependency_overrides[get_now] = lambda: later
-
-    response = start(client, le_freak.id, referer="http://localhost/")
-
-    day = repo.get_day(conn, TODAY)
-    assert day is not None
-    [entry] = repo.entries_for_day(conn, day.id)
-    assert (entry.exercise_id, entry.description) == (le_freak.id, "le freak")
-    assert (entry.started_at, entry.ended_at) == (NOW, None)
-    assert 'id="picker"' not in response.text
-
-
-# @openspec today-page#start-then-a-row#pressed
-def test_start_closes_whatever_was_running(client, conn, songs, le_freak):
-    start(client, le_freak.id)
-
-    client.post("/entries", headers=hx(referer="http://localhost/"))
-
-    day = repo.get_day(conn, TODAY)
-    assert day is not None
-    assert [e.description for e in repo.entries_for_day(conn, day.id)] == [
-        "le freak",
-        "Practice",
-    ]
-    assert running(conn).description == "Practice"
-
-
-def test_start_on_an_ended_day_brings_the_day_back(client, conn, le_freak):
-    start(client, le_freak.id)
-    client.post(f"/entries/{running(conn).id}/done", headers=hx())
-    client.post("/day/end", headers=hx())
-
-    response = client.post("/entries", headers=hx(referer="http://localhost/"))
-
-    assert "le freak" in response.text  # the log is today's again
-    assert running(conn).description == "Practice"
-
-
-# @openspec browser-app#more-days-and-picker
-def test_the_picker_without_htmx_is_a_page_of_its_own(client, songs, le_freak):
-    page = client.get("/picker/songs").text
-
-    assert "<html" in page
-    assert "le freak" in page
-
-
-# @openspec today-page#row-picked
-# @openspec today-page#then-a-row-picked
-def test_starting_a_row_from_the_picker_shows_it_running_with_no_picker(
-    client, conn, songs, le_freak
-):
+# @openspec today-page#picked
+def test_starting_a_row_from_the_finder_shows_it_running(client, conn, songs, le_freak):
     response = client.post(
         f"/exercises/{le_freak.id}/start", headers=hx(referer="http://localhost/")
     )
@@ -890,8 +715,8 @@ def test_the_running_card_has_the_five_stops_in_place_of_the_pulldown(
 
     page = client.get("/").text
     card = page[page.index('id="now-playing"') : page.index("<h2>Log</h2>")]
+    card = card[card.index("</form>") :]  # past the finder and its menu
 
-    assert "<select" not in card
     assert ">done<" not in card
     entry_id = running(conn).id
     for algorithm in ("normal", "short", "long", "rotate", "hold"):
@@ -903,7 +728,7 @@ def test_the_running_card_has_the_five_stops_in_place_of_the_pulldown(
 
 # @openspec today-page#five-stops
 @pytest.mark.parametrize("algorithm", ["normal", "short", "long", "rotate", "hold"])
-def test_every_stop_logs_the_entry_and_moves_the_schedule_then_offers_the_picker(
+def test_every_stop_logs_the_entry_and_moves_the_schedule_then_leaves_the_finder(
     client, conn, songs, le_freak, algorithm
 ):
     start(client, le_freak.id)
@@ -921,19 +746,19 @@ def test_every_stop_logs_the_entry_and_moves_the_schedule_then_offers_the_picker
     after = repo.get_exercise(conn, le_freak.id)
     assert after is not None
     assert after.practiced_count == 9
-    assert 'id="picker"' in response.text  # the same state as after START
-    assert 'hx-get="/picker/songs"' in response.text
+    assert 'id="finder"' in response.text  # the finder, for the next one
+    assert "stop-box" not in response.text
 
 
 # @openspec today-page#discard
-def test_discard_lands_on_the_picker_too(client, conn, songs, le_freak):
+def test_discard_leaves_the_finder_too(client, conn, songs, le_freak):
     start(client, le_freak.id)
 
     response = client.post(
         f"/entries/{running(conn).id}/discard", headers=hx(referer="http://localhost/")
     )
 
-    assert 'id="picker"' in response.text
+    assert 'id="finder"' in response.text
     assert running(conn) is None
 
 
@@ -1027,7 +852,7 @@ def test_the_card_embeds_the_media_list_and_the_attach_forms(
     assert 'id="media-list"' not in card
     assert 'hx-target="#now-media-list"' in card
     assert 'name="value"' in card  # the one box: path, link or note
-    assert "<audio" in card  # the player is still the card's
+    assert "<audio" not in card  # the player is the studio's
 
 
 def _from_card(**headers: str) -> dict[str, str]:
@@ -1035,7 +860,7 @@ def _from_card(**headers: str) -> dict[str, str]:
 
 
 # @openspec today-page#media-edited
-def test_attaching_from_the_card_answers_with_the_list_and_the_new_players(
+def test_attaching_from_the_card_answers_with_the_list_and_no_players(
     client, conn, songs, le_freak, loop_wav
 ):
     start(client, le_freak.id)
@@ -1049,13 +874,16 @@ def test_attaching_from_the_card_answers_with_the_list_and_the_new_players(
     source = media.exercise_media(conn, exercise_id=le_freak.id)[0].sources[0]
     assert response.status_code == 200
     assert 'id="now-media-list"' in response.text
-    assert 'id="media-players" hx-swap-oob="true"' in response.text
-    assert f'src="/media/{source.id}/audio"' in response.text
+    assert "hx-swap-oob" not in response.text
+    assert (
+        f">{source.label or 'loop.wav'}<" in response.text
+        or "loop.wav" in response.text
+    )
     assert 'id="media-list"' not in response.text
 
 
 # @openspec today-page#media-edited
-def test_removing_and_reordering_from_the_card_redraw_the_players(
+def test_removing_and_reordering_from_the_card_redraw_the_list(
     client, conn, songs, le_freak, loop_wav
 ):
     first = media.attach(
@@ -1071,7 +899,7 @@ def test_removing_and_reordering_from_the_card_redraw_the_players(
 
     for response in (moved, removed):
         assert 'id="now-media-list"' in response.text
-        assert 'id="media-players" hx-swap-oob="true"' in response.text
+        assert "hx-swap-oob" not in response.text
 
 
 # @openspec today-page#media-edited
@@ -1300,10 +1128,10 @@ def _idle(page: str) -> str:
     return page[page.index('id="now-playing"') : page.index("<h2>Log</h2>")]
 
 
-def test_end_sits_next_to_start_once_there_is_something_to_end(client, sample_block):
+def test_end_sits_under_the_finder_once_there_is_something_to_end(client, sample_block):
     idle = _idle(client.get("/").text)
 
-    assert ">START<" in idle
+    assert 'id="finder"' in idle
     assert 'hx-post="/day/end"' in idle
     assert 'action="/day/end"' in idle
     assert ">END<" in idle
@@ -1329,7 +1157,7 @@ def test_end_is_offered_beside_the_picker_after_a_stop_too(
         f"/entries/{running(conn).id}/done", headers=hx(referer="http://localhost/")
     )
 
-    assert 'id="picker"' in stopped.text
+    assert 'id="finder"' in stopped.text
     assert ">END<" in stopped.text
 
 
@@ -1365,7 +1193,7 @@ def test_after_ending_the_page_starts_blank_with_the_day_in_earlier(
     )
     assert 'id="day-2026-07-05"' in history  # the first of Earlier
     assert "00:53" in history
-    assert 'hx-post="/entries"' in _idle(page)
+    assert 'id="finder"' in _idle(page)
     assert ">END<" not in page
 
 
@@ -1386,17 +1214,17 @@ def test_ending_a_day_with_nothing_in_it_changes_nothing(client, conn):
 
 
 # @openspec today-page#brought-back
-def test_start_after_end_brings_the_day_back_and_opens_a_line(
-    client, conn, songs, sample_block
+def test_a_pick_after_end_brings_the_day_back_and_opens_a_line(
+    client, conn, songs, le_freak, sample_block
 ):
     client.post("/day/end", headers=hx())
 
-    response = client.post("/entries", headers=hx(referer="http://localhost/"))
+    response = start(client, le_freak.id, referer="http://localhost/")
 
     assert response.status_code == 200
     assert _ended_at(conn) is None
     assert "le freak" in response.text.split('id="history"')[0]  # the log is back
-    assert running(conn).description == "Practice"
+    assert running(conn).exercise_id == le_freak.id
     history = response.text[response.text.index('id="history"') :]
     assert 'id="day-2026-07-05"' not in history  # no longer an earlier day
     page = client.get("/").text
@@ -1443,12 +1271,10 @@ def test_an_ended_day_is_a_block_on_its_own_page_not_the_live_log(client, sample
     assert 'id="day-log"' not in page
 
 
-def test_end_and_start_without_htmx_redirect_back(client, sample_block):
+def test_end_without_htmx_redirects_back(client, sample_block):
     ended = client.post("/day/end", follow_redirects=False)
-    started = client.post("/entries", follow_redirects=False)
 
     assert (ended.status_code, ended.headers["location"]) == (303, "/")
-    assert (started.status_code, started.headers["location"]) == (303, "/")
 
 
 # --- correcting a line of the log, in place -------------------------------------------
@@ -1723,86 +1549,6 @@ def loop_wav(roots):
     return path
 
 
-# @openspec playback#one-file
-def test_the_card_plays_the_file_attached_to_the_exercise(
-    client, conn, le_freak, loop_wav
-):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
-    start(client, le_freak.id)
-
-    page = client.get("/").text
-
-    assert f'src="/media/{source.id}/audio"' in page
-    assert "<audio" in page
-    assert "loop.wav" in page
-
-
-# @openspec playback#one-file
-def test_a_single_track_player_has_a_volume_slider(client, conn, le_freak, loop_wav):
-    media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
-    start(client, le_freak.id)
-
-    page = client.get("/").text
-    player = page[page.index('class="player"') : page.index("</audio>")]
-    volume = page[page.index('class="volume"') :][:300]
-
-    assert 'class="volume"' in page
-    assert 'type="range"' in volume and 'min="0"' in volume and 'max="1"' in volume
-    assert 'aria-label="volume"' in volume
-    assert player  # inside the player's own controls, not beside it
-
-
-# @openspec playback#track-set
-def test_a_track_set_has_one_volume_over_the_whole_mix(
-    client, conn, le_freak, loop_wav
-):
-    from pydub import AudioSegment
-
-    drums = loop_wav.with_name("drums.wav")
-    AudioSegment.silent(duration=4000).export(drums, format="wav")
-    first = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
-    media.attach(
-        conn,
-        exercise_id=le_freak.id,
-        kind="file",
-        path=str(drums),
-        group_id=first.group_id,
-        now=NOW,
-    )
-    start(client, le_freak.id)
-
-    page = client.get("/").text
-
-    assert page.count('class="volume"') == 1  # the master; each track has a gain
-    assert page.count('class="gain"') == 2
-
-
-# @openspec media#embedded
-def test_a_youtube_attachment_is_an_embed_with_the_link_behind_it(
-    client, conn, le_freak
-):
-    media.attach(
-        conn,
-        exercise_id=le_freak.id,
-        kind="youtube",
-        url="https://www.youtube.com/watch?v=Kt2GdFbdVxo",
-        now=NOW,
-    )
-    start(client, le_freak.id)
-
-    page = client.get("/").text
-
-    # the one card that needs the network; the link is what is left without it
-    assert 'src="https://www.youtube.com/embed/Kt2GdFbdVxo"' in page
-    assert 'href="https://www.youtube.com/watch?v=Kt2GdFbdVxo"' in page
-
-
 # @openspec media#another-site
 def test_a_url_that_is_not_youtube_is_left_as_a_link(client, conn, le_freak):
     media.attach(
@@ -1836,7 +1582,7 @@ def test_text_is_shown_as_text(client, conn, le_freak):
 def test_an_exercise_with_nothing_attached_says_so(client, le_freak):
     start(client, le_freak.id)
 
-    assert "Nothing attached to this one yet" in client.get("/").text
+    assert "Nothing attached yet" in client.get("/").text
 
 
 def test_the_file_route_serves_what_is_on_disk(client, conn, le_freak, loop_wav):
@@ -2401,7 +2147,7 @@ def test_the_log_shows_text_and_keeps_the_boxes_in_templates_until_a_click(
     client, sample_block
 ):
     page = client.get("/").text
-    drawn = outside_templates(page)
+    drawn = outside_templates(page[page.index("<h2>Log</h2>") :])
 
     assert "<input" not in drawn
     assert "<textarea" not in drawn
@@ -2711,7 +2457,6 @@ def speed_of(conn, exercise_id: int) -> str | None:
 
 
 # @openspec tempo#notation-kept
-# @openspec playback#moved
 def test_the_slider_writes_the_speed_in_the_exercises_own_dialect(client, conn, songs):
     row = repo.create_exercise(
         conn, module_id=songs.id, name="percent", speed="66%", target_bpm=120
@@ -2730,7 +2475,6 @@ def test_the_slider_writes_the_speed_in_the_exercises_own_dialect(client, conn, 
     assert speed_of(conn, bare.id) == "96"
 
 
-# @openspec playback#moved
 def test_the_slider_answers_with_the_text_the_page_shows(client, conn, songs):
     row = repo.create_exercise(
         conn, module_id=songs.id, name="percent", speed="66%", target_bpm=120
@@ -2741,7 +2485,6 @@ def test_the_slider_answers_with_the_text_the_page_shows(client, conn, songs):
     assert answer["text"] == "96 BPM (80%)"
 
 
-# @openspec playback#no-target
 def test_without_a_target_there_is_no_ratio_to_write(client, conn, songs):
     row = repo.create_exercise(conn, module_id=songs.id, name="x", speed="66%")
 
@@ -2766,53 +2509,6 @@ def test_the_slider_on_a_missing_exercise_is_404(client):
     assert client.post("/exercises/404/speed", data={"ratio": "0.8"}).status_code == 404
 
 
-# @openspec playback#one-file
-def test_a_lone_file_gets_a_player_wired_to_its_urls(client, conn, le_freak, loop_wav):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
-    start(client, le_freak.id)
-
-    page = client.get("/").text
-
-    assert 'class="player"' in page
-    assert f'data-peaks-url="/media/{source.id}/peaks"' in page
-    assert f'data-audio-url="/media/{source.id}/audio"' in page
-    assert f'data-speed-url="/exercises/{le_freak.id}/speed"' in page
-    assert "/static/transport.js" in page
-    assert "/static/mixer.js" in page
-
-
-# @openspec playback#starts-at-the-ratio
-def test_the_slider_starts_at_the_exercises_ratio(client, conn, songs, loop_wav):
-    row = repo.create_exercise(
-        conn, module_id=songs.id, name="x", speed="75%", target_bpm=120
-    )
-    media.attach(conn, exercise_id=row.id, kind="file", path=str(loop_wav), now=NOW)
-    start(client, row.id)
-
-    page = client.get("/").text
-
-    assert 'data-ratio="0.75"' in page
-    assert "disabled" not in page.split('class="speed"')[1].split("</label>")[0]
-
-
-# @openspec playback#no-target
-def test_with_no_target_the_slider_sits_at_one_and_is_disabled(
-    client, conn, songs, loop_wav
-):
-    row = repo.create_exercise(conn, module_id=songs.id, name="x", speed="75%")
-    media.attach(conn, exercise_id=row.id, kind="file", path=str(loop_wav), now=NOW)
-    start(client, row.id)
-
-    page = client.get("/").text
-    slider = page.split('class="speed"')[1].split("</label>")[0]
-
-    assert 'data-ratio="1"' in page
-    assert "disabled" in slider
-    assert "target" in slider  # says why
-
-
 @pytest.fixture
 def stems(conn, le_freak, loop_wav, roots):
     """A set of two: the loop, and four seconds of drums beside it."""
@@ -2835,66 +2531,6 @@ def stems(conn, le_freak, loop_wav, roots):
     return [first, second]
 
 
-# @openspec playback#track-set
-def test_a_track_set_is_one_player_with_a_lane_per_track(client, conn, le_freak, stems):
-    start(client, le_freak.id)
-
-    page = client.get("/").text
-
-    assert page.count('class="player set"') == 1
-    assert 'data-set="1"' in page
-    player = page.split('class="player set"')[1].split("</article>")[0]
-    assert player.count('class="track"') == 2
-    assert player.count('class="wave"') == 2
-    assert player.count('class="axis"') == 1  # one time axis for every lane
-    assert player.count('class="play"') == 1  # one transport
-    for track in stems:
-        assert f'data-audio-url="/media/{track.id}/audio"' in player
-        assert f'data-peaks-url="/media/{track.id}/peaks"' in player
-        assert f'data-describe-url="/media/{track.id}"' in player
-
-
-# @openspec playback#no-javascript
-def test_without_javascript_a_set_is_still_its_stacked_players(
-    client, conn, le_freak, stems
-):
-    start(client, le_freak.id)
-
-    page = client.get("/").text
-
-    assert page.count("<audio controls") == 2
-
-
-# @openspec playback#saved-mix
-def test_each_lane_carries_its_strip_at_the_saved_mix(client, conn, le_freak, stems):
-    media.describe(conn, source_id=stems[1].id, gain=0.5, muted=True)
-    start(client, le_freak.id)
-
-    page = client.get("/").text
-    lane = page.split(f'data-id="{stems[1].id}"')[1].split('class="track"')[0]
-
-    assert 'data-gain="0.5"' in lane
-    assert 'data-muted="1"' in lane
-    assert "checked" in lane.split('class="solo"')[0]  # the mute box
-    assert 'value="0.5" aria-label="gain"' in lane
-
-
-def test_a_lanes_name_and_strip_sit_to_the_left_of_its_wave(
-    client, conn, le_freak, stems
-):
-    start(client, le_freak.id)
-
-    page = client.get("/").text
-    lane = page.split(f'data-id="{stems[1].id}"')[1].split('class="track"')[0]
-    side = lane.split('class="side"')[1].split("</div>")[0]
-
-    assert 'title="drums"' in side  # clipped on the page, whole on hover
-    for control in ('class="mute"', 'class="solo"', 'class="gain"'):
-        assert control in side
-    assert lane.index('class="side"') < lane.index('class="wave"')
-    assert "lane-head" not in lane  # nothing between one wave and the next
-
-
 def test_the_player_has_no_pan(client, conn, le_freak, stems):
     start(client, le_freak.id)
 
@@ -2904,22 +2540,6 @@ def test_the_player_has_no_pan(client, conn, le_freak, stems):
     assert 'class="pan"' not in page
 
 
-# @openspec playback#one-file
-def test_a_lone_file_is_a_set_of_one_with_no_strip(client, conn, le_freak, loop_wav):
-    media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
-    start(client, le_freak.id)
-
-    page = client.get("/").text
-
-    assert 'class="player"' in page
-    assert 'data-set="0"' in page
-    assert page.count('class="track"') == 1
-    assert 'class="strip"' not in page
-
-
-# @openspec playback#saved-mix
 def test_the_strip_saves_through_the_tracks_own_columns(client, conn, le_freak, stems):
     response = client.patch(
         f"/media/{stems[0].id}",
@@ -2934,21 +2554,6 @@ def test_the_strip_saves_through_the_tracks_own_columns(client, conn, le_freak, 
     assert "media-players" not in response.text  # the audio plays on
 
 
-# @openspec playback#shift
-def test_each_lane_carries_its_shift_in_the_strip(client, conn, le_freak, stems):
-    media.describe(conn, source_id=stems[1].id, offset_ms=-12)
-    start(client, le_freak.id)
-
-    page = client.get("/").text
-    lane = page.split(f'data-id="{stems[1].id}"')[1].split('class="track"')[0]
-    side = lane.split('class="side"')[1].split("</div>")[0]
-
-    assert 'data-offset-ms="-12"' in lane
-    assert 'class="shift"' in side
-    assert 'value="-12" aria-label="shift in ms"' in side
-
-
-# @openspec playback#shift
 def test_a_lone_file_has_no_shift(client, conn, le_freak, loop_wav):
     media.attach(
         conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
@@ -2958,7 +2563,6 @@ def test_a_lone_file_has_no_shift(client, conn, le_freak, loop_wav):
     assert 'class="shift"' not in client.get("/").text
 
 
-# @openspec playback#saved-mix
 def test_the_strip_saves_a_shift_and_leaves_the_rest(client, conn, le_freak, stems):
     media.describe(conn, source_id=stems[0].id, gain=0.5)
 
@@ -3056,34 +2660,6 @@ def test_speed_still_saves_from_its_own_form(client, conn, le_freak):
 
     assert response.status_code == 200
     assert speed_of(conn, le_freak.id) == "70%"
-
-
-def test_a_track_sets_labels_and_players_sit_in_one_grid(
-    client, conn, le_freak, loop_wav, roots
-):
-    from pydub import AudioSegment
-
-    drums = roots / "S" / "le freak" / "drums.wav"
-    AudioSegment.silent(duration=4000).export(drums, format="wav")
-    first = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
-    media.attach(
-        conn,
-        exercise_id=le_freak.id,
-        kind="file",
-        path=str(drums),
-        group_id=first.group_id,
-        now=NOW,
-    )
-    start(client, le_freak.id)
-
-    page = client.get("/").text
-    grid = page.split('class="tracks"')[1].split("</article>")[0]
-
-    assert grid.count('class="track"') == 2
-    assert grid.count("<audio") == 2
-    assert grid.count('class="track-name"') == 2
 
 
 # --- correcting a time across midnight ---------------------------------------
