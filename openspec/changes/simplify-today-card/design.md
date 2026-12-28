@@ -15,7 +15,7 @@ room. The picker is `GET /picker` and `GET /picker/{slug}`, and picking posts
 - Choosing how the running line ends when switching.
 
 **Non-Goals:**
-- Moving the player to the studio. That is the studio change.
+- Building the studio. The player waits for it.
 - Retiring `start_ad_hoc` and `practice start --ad-hoc`. That is `retire-cli`.
 - A button for a stretch you forgot to START (#74).
 
@@ -41,14 +41,18 @@ room. The picker is `GET /picker` and `GET /picker/{slug}`, and picking posts
   reused for their checks.
 - **START goes**: `POST /entries` and the `picker_open` state are removed. `start_ad_hoc` stays
   in the domain for the CLI until `retire-cli`.
-- **The card is at reading width**: the `#now-playing` exception in `app.css` is removed. The
-  waveform scales to the card.
+- **The card is at reading width**: the `#now-playing` exception in `app.css` is removed.
+- **The player is taken off, not deleted**: today stops including `_media_players.html` and
+  `base.html` stops loading `transport.js` and `mixer.js`. The files, the sound and peaks routes
+  and their tests stay, because the studio brings the player back soon. The media list on the
+  card answers without players (`players=False`).
 
 ## Risks / Trade-offs
 
 - [No START means the minutes spent finding the tune are not logged] → They were "Practice"
   minutes with no exercise. Finding is now one or two keystrokes.
-- [The player is cramped at reading width] → The waveform canvas already scales. The studio
-  change gives it a full page.
+- [Nowhere to play a file until the studio] → Accepted. The studio is next in line after
+  `retire-cli`.
+- [Unused templates and scripts in the tree] → For one change only. The studio uses them.
 - [Two dialogs on the card: media and switching] → Both use the existing `data-opens` pattern.
   Only one can be open.

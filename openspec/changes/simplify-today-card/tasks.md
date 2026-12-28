@@ -15,7 +15,7 @@ with `# @openspec`.
 
 ## 3. The running card and switching
 
-- [ ] 3.1 The running card under the finder; migrate the tests for `#five-stops`, `#discard`, `#text-edited`, `#media-edited`, `#drills` and `today-page#end#brought-back`
+- [ ] 3.1 The running card under the finder, without the player; remove the playback tests for `#one-file`, `#track-set`, `#no-javascript`, `#saved-mix`, `#shift`, `#starts-at-the-ratio`, `#moved` and `#no-target` that draw the player, keeping the route tests; migrate the tests for `#five-stops`, `#discard`, `#text-edited`, `#media-edited`, `#drills` and `today-page#end#brought-back`
 - [ ] 3.2 `POST /entries/{id}/switch` and the switch dialog; route tests for `#switched-with-a-stop`, `#switched-with-discard` and `#switch-cancelled` (the dialog's cancel posts nothing)
 
 ## 4. Docs and checks
