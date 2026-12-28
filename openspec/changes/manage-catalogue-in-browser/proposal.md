@@ -17,7 +17,7 @@ edited. The module pages that do part of it are one page per module, which is wa
 - The catalogue (`/catalogue`) is three miller columns: the modules, the chosen module's exercises,
   and the chosen exercise's card. Each list column ends with a **+** that adds a module or an
   exercise. A pencil on a module opens its card in the second column, in place of the exercises; done or cancel brings the list back.
-- An exercise card edits the name, speed, target BPM, style, notes, due date and count, moves the
+- An exercise card edits the name, speed, target BPM, style, notes, due date and count, saved together on done or put back on cancel, moves the
   exercise to another module, lists its media with add and remove, links to its studio, and has
   archive and delete. A module card edits the name, log group and position, saved together on done, and has
   archive and delete. Each delete asks first.

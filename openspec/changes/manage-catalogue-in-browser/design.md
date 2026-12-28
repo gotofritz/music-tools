@@ -33,9 +33,13 @@ modules by dragging (position is a number on the module card for now).
 - **The module card is one form** in the second column: done posts it whole and answers with the
   exercises list (and the modules column out of band); cancel is a plain `hx-get` of the list. A
   refusal answers with the card again, its message and the values typed.
-- **The exercise card saves field by field** with `hx-patch` per input, as the module page's rows do now; the raw
-  form is read so a missing field is left alone. `_fields` and `_bpm` move from `routes/modules.py`
-  to the catalogue routes, and `EDITABLE` gains `next_due` and `practiced_count`.
+- **The exercise card is one form too**, like the module card: done posts it whole to
+  `POST /exercises/{id}` (the route the running card already uses) and answers with the card and the
+  exercises column out of band, since a name or a due date changes the list; cancel is an `hx-get` of
+  the card. A refusal is a 4xx into the page's problem slot, so the card is not swapped and keeps what
+  was typed. The raw form is read so a field the running card does not send is left alone. `_fields`
+  and `_bpm` move to the catalogue routes, and `EDITABLE` gains `next_due` and `practiced_count`.
+  Media, the move, archive and delete stay outside the form and act when pressed.
 - **`catalogue.add_module`**, so the domain refuses a taken name with `InUse` instead of an
   `IntegrityError` from the repository. It is the only domain addition. It puts the module last.
 - **Dragging is HTML5 drag and drop** in `app.js`, a few lines with no library: an exercise row is

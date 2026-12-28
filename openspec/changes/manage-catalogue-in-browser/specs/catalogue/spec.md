@@ -49,13 +49,21 @@ The modules column and the exercises column SHALL each end with a **+**. A modul
 
 #### Scenario: Name taken
 - **WHEN** the name of another module, or of another exercise in the module, is given
-- **THEN** nothing is added and the column says why
+- **THEN** nothing is added and the page says why
 
 ### Requirement: Exercise card
-An exercise's name, speed, target BPM, style, notes, due date and count SHALL be edited on its card and saved when changed. A speed SHALL be stored as typed and its BPM shown while typing. A target SHALL be a positive number or blank, a due date a date or blank, a count a whole number of 0 or more. A name in use SHALL be refused.
+An exercise's name, speed, target BPM, style, notes, due date and count SHALL be edited on its card, as one form. **Done** SHALL save them together; **cancel** SHALL put back what is stored. A speed SHALL be stored as typed, its BPM shown while typing. A target SHALL be a positive number or blank, a due date a date or blank, a count a whole number of 0 or more. A bad value or a name in use SHALL refuse the whole card, which stays open. Media, the move, archive and delete act when pressed.
+
+#### Scenario: Saved on done
+- **WHEN** fields are changed on the card and done is pressed
+- **THEN** they are all stored, and the exercises column shows the change
+
+#### Scenario: Card cancelled
+- **WHEN** fields are changed on the card and cancel is pressed
+- **THEN** the card shows what is stored and nothing is saved
 
 #### Scenario: Speed changed
-- **WHEN** a speed is typed
+- **WHEN** a speed is typed and done is pressed
 - **THEN** it is stored as typed and the card shows what it resolves to
 
 #### Scenario: While typing
@@ -63,15 +71,15 @@ An exercise's name, speed, target BPM, style, notes, due date and count SHALL be
 - **THEN** the preview shows `?` and no error
 
 #### Scenario: Bad value
-- **WHEN** the target, the due date or the count is not of its kind
-- **THEN** it is refused with a message and nothing is stored
+- **WHEN** the target, the due date or the count is not of its kind and done is pressed
+- **THEN** it is refused with a message, nothing on the card is stored, and the card stays open
 
 #### Scenario: Name taken
-- **WHEN** the name of another exercise in the module is typed
-- **THEN** it is refused
+- **WHEN** the name of another exercise in the module is typed and done is pressed
+- **THEN** it is refused, and nothing on the card is stored
 
 #### Scenario: Order follows
-- **WHEN** the due date is changed
+- **WHEN** the due date is changed and done is pressed
 - **THEN** the exercises column is in its new order
 
 ### Requirement: Module card
