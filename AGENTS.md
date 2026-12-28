@@ -18,14 +18,15 @@ repository.
 ## Architecture
 
 Bass practice tooling for one player, on one machine. `practice` is a tracker of
-exercises, with a CLI and a local browser app (FastAPI, Jinja2, HTMX) over one
-domain, in SQLite. The app's pages are today (the session and its log), the catalogue
+exercises: a local browser app (FastAPI, Jinja2, HTMX) over one domain, in SQLite.
+It has no command line: `make serve` starts it and `make db-dump` backs it up. The app's pages are today (the session and its log), the catalogue
 (modules, exercises and their cards, in miller columns) and the studio (a track set's drills). Its drills are built from scripts. `rearrange` is older, and is not
 being developed.
 
 ```
 music_tools/
-  cli.py, web/routes/    thin: parse input, call the domain, render
+  web/routes/            thin: parse input, call the domain, render
+  web/__main__.py        make serve; db/dump.py is make db-dump
   web/views.py           what a page reads; a write re-reads through it
   web/static/            transport.js the audio, no DOM; mixer.js the player around it
   domain/                the rules: session (the day log), catalogue, media, tempo,
@@ -41,12 +42,12 @@ music_tools/
 Easy to break, and not obvious from any one file:
 
 - **`domain/tempo.py` and `domain/scheduling.py` are pure**: no I/O, clock or `random`.
-- **The clock and the random generator are injected.** Only `cli.py` and `web/deps.py`
-  make them. No test reads the wall clock: `--now` and `dependency_overrides` pin it.
+- **The clock and the random generator are injected.** Only `web/deps.py` makes
+  them. No test reads the wall clock: `dependency_overrides` pins it.
 - **The domain composes writes**, one transaction for each operation. `db/repository.py`
   never opens one, and never decides anything.
-- **The domain raises plain exceptions.** Routes turn them into status codes, and `cli.py`
-  into click's. Only `loop.py` raises click's own, which `domain/drills.py` translates.
+- **The domain raises plain exceptions.** Routes turn them into status codes. Only
+  `loop.py` raises click's own, which `domain/drills.py` translates.
 - **The database is the only record of the practice history.** Never lose a row of it.
 - **Migrations are append-only.** Never change what one does; add one.
 - **A log line is a snapshot** of its exercise. Durations and totals are computed, never
@@ -93,7 +94,7 @@ def test_the_snapshot_does_not_follow_a_rename(...):
 
 - Coverage must be at least 95% (`make test-cov`, part of `make qa`). `rearrange` is not
   measured.
-- `click` for the command line, `pydantic` for models.
+- `pydantic` for models. `click` is only for `rearrange`, and `loop.py`'s exceptions.
 - A PR that changes what the player sees or does updates `docs/user-guide.md`.
 - frip manages `mk/`, `infra/` except `main.tf` and `imports.tf`, and the workflows
   `audit-python.yml`, `pr-title.yml` and `terraform.yml`: don't edit them here. This

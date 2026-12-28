@@ -1,7 +1,7 @@
 ## Context
 
 `music_tools/cli.py` is about 780 lines of click commands over the same domain the browser app
-uses, with about 640 lines of tests in `tests/test_cli.py` and a parity test. `practice serve`
+uses, with about 640 lines of tests in `tests/test_cli.py`. `practice serve`
 calls `web.app.serve`, and `practice db dump` writes `conn.iterdump()` to a file. The `Makefile`
 already has `db-dump`, which calls `practice db dump`. `MUSIC_TOOLS_DB` and `default_db_path()`
 (`db/connection.py`) already decide where the database is. `practice` also gives `--db` and a
@@ -34,8 +34,8 @@ hidden `--now`.
   - `practice-database#dumped` becomes a test of `dump()`.
   - `browser-app#served` and `#requests-logged` test `web/__main__.py` with `uvicorn.run` and
     `webbrowser.open` patched, as the CLI tests did.
-  - `drills#…` go with their requirement. `loop-scripts` references in the CLI tests move to
-    `tests/test_loopscript.py` if the scenario has no other test.
+  - `drills#…` go with their requirement. The `loop-scripts` references are in
+    `tests/test_cli_parity.py`, which tests the compiler and stays.
 - **`loop.retired` and the `loop` script go.** `loop.py`'s click exceptions stay: `rearrange` and
   `domain/drills.py` use them, and AGENTS.md says so.
 - **AGENTS.md** loses the CLI from the architecture. "Only `cli.py` and `web/deps.py` make" the
@@ -43,11 +43,8 @@ hidden `--now`.
 
 ## Risks / Trade-offs
 
-- [No ad-hoc lines] → A warm-up or a jam has no line any more. An exercise called "warm-up" in a
-  module does the job; a proper ad-hoc start on today can be filed if it is missed.
-- [No database-free drill render] → The drills page renders the same script over a group's
-  files. Rendering one-off files needs them attached first.
-- [No way to log a session late with `--now`] → Start and stop it, then correct the times in the
-  log in place.
+- [No ad-hoc lines, no database-free drill render, no `--now`] → None was used. An exercise
+  called "warm-up" covers the first, the drills page the second, and correcting the log in place
+  the third.
 - [A thousand lines of tests go] → Each scenario they covered for a spec that stays is moved
   first, and coverage is checked by `make qa`.

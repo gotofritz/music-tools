@@ -1,17 +1,16 @@
 # Practising with music-tools — a user guide
 
 This guide is for playing, not programming. It assumes you can open a
-Terminal window and type into it, and nothing else.
+Terminal window, type one command into it to start the app, and use a browser.
 
 There are two halves, and they are heading towards being one:
 
 - **`practice`** keeps track of *what* to play — every exercise, how fast you
   are playing it, when you last did it, and when it comes back. It is the
-  spreadsheet, as a program. It has two doors into the same file: the commands
-  below, and a page in your browser (`practice serve`, further down).
+  spreadsheet, as a page in your browser.
 - **Drills** build the practice track itself: a passage over and over with
   bits of it — a bar, a beat, a track — taken out. A drill is a short script,
-  written on the drills page or run with `practice drill`.
+  written on the drills page.
 
 Part 1 below is keeping track. Part 2 is drills. Read whichever you need.
 
@@ -40,81 +39,14 @@ you ask one module at a time what to play.
   every time that row comes up.
 
 Everything lives in one file: `~/.local/share/music-tools/practice.db`. Set
-`MUSIC_TOOLS_DB` to keep it somewhere else, or pass `--db` to any command.
+`MUSIC_TOOLS_DB` to keep it somewhere else.
 
-## A practice session
+## Starting it
 
-```bash
-uv run practice next SONGS           # what that module wants, most overdue first
-uv run practice start "le freak"     # playing it now — it goes into the log
-uv run practice done                 # finished — schedule it and close the line
-uv run practice log                  # today's block, with subtotals
-```
-
-`next MODULE` prints that module's rows, the most overdue first:
-
-```
-SONGS (REPERTOIRE) — 1 due of 4 rows
-  2026-12-03   3 days overdue   le freak      87.8 BPM (66%)   x12
-  2027-01-05   in 33 days       espresso      70%              x13
-```
-
-— the heading says how many of its rows are actually due today or earlier, then
-one line per row: the date it was due, how late that is, what speed you are
-playing it at, and how many times you have practised it.
-
-Bare `next` does the same for every module, one block each, because that is what
-modules are: separate lists that happen to live in the same file.
-
-**`start` and `done` are a pair.** `start` puts the exercise in the day log
-straight away, running from this moment; `done` closes that line and moves the
-schedule on:
-
-```
-le freak started at 22:46
-```
-
-```
-le freak done — practised 13 times, next due 2027-01-15 (in 153 days)
-logged 22:46-23:03  00:17  REPERTOIRE  87.8 BPM (66%)
-```
-
-You never type a time. One thing runs at a time, so starting the next exercise
-closes the one before it and schedules it on the normal interval — it was
-attributed when you started it, and you have gone on to something else, so
-nothing would ever move it otherwise. Say `done` yourself when you want to
-choose the interval (`--short`, `--long`, `--rotate`, `--hold`).
-**The gaps are gaps**: the
-coffee, the phone call and the walk round the block are simply not in the log,
-and there is no clock to stop when you are finished for the evening.
-
-`uv run practice discard` drops what is running, for the false start — the tune
-you put on and abandoned. No time is logged for it and nothing is scheduled.
-
-`done` on its own finishes whatever is running. Naming a row that was never
-started (`uv run practice done "le freak"`) still schedules it and logs no time
-for it, which is what you want when you practised away from the Terminal.
-
-A day ends at 4am, not midnight — practice past midnight belongs to the evening
-it started in. An exercise left running from an earlier day is dropped rather
-than closed at a time nobody chose.
-
-If a name exists in two modules, say which: `uv run practice start SONGS/"le
-freak"`. If you mistype it, the message lists the near misses.
-
-Practising something that is not in the catalogue — a warm-up, a jam, a lesson
-— starts the same way with words instead of a row:
+Open Terminal in the project folder and run:
 
 ```bash
-uv run practice start --ad-hoc "warm-up" --log-group TECHNIQUE
-```
-
-## Practising from a browser page
-
-Everything above has a page, if you would rather click than type:
-
-```bash
-uv run practice serve
+make serve
 ```
 
 That opens a browser on `http://127.0.0.1:8567/`. It runs on your own machine
@@ -122,8 +54,22 @@ and nowhere else: nothing is uploaded, nothing is fetched, and it works with
 the wifi off. Leave the Terminal window open while you practise, and press
 `ctrl-c` in it when you are done.
 
-`--port 9000` moves it if something else is on that port, and `--no-browser`
-starts it without opening a window.
+`make serve PORT=9000` moves it if something else is on that port, and
+`make serve BROWSER=no` starts it without opening a window.
+
+## A practice session
+
+**Starting and stopping are a pair.** Starting an exercise puts it in the day
+log straight away, running from that moment; stopping it closes that line and
+moves its schedule on. You never type a time. One thing runs at a time, so
+switching to another exercise asks how the running one ends.
+**The gaps are gaps**: the coffee, the phone call and the walk round the block
+are simply not in the log, and there is no clock to stop when you are finished
+for the evening.
+
+A day ends at 4am, not midnight — practice past midnight belongs to the evening
+it started in. An exercise left running from an earlier day is dropped rather
+than closed at a time nobody chose.
 
 **The first page is today.**
 
@@ -147,7 +93,7 @@ starts it without opening a window.
   or a discard, what you had typed and chosen is still there.
 - **Log** is today, line by line, with the entry that is running now counting
   up. **Totals** underneath is the subtotal per log group and the total for the
-  day — the same numbers as `practice log`.
+  day.
 - **Earlier** is the twenty days before it, newest first. Each is a date and total with a row of equal cells under it, one per log group — empty ones too, so
   the row lines up from day to day. A coloured bar under each cell is its time on one scale shared by every day on the
   page — 60 minutes is three times as long as 20, on any row — and a group keeps its colour. Click the heading to open the day;
@@ -174,7 +120,7 @@ starts it without opening a window.
 - With nothing running, the card holds the finder and, once the day has
   something in it, **END**. END is "done for the day": its log, totals and
   all, moves to the top of **Earlier**, and today starts blank. Nothing is
-  deleted. Start anything — here or from the terminal — and the day is
+  deleted. Start anything and the day is
   today's again, log and totals back. END is
   refused while something is running: stop or discard that first.
 
@@ -224,17 +170,13 @@ address, so a reload, the back button or a bookmark opens the same columns.
   log has a line for: archive that instead. An exercise's media go with it;
   the files themselves stay where they are.
 
-Editing a row never rewrites the day log, here or on the command line — what
+Editing a row never rewrites the day log — what
 you played last Tuesday is still called what it was called last Tuesday. The
 log is corrected on its own, line by line, in the pages above.
 
 One thing editing the log will not do: a line stays on the day it happened on,
 so a session logged against the wrong evening cannot be dragged to another one.
 Remove it and write it again on the right day instead.
-
-The page and the commands are two doors into one file, so you can use both in
-the same session: mark something done in the browser and `practice log` in the
-Terminal shows it.
 
 ## Attaching the tune to the row
 
@@ -391,11 +333,6 @@ beside it, on a row's own line to change it; what it resolves to (`106 BPM
 | `123/0.5` | 123 a minute, one every half beat | 61.5 |
 | `66%` | 66% of what you are aiming at | 87.8 |
 
-```bash
-uv run practice speed "le freak" 85%
-uv run practice speed "le freak" 85% --target-bpm 133
-```
-
 The **target** is the tempo the exercise is aiming at — the tune's real tempo,
 or the marking on the page. It is worth filling in, because it is what makes
 the two dialects comparable, and because **an exercise you are playing under
@@ -412,109 +349,16 @@ Intervals grow the way they did in the spreadsheet: 1, 1, 2, 3, 5, 8, 13, 21,
 everything does not pile up on the same day. Four variations, when the default
 is wrong:
 
-| Command | What it does |
+| Stop button | What it does |
 | --- | --- |
-| `practice done` | the normal interval |
-| `practice done --short` | half of it — this one is not sticking |
-| `practice done --long` | half again as long — this one is solid |
-| `practice done --rotate` | to the back of this module's queue |
-| `practice done --hold` | to the front: practised, but not learned |
+| `normal` | the normal interval |
+| `short` | half of it — this one is not sticking |
+| `long` | half again as long — this one is solid |
+| `rotate` | to the back of this module's queue |
+| `hold` | to the front: practised, but not learned |
 
-The same five are the drop-down beside **done** on the page.
-
-## Looking after the modules
-
-```bash
-uv run practice module list                    # every module: how many rows, how many due
-uv run practice module show SONGS              # one module in full, due or not
-uv run practice module add SLAP --log-group TECHNIQUE
-uv run practice module rename SLAP "BASS SLAP"
-uv run practice module edit SLAP --log-group TECHNIQUE --position 1
-```
-
-`module list` is the "where am I?" command — run it before deciding which module
-to sit down with:
-
-```
-SONGS          REPERTOIRE   4 rows     1 due   next 2026-11-14
-SLAP           TECHNIQUE    9 rows     3 due   next 2026-08-12
-```
-
-One line per module: its name, the day-log bucket its time counts towards, how
-many rows are in it, how many of those are due today or earlier, and the date
-the next one falls due. A `—` in the last column means nothing in that module
-has a date yet. Archived modules are left out; `module list --archived` shows
-them too.
-
-`module show MODULE` then prints that module's rows in full, however many there
-are — `next` stops at ten. `module show SLAP --archived` includes the rows you
-have archived.
-
-`--position` is the order the modules are listed in. `--log-group` is which
-bucket the module's time subtotals into in the day log.
-
-## Adding and changing rows
-
-```bash
-uv run practice add SLAP "Stomp!" --speed 80% --target-bpm 133 --due 2026-09-01
-uv run practice edit "Stomp!" --name "Stomp! (Godsmack)" --speed 85% --count 4
-uv run practice speed "Stomp!" 85%             # shorthand for edit --speed
-```
-
-Editing a row never rewrites the day log. What you played last Tuesday was
-called what it was called last Tuesday.
-
-## Moving a row to another module
-
-A lick you filed under SONGS turns out to be slap practice; a tune you were
-drilling as TECHNIQUE has become repertoire. Move it rather than typing it out
-again somewhere else:
-
-```bash
-uv run practice move "Stomp!" --to SLAP
-uv run practice move espresso "love me jeje" --to SLAP   # several at once
-uv run practice move SONGS/espresso --to SLAP            # if the name repeats
-```
-
-On the page, every row in a module has a tick box, and under the table there is
-a **move ticked rows to** picker: tick as many as you like, choose the module,
-click **move**. They leave the queue you are looking at and turn up in the
-other one.
-
-The row takes everything with it — how many times you have played it, when it
-is next due, the speed, the files attached to it. **The day log does not
-change**: what you practised on Tuesday still says what it said on Tuesday, and
-still counts towards the bucket it counted towards then. Only what you play
-from now on subtotals into the new module's log group.
-
-Two rows in one module cannot have the same name, so a move into a module that
-already has that name is refused, and nothing moves — not even the other rows
-you ticked. Rename one of them, or archive the one you have finished with.
-Archived rows are not moved at all; `restore` them first.
-
-## Putting things away
-
-Two ways, and the difference matters:
-
-```bash
-uv run practice archive "Stomp!"        # out of the module, still in the log
-uv run practice restore "Stomp!"
-uv run practice module archive SLAP     # the module and all its rows at once
-uv run practice module restore SLAP
-
-uv run practice delete "Stomp!"         # gone, and only for mistakes
-uv run practice module delete SLAP [--force]
-```
-
-**Archiving is the normal move.** The row leaves the module's list and stops
-turning up in `next`, and everything it did is still in the day log and still
-adds up. Archiving a module takes all of its rows out in one go.
-
-**Deleting is for mistakes** — the module you named wrong five minutes ago. It
-is refused for anything the day log points at, and tells you to archive it
-instead; a log with a hole in it is worse than a module you have stopped using.
-`module delete --force` takes the rows with it, and is refused just the same
-once any of them has been practised.
+They are the five stop buttons on today's card, and the choices when you
+switch to another exercise.
 
 ## Keeping a copy
 
@@ -522,10 +366,10 @@ The spreadsheet gave you version history for free and a file on your disk does
 not:
 
 ```bash
-uv run practice db dump    # writes backups/practice.sql
+make db-dump    # writes backups/practice.sql
 ```
 
-(or `make db-dump`, which is the same thing)
+(`make db-dump DUMP_TO=somewhere.sql` writes it elsewhere)
 
 That is plain text, one line per row, so it can live in a git repository and be
 read in a diff.
@@ -547,8 +391,8 @@ silence is exactly as long as the audio it replaces, so the pulse never moves.
 
 A drill is written as a short **script**. The drills page (Part 1, "Drills,
 written as scripts") is the easy way in: it checks the script as you type and
-plays the result. This part is the same thing from Terminal, with the whole
-language and a recipe for every drill the old `loop` command had.
+plays the result. This part is the whole language, with a recipe for every
+drill the old `loop` command had.
 
 ## What you need
 
@@ -675,17 +519,10 @@ anything the named drills never offered.
 
 ## Running it
 
-Open Terminal, go to the project folder, and run:
-
-```bash
-uv run practice drill verse.loop --audio "verse 1.wav" --markers "verse 1.txt"
-```
-
-Give `--audio` once per track for a set. It writes `verse.wav` beside the
-script (or wherever `-o` says), and prints the tracks, how many passes and
-how long. Markers exported against a snippet assume the snippet starts at the
-first marker, as Transcribe! cuts one; if the markers' times are the audio
-file's own — the whole tune, marked up — add `--whole`.
+Write the script on an exercise's **drills** page, under a set that has the
+audio and the marker file. It is checked as you type, and **render** mixes it
+into a `.wav` you can play and download. The markers' times are the audio
+file's own: mark up the whole tune, not a snippet cut from it.
 
 ## When it complains
 
@@ -702,10 +539,7 @@ be read:
 - **"… is for the whole passage, so it goes on the passage's own line"** —
   `bass=0` indented under a passage; move it up onto the passage's line.
 - **"Markers run past the end of the snippet"** — the marker file and the
-  audio are not the same passage, or the markers are the whole tune's and
-  `--whole` is missing.
+  audio are not the same passage.
 
 An error never leaves a half-written file behind. Fix the line it names and
-run it again.
-
-`uv run loop`, the old command, now only says where it went.
+render it again.

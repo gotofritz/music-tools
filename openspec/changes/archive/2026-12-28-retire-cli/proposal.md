@@ -10,13 +10,14 @@ only things still needed from a terminal, and those can be make targets.
 - **Every `practice` command goes** (**BREAKING**): `next`, `start` (with `--ad-hoc`), `done`,
   `discard`, `log`, `day new`, `module …`, `add`, `edit`, `move`, `archive`, `restore`,
   `delete`, `speed`, `drill`, `serve` and `db dump`. So do the `practice` script, `cli.py` and
-  its tests.
+  `tests/test_cli.py`. `tests/test_cli_parity.py` stays: it holds loop scripts to the old
+  `loop` command's recorded output, and never ran `practice`.
 - **The retired `loop` stub goes too.** It only printed a message pointing at `practice drill`.
 - **`make serve`** starts the app: `PORT` (8567) and `BROWSER=no` to stay closed, with the
   database from `MUSIC_TOOLS_DB` or the default path. It prints the address and the database and
   logs every request, as `practice serve` did.
 - **`make db-dump`** writes the backup without the CLI, to `backups/practice.sql` or `DUMP_TO`.
-- **Lost with the CLI**, with nothing in the app to replace them:
+- **Lost with the CLI**, with nothing in the app to replace them. None of them was used:
   - a line for something that is not an exercise (`start --ad-hoc warm-up`)
   - rendering a drill without the database (`practice drill SCRIPT --audio … --markers …`)
   - `--now`, for logging a session late. Correcting the log in place covers that.
@@ -38,8 +39,9 @@ only things still needed from a terminal, and those can be make targets.
 
 ## Impact
 
-- `music_tools/cli.py`, `tests/test_cli.py` and `tests/test_cli_parity.py` are deleted, along
-  with the `practice` and `loop` entries in `pyproject.toml`'s scripts.
+- `music_tools/cli.py` and `tests/test_cli.py` are deleted, along with the `practice` and
+  `loop` entries in `pyproject.toml`'s scripts, and `domain/drills.render_files`, which only
+  `practice drill` called.
 - New: `music_tools/web/__main__.py` (serve) and `music_tools/db/dump.py` (dump), each a few
   lines over code that already exists (`web.app.serve`, `conn.iterdump()`). `Makefile` gains
   `serve` and changes `db-dump`.

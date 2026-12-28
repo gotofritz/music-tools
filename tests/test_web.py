@@ -4,11 +4,12 @@ The routes are thin over `domain/session.py` and
 `domain/catalogue.py`, so this suite is about what reaches the page — the
 markup HTMX swaps on, and the numbers the spreadsheet used to show.
 
-The clock and the rng are dependencies, overridden here the way `cli.py`
-injects them, so a test can pin "now" without `freezegun`.
+The clock and the rng are dependencies, overridden through
+`app.dependency_overrides`, so a test can pin "now" without `freezegun`.
 """
 
 import re
+import sqlite3
 from datetime import date, datetime, time
 from pathlib import Path
 
@@ -165,6 +166,30 @@ def test_two_apps_do_not_share_a_database(tmp_path, le_freak, db_path):
 
     assert "SONGS" in TestClient(create_app(db_path)).get("/catalogue").text
     assert "SONGS" not in TestClient(create_app(other)).get("/catalogue").text
+
+
+# @openspec practice-database#closed
+@pytest.mark.parametrize(
+    ("method", "path", "status"),
+    [("GET", "/", 200), ("POST", "/catalogue/exercises/999/archive", 404)],
+)
+def test_a_request_closes_its_connection(app, monkeypatch, method, path, status):
+    """Whether it succeeds or is refused."""
+    opened = []
+    real = deps.open_db
+
+    def open_db(*args, **kwargs):
+        opened.append(real(*args, **kwargs))
+        return opened[-1]
+
+    monkeypatch.setattr(deps, "open_db", open_db)
+
+    assert TestClient(app).request(method, path).status_code == status
+
+    assert opened
+    for conn in opened:
+        with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
+            conn.execute("SELECT 1")
 
 
 # --- Step 2: today ----------------------------------------------------------
