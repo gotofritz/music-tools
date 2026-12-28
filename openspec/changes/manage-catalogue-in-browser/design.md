@@ -1,47 +1,62 @@
-# Design: manage the catalogue in the browser
+# Design: the catalogue
 
 ## Context
 
 See proposal.md for why. `domain/catalogue.py` already has every rule: `module_overview`,
 `rename_module`, `update_module`, `archive_module`, `restore_module`, `delete_module(force=)`,
-`restore_exercise` and `delete_exercise`. The CLI calls them; no route does. Module add is the
-exception: `practice module add` calls `repo.create_module` directly, and leans on the table's
-unique name. A row's in-place edit (`PATCH /exercises/{id}`) takes only `EDITABLE = name, speed,
-target_bpm, style, notes`.
+`add_exercise`, `update_exercise`, `move_exercises`, `archive_exercise`, `restore_exercise` and
+`delete_exercise`. `practice module add` calls `repo.create_module` directly and leans on the
+table's unique name. The module page (`web/routes/modules.py`, `module.html`, `_queue.html`,
+`_exercise_row.html`) edits a row in place, moves ticked rows, archives, and lists media with
+`_row_media.html`. Today's picker already lets a picked row claim START's `Practice` line
+(`session.start_exercise`).
 
 ## Goals / Non-Goals
 
-**Goals:** everything the catalogue commands do, done from the page, as real forms that work
-without JavaScript, with in-place editing where the module page already uses it.
+**Goals:** everything the catalogue commands do, on one page in three columns, so that the module
+pages and later the CLI can go.
 
-**Non-Goals:** removing the CLI (the next change); new catalogue rules; undo (a later change); a
-design pass on the pages.
+**Non-Goals:** removing the CLI (the next change); the studio itself (change 4 of the plan; the
+card links to today's drills page until then); undo (a later change); visual design; reordering
+modules by dragging (position is a number on the module card for now).
 
 ## Decisions
 
-- **A `/modules` page, not module management on today or in the nav.** It mirrors `module list`,
-  holds the archived modules, which have no page of their own, and keeps today minimal, as the plan
-  wants. The nav gets one more link.
-- **`catalogue.add_module`**, so the domain decides a taken name (raising `InUse`, which the routes
-  already turn into a message) instead of an `IntegrityError` from the repository. It is the only
-  domain addition. Position defaults to last.
-- **Routes in a new `web/routes/catalogue.py`** for modules: `GET /modules`, `POST /modules`,
-  `PATCH|POST /modules/{id}`, `POST /modules/{id}/archive`, `/restore` and `/delete`. Rows stay in
-  `web/routes/modules.py`: `POST /exercises/{id}/restore` and `/delete`. The module page is found by
-  slug and modules by id elsewhere, as rows are.
-- **In-place module edits reuse the row pattern**: text until clicked, `hx-patch` per box, the raw
-  form read so a missing field is left alone. A rename answers with an `HX-Location` (or a redirect
-  without HTMX) when the slug changes, since the page's links move.
-- **Due date and count join `EDITABLE`.** The due date is an `<input type="date">`; blank clears it.
-  The count must be a whole number of 0 or more, refused with a message otherwise. Saving either
-  redraws the queue, because the order may change.
-- **Deleting a module with rows** posts `force=1` from a button whose `hx-confirm` names the row
-  count. Without JavaScript there is no question, the same as archiving a row today; the refusal for
-  a practised row still holds either way.
-- **Archived rows** are a second table under the queue, read-only except restore and delete.
+- **One page, `/catalogue`, with the choice in the query string** (`?module=<id>&exercise=<id>`, or
+  `&edit=module`). A click is an `hx-get` of the columns to its right, with `hx-push-url`, so the back
+  button and a reload give the same columns. Without HTMX the same links load the whole page. Ids
+  rather than slugs, because a rename would otherwise break the address.
+- **Columns are fragments**: `_catalogue_modules.html`, `_catalogue_exercises.html`,
+  `_catalogue_card.html` (exercise or module). A write answers with the fragment it changed, and the
+  columns it affects out of band (a rename redraws the column it is listed in, a due date redraws the
+  exercises' order, a move redraws both lists). An id appears once per answer.
+- **Cards save field by field** with `hx-patch` per input, as the module page's rows do now; the raw
+  form is read so a missing field is left alone. `_fields` and `_bpm` move from `routes/modules.py`
+  to the catalogue routes, and `EDITABLE` gains `next_due` and `practiced_count`.
+- **`catalogue.add_module`**, so the domain refuses a taken name with `InUse` instead of an
+  `IntegrityError` from the repository. It is the only domain addition. It puts the module last.
+- **Dragging is HTML5 drag and drop** in `app.js`, a few lines with no library: an exercise row is
+  `draggable`, a module row is a drop target, and a drop sends `hx-post /catalogue/exercises/{id}/move`
+  with the module id. The card's module select is the same route, and the fallback.
+- **Archived ones behind a filter**: the ▽ at the top of each list column toggles `archived=1` in the
+  address, and archived rows are drawn dimmed with a restore button instead of a pencil.
+- **Deletes ask with `hx-confirm`**. A module's question is written by the template with its count
+  of exercises, and posts `force=1`. The domain still refuses anything in the log.
+- **Media on the card reuses the media routes** (`POST /exercises/{id}/media`, `POST /media/{id}/delete`)
+  and a list without players. The studio link is the group's drills page.
+- **HTMX first.** AGENTS.md's "Every action is a real form, which works without HTMX" becomes "every
+  write is a form or an `hx-*` request; a plain-form fallback where it costs nothing." Dragging and
+  in-place saving need JavaScript.
+- **The module pages go in this change**, with their routes, templates and tests, and the nav's
+  module links. `/modules/{slug}/move` and the row routes the catalogue doesn't reuse are removed.
+  `POST /exercises/{id}/stop` stays only if something still posts to it; otherwise it goes too.
 
 ## Risks / Trade-offs
 
-- [The no-JS path skips confirmations] → the same trade the page already makes; a delete still
-  never touches a row in the log.
-- [Renaming a module changes every URL under its slug] → the answer moves the page to the new slug.
+- [Forgetting to press START no longer has a fix in the page] → today, a row's stop on a module page
+  with nothing running wrote the line backwards from the last one. With the module pages gone, that
+  path has no button. The domain keeps it; a button for it on today is a follow-up issue.
+- [Out-of-band redraws get the ids wrong] → each write's route test checks the ids in the answer
+  appear once.
+- [The JavaScript has no tests] → the drag and the in-place saving are checked by hand, as AGENTS.md
+  says.

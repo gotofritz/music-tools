@@ -1,27 +1,35 @@
 # Tasks
 
-Tests first in each: a failing route or domain test, then the code. `make qa` at the end of each
-group. Each test names its scenario with `# @openspec`.
+Tests first in each: a failing route or domain test, then the code. Each test names its scenario
+with `# @openspec`. `make qa` at the end of each group.
 
-## 1. Modules page
+## 1. The page
 
-- [ ] 1.1 `catalogue.add_module` with a test that a taken name raises `InUse` and the position defaults to last; verify with `make test ARGS=tests/test_catalogue.py`
-- [ ] 1.2 `GET /modules` listing live modules with counts and the archived apart, and a nav link, with route tests for `modules-page#counts` and `#archived-apart`; verify with `make test ARGS="tests/test_web.py -k modules"`
-- [ ] 1.3 `POST /modules`, with route tests for `#added` and `modules-page#add-a-module#name-taken`, plain form and HTMX
-- [ ] 1.4 In-place edit of name, log group and position (`PATCH|POST /modules/{id}`), with route tests for `#renamed`, `#log-group-and-position` and `modules-page#edit-a-module-in-place#name-taken`
-- [ ] 1.5 Archive and restore (`POST /modules/{id}/archive` and `/restore`), with route tests for `#archived` and `#restored`
-- [ ] 1.6 Delete (`POST /modules/{id}/delete`, `force` from the confirmed button), with route tests for `#empty`, `#with-rows` and `#in-the-log`
+- [ ] 1.1 `GET /catalogue` with the three columns and the choice in the address; route tests for `catalogue#module-chosen`, `#exercise-chosen`, `#opened-from-the-address`, `#unknown-choice`, `#due-first` and `#no-target`, and the nav linking to today and the catalogue; verify with `make test ARGS="tests/test_catalogue_page.py"`
+- [ ] 1.2 Column fragments for HTMX (`hx-get` with `hx-push-url`); a route test that a fragment answer carries only the columns to the right, each id once
 
-## 2. Module page
+## 2. Adding and editing
 
-- [ ] 2.1 Due date and count edited in place, joining `EDITABLE`, with route tests for `module-page#due-date-and-count` and `#bad-count`
-- [ ] 2.2 Archived rows under the queue with restore and delete (`POST /exercises/{id}/restore` and `/delete`), with route tests for `#listed-apart`, `#restored`, `#restore-refused`, `#deleted` and `#delete-refused`
+- [ ] 2.1 `catalogue.add_module` (taken name raises `InUse`, goes last), with a domain test; verify with `make test ARGS=tests/test_catalogue.py`
+- [ ] 2.2 The **+** under each column; route tests for `#module-added`, `#exercise-added` and `catalogue#add-from-a-column#name-taken`
+- [ ] 2.3 The exercise card's in-place fields, with `next_due` and `practiced_count` editable; route tests for `#speed-changed`, `#while-typing`, `#bad-value`, `catalogue#exercise-card#name-taken` and `#order-follows`
+- [ ] 2.4 The module card behind the pencil; route tests for `#edited` and `catalogue#module-card#name-taken`
 
-## 3. Docs and check
+## 3. Moving, media, archive and delete
 
-- [ ] 3.1 `docs/user-guide.md`: setting up modules, archived rows, due date and count in the page; verify each new control is described
-- [ ] 3.2 Check by hand in a browser, with and without JavaScript: add, rename, archive, restore and delete a module; edit a due date and count; restore and delete an archived row
+- [ ] 3.1 `POST /catalogue/exercises/{id}/move` from the card's select and from a drop; route tests for `#dragged` (the route a drop posts to), `#chosen-on-the-card` and `catalogue#move-an-exercise#refused`; the drag in `app.js`
+- [ ] 3.2 Media on the card, without players, and the studio link; route tests for `catalogue#media-on-the-card#listed`, `#added`, `#removed` and `#studio`
+- [ ] 3.3 Archive, the archived filter and restore; route tests for `#exercise-archived`, `#module-archived`, `#shown-and-restored` and `#restore-refused`
+- [ ] 3.4 Delete with its question; route tests for `#exercise-deleted`, `#module-deleted` and `#in-the-log`
+
+## 4. Removing the module pages
+
+- [ ] 4.1 Today links to the catalogue; route tests for `today-page#queues-are-elsewhere`, `#pressed` and `#then-a-row-picked`
+- [ ] 4.2 Remove `/modules/{slug}`, its move route, its templates and its tests, and every route nothing posts to any more; verify `make qa` passes and `grep -rn "modules/" music_tools` finds nothing
+- [ ] 4.3 AGENTS.md: the HTMX-first rule and the catalogue in the architecture; `docs/user-guide.md`: the catalogue replaces the module pages; verify by reading both
+- [ ] 4.4 Check by hand in a browser: choose, add, edit, drag, archive, restore and delete a module and an exercise; add and remove media; follow the studio link; reload and use back
 
 ## Workflow follow-up
 
+- File the "forgot to press START" button on today as an issue.
 - Archive the change in the same PR, with every scenario referenced, so `make scenarios` passes, then mark the PR ready for review.
