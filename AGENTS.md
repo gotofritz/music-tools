@@ -19,7 +19,8 @@ repository.
 
 Bass practice tooling for one player, on one machine. `practice` is a tracker of
 exercises, with a CLI and a local browser app (FastAPI, Jinja2, HTMX) over one
-domain, in SQLite. Its drills are built from scripts. `rearrange` is older, and is not
+domain, in SQLite. The app's pages are today (the session and its log), the catalogue
+(modules, exercises and their cards, in miller columns) and the studio (a track set's drills). Its drills are built from scripts. `rearrange` is older, and is not
 being developed.
 
 ```
@@ -61,8 +62,9 @@ Easy to break, and not obvious from any one file:
 - **Routes answer with HTML fragments, not JSON** (the player, the drill check and the speed
   slider excepted). Other parts of the page ride along out of band, and an id must not
   appear twice in one answer.
-- **Every action is a real form**, which works without HTMX. A form cannot span table cells:
-  use `form="…"`, or one `hx-patch` for each box.
+- **HTMX first.** Every write is a form or an `hx-*` request, with a plain-form fallback where
+  it costs nothing; dragging needs JavaScript (`app.js`). A form cannot span table cells: use
+  `form="…"`, or one `hx-patch` for each box.
 - **The browser app binds to `127.0.0.1`** and has no login, by design. It fetches nothing
   from the network, except YouTube embeds.
 - **No Node and no JavaScript framework.** `htmx.min.js` is vendored. So the JavaScript has no

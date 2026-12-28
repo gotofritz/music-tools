@@ -132,9 +132,9 @@ def start_exercise(
     on the normal interval, which is why the rng is wanted here.
 
     Starting the exercise that is already running is nothing at all: the line
-    keeps the time it really began at. Every row on a module page carries a
-    start button, so the click is as likely to mean "this is the one" as it is
-    to mean "again from here", and restarting would lose the minutes played.
+    keeps the time it really began at. The click is as likely to mean "this is
+    the one" as it is to mean "again from here", and restarting would lose the
+    minutes played.
 
     The START button's line — unattached, and still called `Practice` — is a
     placeholder for the tune not yet chosen, so starting one claims it: it

@@ -414,7 +414,12 @@ def test_catalogue_a_new_due_date_reorders_the_list(client, songs, le_freak, esp
 
 def test_catalogue_done_without_htmx_goes_back_to_the_card(client, songs, le_freak):
     answer = client.post(
-        f"/exercises/{le_freak.id}", data={"style": "funk"}, follow_redirects=False
+        f"/exercises/{le_freak.id}",
+        data={"style": "funk"},
+        headers={
+            "referer": f"http://testserver/catalogue?module={songs.id}&exercise={le_freak.id}"
+        },
+        follow_redirects=False,
     )
 
     assert answer.headers["location"] == (
@@ -825,3 +830,14 @@ def test_catalogue_nothing_in_the_log_is_deleted(client, conn, songs, le_freak, 
     assert answer.status_code == 409
     assert "day log" in answer.text
     assert repo.get_exercise(conn, le_freak.id) is not None
+
+
+def test_catalogue_the_preview_fills_its_slot_rather_than_replacing_it(
+    client, songs, le_freak
+):
+    """The form swaps outerHTML, and `hx-swap` is inherited: without its own,
+    the first preview would replace the slot and the second find none."""
+    card = client.get(f"/catalogue?module={songs.id}&exercise={le_freak.id}").text
+
+    previews = re.findall(r'hx-target="#card-tempo"( hx-swap="innerHTML")?', card)
+    assert previews == [' hx-swap="innerHTML"'] * 2

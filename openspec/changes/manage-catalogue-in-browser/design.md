@@ -40,8 +40,9 @@ modules by dragging (position is a number on the module card for now).
   was typed. The raw form is read so a field the running card does not send is left alone. `_fields`
   and `_bpm` move to the catalogue routes, and `EDITABLE` gains `next_due` and `practiced_count`.
   Media, the move, archive and delete stay outside the form and act when pressed.
-- **`catalogue.add_module`**, so the domain refuses a taken name with `InUse` instead of an
-  `IntegrityError` from the repository. It is the only domain addition. It puts the module last.
+- **`catalogue.add_module` and `catalogue.edit_module`**, so the domain refuses a taken name with
+  `InUse` instead of an `IntegrityError` from the repository, and the module card saves in one
+  update. `add_module` puts the module last. `catalogue.exercise` reads one, archived or not.
 - **Dragging is HTML5 drag and drop** in `app.js`, a few lines with no library: an exercise row is
   `draggable`, a module row is a drop target, and a drop sends `hx-post /catalogue/exercises/{id}/move`
   with the module id. The card's module select is the same route, and the fallback.

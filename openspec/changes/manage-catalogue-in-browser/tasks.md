@@ -24,10 +24,10 @@ with `# @openspec`. `make qa` at the end of each group.
 
 ## 4. Removing the module pages
 
-- [ ] 4.1 Today links to the catalogue; route tests for `today-page#queues-are-elsewhere`, `#pressed` and `#then-a-row-picked`
-- [ ] 4.2 Remove `/modules/{slug}`, its move route, its templates and its tests, and every route nothing posts to any more; verify `make qa` passes and `grep -rn "modules/" music_tools` finds nothing
-- [ ] 4.3 AGENTS.md: the HTMX-first rule and the catalogue in the architecture; `docs/user-guide.md`: the catalogue replaces the module pages; verify by reading both
-- [ ] 4.4 Check by hand in a browser: choose, add, edit, drag, archive, restore and delete a module and an exercise; add and remove media; follow the studio link; reload and use back
+- [x] 4.1 Today links to the catalogue; route tests for `today-page#queues-are-elsewhere`, `#pressed` and `#then-a-row-picked`
+- [x] 4.2 Remove `/modules/{slug}`, its move route, its templates and its tests, and every route nothing posts to any more; verify `make qa` passes and `grep -rn "modules/" music_tools` finds nothing
+- [x] 4.3 AGENTS.md: the HTMX-first rule and the catalogue in the architecture; `docs/user-guide.md`: the catalogue replaces the module pages; verify by reading both
+- [x] 4.4 Check by hand in a browser: choose, add, edit, drag, archive, restore and delete a module and an exercise; add and remove media; follow the studio link; reload and use back
 
 ## Workflow follow-up
 

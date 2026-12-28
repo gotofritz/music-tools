@@ -34,21 +34,6 @@ def running_entry(conn: sqlite3.Connection, *, now: datetime) -> PracticeEntry |
     return current_entry(conn, now=now)
 
 
-def running_first(
-    exercises: list[Exercise], *, conn: sqlite3.Connection, now: datetime
-) -> list[Exercise]:
-    """The exercise being practised at the top of its queue; the order is kept.
-
-    The queue is ordered by due date, and starting a row does not move it, so
-    the one being played would stay wherever it happened to be.
-    """
-    running = running_entry(conn, now=now)
-    if running is None or running.exercise_id is None:
-        return exercises
-    active = [row for row in exercises if row.id == running.exercise_id]
-    return active + [row for row in exercises if row.id != running.exercise_id]
-
-
 def chrome(conn: sqlite3.Connection, *, now: datetime) -> dict[str, Any]:
     """What every page carries: the module nav, and what is being played.
 
@@ -174,17 +159,6 @@ def picker_context(
         "picker_rows": (
             repo.exercises_due(conn, module_id=active.id) if active else []
         ),
-    }
-
-
-def row_media(
-    conn: sqlite3.Connection, exercises: list[Exercise]
-) -> dict[int, list[media.MediaCard]]:
-    """Each row's attachments, for the list a module row carries in place of a
-    separate media page."""
-    return {
-        exercise.id: media.exercise_media(conn, exercise_id=exercise.id)
-        for exercise in exercises
     }
 
 

@@ -12,7 +12,7 @@ those reload the page at the address that still makes sense.
 
 import math
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import date, datetime
 from typing import Any
@@ -220,9 +220,8 @@ async def edit_exercise(
         return fragment_or_redirect(
             request, render("_now_exercise.html", exercise=exercise)
         )
-    url = f"/catalogue?module={exercise.module_id}&exercise={exercise.id}"
     if not is_htmx(request):
-        return _see(url)
+        return fragment_or_redirect(request, "")  # back to the page it came from
     context = views.catalogue_context(
         conn,
         now=now,
@@ -323,7 +322,7 @@ def _reload(request: Request, url: str) -> Response:
 
 
 @contextmanager
-def _refusals() -> Iterator[None]:
+def _refusals() -> Generator[None]:
     """The catalogue's refusals, as the status codes the page shows."""
     try:
         yield

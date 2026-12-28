@@ -16,7 +16,7 @@ from starlette.exceptions import HTTPException
 from music_tools.db.connection import open_db
 from music_tools.db.migrate import migrate
 from music_tools.web.deps import STATIC, is_htmx, render
-from music_tools.web.routes import catalogue, drills, media, modules, practice
+from music_tools.web.routes import catalogue, drills, exercises, media, practice
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +42,7 @@ def create_app(db_path: str | Path, *, prerender: bool = False) -> FastAPI:
     app.add_exception_handler(HTTPException, refused)
     app.include_router(practice.router)
     app.include_router(catalogue.router)
-    app.include_router(modules.router)
+    app.include_router(exercises.router)
     app.include_router(media.router)
     app.include_router(drills.router)
     return app

@@ -140,9 +140,8 @@ starts it without opening a window.
   under it. Click one and its rows appear in a panel under the buttons, due
   ones first; click the module again, or **close**, to hide the list. Click a
   row and the line becomes that row's, keeping the time you pressed START.
-  Or go to the module tab, play, and press one of the row's **stop** buttons:
-  the line becomes that row's the same way, and the row is scheduled. A stop
-  on the card closes it as it is (click its name in the log to rename it).
+  A stop on the card before you pick closes it as it is (click its name in
+  the log to rename it).
 - Any stop (and discard) puts you back on the module buttons, so the next tune
   is one click away.
 - **Log** is today, line by line, with the entry that is running now counting
@@ -165,7 +164,7 @@ starts it without opening a window.
   for the block that should not be there at all, rather than one that needs
   correcting. It asks first, and the day's totals are worked out again
   without it.
-- What is **due** is not here — it lives on the module pages, one click away in
+- What is **due** is not here — it lives in the **catalogue**, one click away in
   the bar at the top, because a queue belongs to the module it is scheduled
   in.
 - The line that is **running** gets no boxes: that one is
@@ -178,65 +177,51 @@ starts it without opening a window.
   the terminal — and the day is today's again, log and totals back. END is
   refused while something is running: stop or discard that first.
 
-**Each module has its own page**, reached from the links at the top. It is
-where the module is *set up* — adding, editing, moving and archiving rows — but
-start and stop stay, because they are still useful. The whole
-queue, most overdue first, and every field editable in place. The row being
-practised moves to the top and is highlighted green. **start** and
-**stop** are the buttons at the end of every row — the same two things as
-`practice start` and `practice done`, so you can finish from the module page as
-well as from the card. They stay where they are whatever is running, and the
-row that is running also offers **discard**.
+**The catalogue** is where the modules and their exercises are *set up*:
+adding, editing, moving, archiving and deleting. It is three columns, left to
+right, like a file browser:
 
-What a click means depends on what is running:
+1. **Modules**, in their order, each with how many of its exercises are due.
+2. **The module's exercises**, once you click a module: most overdue first,
+   each with its speed worked out (`88 BPM (66%)`), overdue ones in red, and a
+   red **no target** on any row that has none — a percentage of nothing cannot
+   be resolved and cannot move the schedule, so fill those in as you meet them.
+3. **The exercise's card**, once you click an exercise.
 
-| running | you click | what happens |
-| --- | --- | --- |
-| another row | **start** here | that one is closed and scheduled the normal way, this one starts |
-| nothing | **start** here | this one starts |
-| this row | **start** here | nothing — the line keeps the time it began at |
-| **START**'s `Practice` line | **start** here | the line becomes this row's — it keeps its start time — and runs on |
-| another row | **stop** here | nothing |
-| a line with no row (**START**'s, or `practice start --ad-hoc`) | **stop** here | the line becomes this row's — it keeps its start time — and closes |
-| nothing | **stop** here | the line is written backwards, from the last line's end to now |
-| this row | **stop** here | the line closes and the schedule moves |
+A click only redraws the columns to its right, and what you chose is in the
+address, so a reload, the back button or a bookmark opens the same columns.
 
-Starting one row while another is running is the old chained log: the row you
-leave is closed there and scheduled on the **normal** interval, because you
-have gone on to the next thing and nothing else would ever move it. Use **stop**
-when you want to say how it comes back — the box of buttons — and
-**discard** when the time should not be logged at all.
-
-**Stop works even when you forgot to start.** Stop one tune, play the next
-without clicking anything, then stop that one: the line is written from where
-the last one ended to the moment you stopped, and the row is scheduled the
-usual way. It is the stretch you were playing in, so it is yours. Nothing is
-written when there is no line to follow on from — a day with nothing logged in
-it yet has no stretch to attribute, so start that one first.
-
-The box of buttons under **stop** is the choice the flags give you on the command
-line: `normal`, `short` (this one
-is not sticking), `long` (this one is solid), `rotate` (to the back of the
-module's queue), `hold` (to the front). Click it and the row, today's log and
-the totals all update where they are; the page does not reload.
-
-Change the name, the speed, the target or the notes and move away from the box
-(Tab, Enter or a click elsewhere) — the row saves and re-reads itself
-with the speed worked out, so typing `85%` shows you `113 BPM (85%)` as you go.
-Clear the target and save to take it away again; a target that is not a number
-is refused with a message. A row with no target is flagged in red, because a percentage of nothing cannot
-be resolved and cannot move the schedule; filling those in as you meet them is
-the tidiest way to close the gap the spreadsheet left behind.
-
-**archive**, at the end of a row, takes it out of the module — off the page,
-out of `next`, out of the due counts. It asks first. Nothing is lost: the day
-log keeps every block you ever played it for, and `uv run practice restore
-"le freak"` puts the row back if you change your mind. Use it for the tune you
-have finished with, and for the row you typed in by mistake.
-
-At the bottom of a module page is **add a row**. Anything added there is due
-straight away, so it is at the top of that module's queue rather than waiting
-for a date you have to type.
+- **+** at the bottom of the first column adds a module (a name and a log
+  group); it goes last. **+** at the bottom of the second adds an exercise to
+  that module, due today, and opens its card. A name already in use is refused
+  with a message at the top of the page.
+- **The card** has the name, speed, target BPM, style, notes, due date and
+  count. Change what you like and press **done** to save them all, or
+  **cancel** to put back what is stored. While you type a speed the card shows
+  what it works out to; a target that is not a positive number, a due date that
+  is not a date, a count below 0 or a name already in use is refused with a
+  message, nothing is saved, and the card keeps what you typed. Changing the
+  due date moves the exercise to its new place in the list.
+- **✎** at the end of a module opens *its* card in the second column, in place
+  of the exercises: name, log group and position, saved together by **done**;
+  **cancel** brings the list back unchanged. Renaming a module changes its
+  slug.
+- **Moving an exercise**: drag it from the second column onto another module
+  in the first, or choose the module under its card and press **move**. Its
+  dates, count, media and log come with it; a module that already has a live
+  exercise of that name refuses it.
+- **Media** are listed on the card with **+ add**, **✎** and **×** (see
+  below). The card does not play them: when the exercise has a sound file,
+  **open in the studio** goes to its page.
+- **archive**, on either card, takes it out of every queue after asking first.
+  Archiving a module takes its exercises with it. Nothing is lost: the day log
+  keeps every block, and the **▽** at the top of a column shows what is
+  archived, dimmed, each with **restore** (refused if a live exercise has taken
+  its name in the meantime).
+- **delete**, on either card, is for mistakes. It asks first — for a module,
+  naming how many exercises go with it — and is refused for anything the day
+  log has a line for: archive that instead. An exercise's media go with it;
+  the files themselves stay where they are.
 
 Editing a row never rewrites the day log, here or on the command line — what
 you played last Tuesday is still called what it was called last Tuesday. The
@@ -252,8 +237,8 @@ Terminal shows it.
 
 ## Attaching the tune to the row
 
-Under each row's name on its module page is a framed list of everything that
-row is practised from, one line each: **✎** to edit it, **×** to remove it,
+On each exercise's card in the catalogue is a framed list of everything that
+exercise is practised from, one line each: **✎** to edit it, **×** to remove it,
 an icon for its kind (♪ sound, ▶ YouTube, 📄 score, ¶ note) and its label (or
 the file's name when it has none). **✎** opens a small box with what it points
 at and its label: change either and **save** (a new path keeps its place and
@@ -281,7 +266,7 @@ with a message rather than quietly read.
 
 ### Adding a sound file, step by step
 
-1. On the module page, press **+ add** under the row's name.
+1. In the catalogue, open the exercise's card and press **+ add**.
 2. Copy the file's **absolute path** — the one starting with `/`. On a Mac,
    select it in Finder and press ⌥⌘C; on Linux use your file manager's "Copy
    path", or `realpath file.wav` in a terminal. The quotes Finder puts around it
@@ -290,8 +275,8 @@ with a message rather than quietly read.
 3. Paste it into the first box, name it in the second if you like, and press
    **add**. A path outside the allowed folders, or to a file that is not
    there, is refused with a message in the box.
-4. Back on the module page, press **start** on the row. The card on today's
-   page now has the player.
+4. On today's page, press **START** and pick the exercise. The card at the
+   top of the log now has the player.
 
 ### The player
 

@@ -12,11 +12,11 @@
     <label>speed <input type="text" id="card-speed" name="speed" value="{{ exercise.speed or "" }}"
            placeholder="80% or 96"
            hx-get="/exercises/{{ exercise.id }}/tempo" hx-trigger="keyup changed delay:300ms"
-           hx-params="speed,target_bpm" hx-target="#card-tempo"></label>
+           hx-params="speed,target_bpm" hx-target="#card-tempo" hx-swap="innerHTML"></label>
     <label>target BPM <input type="text" id="card-target-bpm" name="target_bpm" inputmode="decimal"
            value="{{ exercise.target_bpm or "" }}" placeholder="target BPM"
            hx-get="/exercises/{{ exercise.id }}/tempo" hx-trigger="keyup changed delay:300ms"
-           hx-params="speed,target_bpm" hx-target="#card-tempo"></label>
+           hx-params="speed,target_bpm" hx-target="#card-tempo" hx-swap="innerHTML"></label>
     <p><span id="card-tempo">{{ tempo_text(exercise) }}</span>
       {% if exercise.target_bpm is none %}<span class="no-target">no target</span>{% endif %}</p>
     <label>style <input type="text" id="card-style" name="style" value="{{ exercise.style or "" }}"></label>
