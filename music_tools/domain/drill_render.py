@@ -1,12 +1,12 @@
-"""A loop script's `Timeline`, mixed from a set's files into one wav.
+"""A drill's `Timeline`, mixed from a set's files into one wav.
 
-Each member is fetched at the loop's speed and pitch through the render cache
+Each member is fetched at the drill's speed and pitch through the render cache
 (`render.playable_audio`, the same renders the player uses), cut into the timeline's
 clips at its own level and shift, and the tracks are summed. The result is itself a
 cache entry, keyed by every member's content, its mix, and the timeline, so the same
 script over the same files is rendered once.
 
-Everything is counted in sample frames, not milliseconds: a loop is hundreds
+Everything is counted in sample frames, not milliseconds: a drill is hundreds
 of clips end to end, and rounding each one to a millisecond would let the
 pulse drift.
 """
@@ -48,7 +48,7 @@ def render_timeline(
     cache: Path,
     origin: float = 0.0,
 ) -> Path:
-    """The loop as one cached wav.
+    """The drill as one cached wav.
 
     `members` are the set's tracks in the timeline's order. `origin` is where
     score time 0.0 falls in the files: the first marker's own timestamp when
@@ -102,7 +102,7 @@ def _track(
     speed: float,
     origin: float,
 ) -> AudioSegment:
-    """One member's part of the loop: every clip, cut from its file, in order."""
+    """One member's part of the drill: every clip, cut from its file, in order."""
     rate = source.frame_rate
     shift = member.offset_ms / 1000
     factors = [_factor(clip.levels[index], member) for clip in clips]

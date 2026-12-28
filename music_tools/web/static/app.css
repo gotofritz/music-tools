@@ -745,10 +745,10 @@ details.day > summary {
   margin: 0 0.4rem 0 0;
 }
 
-/* The loop editor: the script, what it
+/* The drill editor: the script, what it
    compiles to underneath, and a strip of its passes — sound dark, silence
    light — each as wide as it is long. */
-.loop-form textarea {
+.drill-form textarea {
   display: block;
   width: 100%;
   max-width: 48rem;
@@ -758,7 +758,7 @@ details.day > summary {
   margin: 0.4rem 0;
 }
 
-.loop-strip {
+.drill-strip {
   display: flex;
   max-width: 48rem;
   height: 0.8rem;
@@ -766,48 +766,48 @@ details.day > summary {
   margin: 0.3rem 0 0.8rem;
 }
 
-.loop-strip span {
+.drill-strip span {
   flex-basis: 0;
   min-width: 1px;
 }
 
-.loop-strip .sound {
+.drill-strip .sound {
   background: var(--wave, #5b7a99);
 }
 
-.loop-strip .silent {
+.drill-strip .silent {
   background: rgba(91, 122, 153, 0.2);
 }
 
 /* A piece a level lane split off a pass joins the one before it: no gap. */
-.loop-strip .continued {
+.drill-strip .continued {
   margin-left: -1px;
 }
 
-.loop-warnings {
+.drill-warnings {
   margin: 0;
   font-size: 0.85rem;
 }
 
-.loop-render audio {
+.drill-render audio {
   display: block;
   margin-top: 0.4rem;
 }
 
-.loop-names dt {
+.drill-names dt {
   font-weight: bold;
   float: left;
   width: 5rem;
 }
 
-.loop-names dd {
+.drill-names dd {
   margin-left: 5rem;
 }
 
-.loop-help pre {
+.drill-help pre {
   font-size: 0.85rem;
 }
 
-.delete-loop {
+.delete-drill {
   margin-top: 2rem;
 }

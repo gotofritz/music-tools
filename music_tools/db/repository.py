@@ -12,8 +12,8 @@ from datetime import date, datetime
 from typing import Any
 
 from music_tools.domain.models import (
+    Drill,
     Exercise,
-    LoopScript,
     MediaGroup,
     MediaSource,
     Module,
@@ -68,7 +68,7 @@ MEDIA_SOURCE_COLUMNS = (
     "added_at",
 )
 
-LOOP_SCRIPT_COLUMNS = ("name", "source", "marker_path", "updated_at")
+DRILL_COLUMNS = ("name", "source", "marker_path", "updated_at")
 
 ENTRY_COLUMNS = (
     "day_id",
@@ -416,10 +416,10 @@ def next_track_position(conn: sqlite3.Connection, *, group_id: int) -> int:
     )
 
 
-# --- loop scripts -----------------------------------------------------------
+# --- drills -----------------------------------------------------------------
 
 
-def create_loop_script(
+def create_drill(
     conn: sqlite3.Connection,
     *,
     group_id: int,
@@ -427,9 +427,9 @@ def create_loop_script(
     marker_path: str,
     created_at: datetime,
     source: str = "",
-) -> LoopScript:
+) -> Drill:
     cursor = conn.execute(
-        "INSERT INTO loop_script"
+        "INSERT INTO drill"
         " (group_id, name, source, marker_path, created_at, updated_at)"
         " VALUES (?, ?, ?, ?, ?, ?)",
         (
@@ -441,37 +441,33 @@ def create_loop_script(
             created_at.isoformat(),
         ),
     )
-    return _require(get_loop_script(conn, _row_id(cursor)), "loop script")
+    return _require(get_drill(conn, _row_id(cursor)), "drill")
 
 
-def get_loop_script(conn: sqlite3.Connection, loop_id: int) -> LoopScript | None:
-    row = conn.execute("SELECT * FROM loop_script WHERE id = ?", (loop_id,)).fetchone()
-    return LoopScript.model_validate(dict(row)) if row else None
+def get_drill(conn: sqlite3.Connection, drill_id: int) -> Drill | None:
+    row = conn.execute("SELECT * FROM drill WHERE id = ?", (drill_id,)).fetchone()
+    return Drill.model_validate(dict(row)) if row else None
 
 
-def loop_scripts_for_group(
-    conn: sqlite3.Connection, *, group_id: int
-) -> list[LoopScript]:
+def drills_for_group(conn: sqlite3.Connection, *, group_id: int) -> list[Drill]:
     rows = conn.execute(
-        "SELECT * FROM loop_script WHERE group_id = ? ORDER BY name, id",
+        "SELECT * FROM drill WHERE group_id = ? ORDER BY name, id",
         (group_id,),
     ).fetchall()
-    return [LoopScript.model_validate(dict(row)) for row in rows]
+    return [Drill.model_validate(dict(row)) for row in rows]
 
 
-def update_loop_script(
-    conn: sqlite3.Connection, loop_id: int, **fields: Any
-) -> LoopScript:
-    columns = _check_columns(fields, LOOP_SCRIPT_COLUMNS)
+def update_drill(conn: sqlite3.Connection, drill_id: int, **fields: Any) -> Drill:
+    columns = _check_columns(fields, DRILL_COLUMNS)
     conn.execute(
-        f"UPDATE loop_script SET {', '.join(f'{c} = ?' for c in columns)} WHERE id = ?",
-        [_encode(fields[column]) for column in columns] + [loop_id],
+        f"UPDATE drill SET {', '.join(f'{c} = ?' for c in columns)} WHERE id = ?",
+        [_encode(fields[column]) for column in columns] + [drill_id],
     )
-    return _require(get_loop_script(conn, loop_id), "loop script")
+    return _require(get_drill(conn, drill_id), "drill")
 
 
-def delete_loop_script(conn: sqlite3.Connection, loop_id: int) -> None:
-    conn.execute("DELETE FROM loop_script WHERE id = ?", (loop_id,))
+def delete_drill(conn: sqlite3.Connection, drill_id: int) -> None:
+    conn.execute("DELETE FROM drill WHERE id = ?", (drill_id,))
 
 
 # --- days and entries -------------------------------------------------------

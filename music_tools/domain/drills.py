@@ -1,8 +1,8 @@
-"""Stored loop scripts: kept, checked as they are typed, and rendered.
+"""Stored drills: kept, checked as they are typed, and rendered.
 
-A loop hangs off a media group, so its tracks are the group's members and its speed,
+A drill hangs off a media group, so its tracks are the group's members and its speed,
 unless the script says one, is the exercise's. Its markers come from a Transcribe!
-export named on the loop. Its timestamps are the file's own, so score time 0.0 — the
+export named on the drill. Its timestamps are the file's own, so score time 0.0 — the
 first marker — is `origin` seconds into every member.
 """
 
@@ -16,23 +16,23 @@ import click
 from music_tools.db import repository as repo
 from music_tools.domain import media
 from music_tools.domain import render as renders
-from music_tools.domain.loop_render import Member, render_timeline
+from music_tools.domain.drill_render import Member, render_timeline
 from music_tools.domain.loopscript import ScriptError, Timeline, compile_script
-from music_tools.domain.models import Exercise, LoopScript, MediaSource
+from music_tools.domain.models import Drill, Exercise, MediaSource
 from music_tools.domain.tempo import parse_tempo
 from music_tools.loop import Score, parse_markers
 
 
-class UnknownLoop(LookupError):
-    """No loop, or no group, with that id."""
+class UnknownDrill(LookupError):
+    """No drill, or no group, with that id."""
 
 
-class BadLoop(ValueError):
-    """A loop that cannot be made as asked: no name, or a marker file refused."""
+class BadDrill(ValueError):
+    """A drill that cannot be made as asked: no name, or a marker file refused."""
 
 
-class LoopProblem(RuntimeError):
-    """The world has moved under a stored loop: a file gone, markers unreadable."""
+class DrillProblem(RuntimeError):
+    """The world has moved under a stored drill: a file gone, markers unreadable."""
 
 
 @dataclass(frozen=True)
@@ -88,11 +88,11 @@ def create(
     name: str,
     marker_path: str,
     now: datetime,
-) -> LoopScript:
-    """A new, empty loop on a group, reading markers from `marker_path`."""
+) -> Drill:
+    """A new, empty drill on a group, reading markers from `marker_path`."""
     if repo.get_media_group(conn, group_id) is None:
-        raise UnknownLoop(group_id)
-    return repo.create_loop_script(
+        raise UnknownDrill(group_id)
+    return repo.create_drill(
         conn,
         group_id=group_id,
         name=_name(name),
@@ -101,43 +101,43 @@ def create(
     )
 
 
-def get(conn: sqlite3.Connection, loop_id: int) -> LoopScript:
-    loop = repo.get_loop_script(conn, loop_id)
-    if loop is None:
-        raise UnknownLoop(loop_id)
-    return loop
+def get(conn: sqlite3.Connection, drill_id: int) -> Drill:
+    drill = repo.get_drill(conn, drill_id)
+    if drill is None:
+        raise UnknownDrill(drill_id)
+    return drill
 
 
-def for_group(conn: sqlite3.Connection, *, group_id: int) -> list[LoopScript]:
-    return repo.loop_scripts_for_group(conn, group_id=group_id)
+def for_group(conn: sqlite3.Connection, *, group_id: int) -> list[Drill]:
+    return repo.drills_for_group(conn, group_id=group_id)
 
 
 def save(
     conn: sqlite3.Connection,
     *,
-    loop_id: int,
+    drill_id: int,
     now: datetime,
     name: str | None = None,
     source: str | None = None,
-) -> LoopScript:
+) -> Drill:
     """Rename it, or change its script. A script is kept whether it compiles or not."""
-    get(conn, loop_id)
+    get(conn, drill_id)
     fields: dict[str, object] = {"updated_at": now}
     if name is not None:
         fields["name"] = _name(name)
     if source is not None:
         fields["source"] = source
-    return repo.update_loop_script(conn, loop_id, **fields)
+    return repo.update_drill(conn, drill_id, **fields)
 
 
-def delete(conn: sqlite3.Connection, *, loop_id: int) -> None:
-    get(conn, loop_id)
-    repo.delete_loop_script(conn, loop_id)
+def delete(conn: sqlite3.Connection, *, drill_id: int) -> None:
+    get(conn, drill_id)
+    repo.delete_drill(conn, drill_id)
 
 
 def _name(name: str) -> str:
     if not name.strip():
-        raise BadLoop("a loop needs a name")
+        raise BadDrill("a drill needs a name")
     return name.strip()
 
 
@@ -145,25 +145,25 @@ def _marker_file(path: str) -> Path:
     try:
         resolved = media.resolve_within_roots(path)
     except media.OutsideRoots as outside:
-        raise BadLoop(str(outside)) from None
+        raise BadDrill(str(outside)) from None
     if not resolved.is_file():
-        raise BadLoop(f"{path} is not there")
+        raise BadDrill(f"{path} is not there")
     return resolved
 
 
 # Using them
 
 
-def check(conn: sqlite3.Connection, *, loop_id: int, source: str) -> Check:
-    """Compile `source` against the loop's markers and tracks, for the editor.
+def check(conn: sqlite3.Connection, *, drill_id: int, source: str) -> Check:
+    """Compile `source` against the drill's markers and tracks, for the editor.
 
     Never raises for the script or the files: whatever is wrong is the answer.
     """
-    loop = get(conn, loop_id)
-    tracks = [_track_name(member) for member in _members(conn, loop)]
+    drill = get(conn, drill_id)
+    tracks = [_track_name(member) for member in _members(conn, drill)]
     try:
-        context = _context(conn, loop)
-    except LoopProblem as problem:
+        context = _context(conn, drill)
+    except DrillProblem as problem:
         return Check(problem=str(problem), tracks=tracks)
     result = Check(
         tracks=tracks,
@@ -189,16 +189,16 @@ def check(conn: sqlite3.Connection, *, loop_id: int, source: str) -> Check:
 
 
 def render(
-    conn: sqlite3.Connection, *, loop_id: int, cache: Path | None = None
+    conn: sqlite3.Connection, *, drill_id: int, cache: Path | None = None
 ) -> Path:
     """The saved script, rendered to a cached wav.
 
-    Raises `ScriptError` for the script, `LoopProblem` for missing files or
+    Raises `ScriptError` for the script, `DrillProblem` for missing files or
     unreadable markers, and `render.RenderError` when ffmpeg refuses.
     """
-    loop = get(conn, loop_id)
-    context = _context(conn, loop)
-    timeline = _compile(loop.source, context)
+    drill = get(conn, drill_id)
+    context = _context(conn, drill)
+    timeline = _compile(drill.source, context)
     if timeline.speed is None:
         timeline = replace(timeline, speed=_exercise_speed(context.exercise))
     members = [
@@ -222,19 +222,19 @@ def _compile(source: str, context: _Context) -> Timeline:
     )
 
 
-def _members(conn: sqlite3.Connection, loop: LoopScript) -> list[MediaSource]:
-    return repo.media_sources_in_group(conn, group_id=loop.group_id)
+def _members(conn: sqlite3.Connection, drill: Drill) -> list[MediaSource]:
+    return repo.media_sources_in_group(conn, group_id=drill.group_id)
 
 
-def _context(conn: sqlite3.Connection, loop: LoopScript) -> _Context:
-    """The loop's exercise, tracks and score, or `LoopProblem` naming what is gone."""
-    group = repo.get_media_group(conn, loop.group_id)
+def _context(conn: sqlite3.Connection, drill: Drill) -> _Context:
+    """The drill's exercise, tracks and score, or `DrillProblem` naming what is gone."""
+    group = repo.get_media_group(conn, drill.group_id)
     exercise = repo.get_exercise(conn, group.exercise_id) if group else None
-    members = _members(conn, loop)
+    members = _members(conn, drill)
     if exercise is None or not members:
-        raise LoopProblem("this loop's tracks have been removed")
+        raise DrillProblem("this drill's tracks have been removed")
     paths = [_present(member.path or "") for member in members]
-    score, origin = score_for(_present(loop.marker_path), paths[0], whole=True)
+    score, origin = score_for(_present(drill.marker_path), paths[0], whole=True)
     return _Context(exercise, members, paths, score, origin)
 
 
@@ -249,14 +249,14 @@ def score_for(markers: Path, audio: Path, *, whole: bool) -> tuple[Score, float]
     try:
         entries = parse_markers(markers)
         if not entries:
-            raise LoopProblem(f"{markers} has no markers in it")
+            raise DrillProblem(f"{markers} has no markers in it")
         origin = entries[0][0] if whole else 0.0
         length = renders.duration_seconds(audio)
         return Score.build(entries, length - origin), origin
     except click.ClickException as refused:
-        raise LoopProblem(f"{markers.name}: {refused.message}") from None
+        raise DrillProblem(f"{markers.name}: {refused.message}") from None
     except renders.RenderError as unreadable:
-        raise LoopProblem(str(unreadable)) from None
+        raise DrillProblem(str(unreadable)) from None
 
 
 def render_files(
@@ -267,7 +267,7 @@ def render_files(
     whole: bool,
     cache: Path | None = None,
 ) -> tuple[Timeline, Path]:
-    """A script over files named directly, no database: `practice loop`.
+    """A script over files named directly, no database: `practice drill`.
 
     Tracks are called by their files' stems, and a script with no `speed`
     plays at full speed — there is no exercise to take one from.
@@ -287,9 +287,9 @@ def _present(path: str) -> Path:
     try:
         resolved = media.resolve_within_roots(path)
     except media.OutsideRoots as outside:
-        raise LoopProblem(str(outside)) from None
+        raise DrillProblem(str(outside)) from None
     if not resolved.is_file():
-        raise LoopProblem(f"{path} is not there")
+        raise DrillProblem(f"{path} is not there")
     return resolved
 
 

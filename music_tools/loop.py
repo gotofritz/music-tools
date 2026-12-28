@@ -1,9 +1,9 @@
 """Transcribe! markers read into a `Score`: bars, beats and cues, in seconds.
 
 This was the `loop` command, which built rhythm-training tracks from a YAML file of
-patterns and drills. Loop scripts replaced it: `practice loop` and the loops page
+patterns and drills. Scripts replaced it: `practice drill` and the drills page
 compile a script against the `Score` read here. What remains is the reading, which
-`domain/loopscript` and `domain/loops` build on, and a stub that points anyone still
+`domain/loopscript` and `domain/drills` build on, and a stub that points anyone still
 typing `uv run loop` at the new command.
 """
 
@@ -312,7 +312,7 @@ class Score:
 def retired(anything: tuple[str, ...]) -> None:
     """`loop` is retired: loop scripts replaced its YAML and drills."""
     raise click.ClickException(
-        "`loop` and its YAML are retired. Write the loop as a script and run"
-        " `practice loop SCRIPT --audio FILE --markers FILE`, or use the loops"
+        "`loop` and its YAML are retired. Write a drill as a script and run"
+        " `practice drill SCRIPT --audio FILE --markers FILE`, or use the drills"
         " page; docs/user-guide.md has the language, including every drill."
     )

@@ -47,26 +47,26 @@ It needs no network — the one JavaScript file it uses is served from the
 package, and only a YouTube attachment reaches out — and it works with the
 JavaScript off, more slowly.
 
-**Loops** are the audio half. A loop is a short script written against a
+**Drills** are the audio half. A drill is a short script written against a
 tune's markers and up to four of its tracks — `[BAR2:BAR6] * 8`, `[BAR2:BAR8]
 bass=0`, `repeat n in 1..4:` — and it renders a rhythm-training track: the
 same passage over and over, with chosen bars, beats or tracks taken out for
 exactly as long as they last. The pulse never moves; where the recording
-stops, you keep playing. Write one on the **loops** page under a tune's
-player, which checks it as you type, or run one with `practice loop`. It
+stops, you keep playing. Write one on the **drills** page under a tune's
+player, which checks it as you type, or run one with `practice drill`. It
 replaced the `loop` command and its YAML drills.
 
 The two are heading towards being one thing: the exercise that is due *is* the
-tune the loop is built from.
+tune the drill is built from.
 
 There is also **`rearrange`**, an older generator driven by a nested step DSL.
-It works, it is not being developed, and folding it into loop scripts is a job for
+It works, it is not being developed, and folding it into scripts is a job for
 later.
 
 **If you are here to practise rather than to write code, read the
 [user guide](docs/user-guide.md).** It covers a practice session end to end,
 the speed notation and the schedule, then marking up a tune, writing
-loop scripts, drills, and what the error messages mean.
+drills, and what the error messages mean.
 
 Everything below is for developers.
 
@@ -101,7 +101,7 @@ source .venv/bin/activate
 ```bash
 uv run practice --help              # the tracker: module, next, start, done, log, serve
 uv run practice serve               # the same thing as a page on 127.0.0.1:8567
-uv run practice loop verse.loop --audio a.wav --markers a.txt   # render a loop script
+uv run practice drill verse.loop --audio a.wav --markers a.txt  # render a drill script
 uv run rearrange -c job.yml         # cut a backing track into practice files (older tool)
 ```
 

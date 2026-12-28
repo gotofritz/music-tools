@@ -11,7 +11,7 @@ import pytest
 from pydub import AudioSegment
 from pydub.generators import Sine
 
-from music_tools.domain.loop_render import Member, render_timeline
+from music_tools.domain.drill_render import Member, render_timeline
 from music_tools.domain.loopscript import Clip, Timeline, compile_script
 from music_tools.loop import Score
 
@@ -70,7 +70,7 @@ def render(line: Timeline, members: list[Member], cache: Path, **kwargs):
     return path, AudioSegment.from_file(path)
 
 
-# @openspec loops#passes-in-order
+# @openspec drills#passes-in-order
 def test_the_output_is_the_clips_end_to_end(bass, cache):
     line = timeline(Clip(0.0, 1.0, (None,)), Clip(2.0, 3.0, (None,)))
 
@@ -90,7 +90,7 @@ def test_a_repeated_clip_is_repeated(bass, cache):
     assert loud(out[3100:3900])
 
 
-# @openspec loops#passes-in-order
+# @openspec drills#passes-in-order
 def test_a_level_of_zero_is_silence_of_the_same_length(bass, cache):
     line = timeline(Clip(0.0, 1.0, (0.0,)), Clip(2.0, 3.0, (None,)))
 
@@ -101,7 +101,7 @@ def test_a_level_of_zero_is_silence_of_the_same_length(bass, cache):
     assert loud(out[1100:1900])
 
 
-# @openspec loops#levels
+# @openspec drills#levels
 def test_a_level_is_a_fraction_of_the_mixers_gain(bass, cache):
     full = render(timeline(Clip(0.0, 1.0, (None,))), [Member(bass, gain=0.5)], cache)
     half = render(timeline(Clip(0.0, 1.0, (0.5,))), [Member(bass, gain=0.5)], cache)
@@ -110,7 +110,7 @@ def test_a_level_is_a_fraction_of_the_mixers_gain(bass, cache):
     assert half[1][100:900].max_dBFS == pytest.approx(-6 - 12.04, abs=0.2)
 
 
-# @openspec loops#muted-track
+# @openspec drills#muted-track
 def test_the_mixers_mute_holds_unless_the_script_sets_a_level(bass, cache):
     muted = Member(bass, muted=True)
 
@@ -121,7 +121,7 @@ def test_the_mixers_mute_holds_unless_the_script_sets_a_level(bass, cache):
     assert loud(set_by_script[100:900])
 
 
-# @openspec loops#levels
+# @openspec drills#levels
 def test_a_set_is_mixed_down_with_a_level_each(bass, click, cache):
     line = timeline(
         Clip(0.0, 2.0, (None, None)),
@@ -136,7 +136,7 @@ def test_a_set_is_mixed_down_with_a_level_each(bass, click, cache):
     assert quiet(out[2000 + 100 : 2000 + 900])  # no bass there
 
 
-# @openspec loops#shifted-track
+# @openspec drills#shifted-track
 def test_a_shifted_track_plays_later_by_its_shift(click, cache):
     line = timeline(Clip(0.0, 2.0, (None,)), tracks=("click",))
 
@@ -155,7 +155,7 @@ def test_a_track_shifted_earlier_than_its_file_starts_is_silent_there(click, cac
     assert loud(out[60:140])  # the blip, brought forward to 0.05 s
 
 
-# @openspec loops#tune-with-an-intro
+# @openspec drills#tune-with-an-intro
 def test_score_time_starts_at_the_origin_in_the_file(bass, cache):
     # The score's first marker sits 1.0 s into the file: score 0.0 is file 1.0.
     line = timeline(Clip(0.0, 1.0, (None,)))
@@ -175,7 +175,7 @@ def test_a_clip_past_the_end_of_the_file_is_padded_with_silence(bass, cache):
     assert quiet(out[1100:1900])
 
 
-# @openspec loops#cuts
+# @openspec drills#cuts
 def test_cuts_are_faded_so_they_do_not_click(bass, cache):
     line = timeline(Clip(0.0, 0.5, (None,)), Clip(0.0, 0.5, (0.0,)))
 
@@ -186,8 +186,8 @@ def test_cuts_are_faded_so_they_do_not_click(bass, cache):
     assert out[0:2].max_dBFS < out[200:205].max_dBFS - 3
 
 
-# @openspec loops#speed
-def test_speed_stretches_the_whole_loop_at_the_same_pitch(bass, cache):
+# @openspec drills#speed
+def test_speed_stretches_the_whole_drill_at_the_same_pitch(bass, cache):
     line = timeline(Clip(0.0, 1.0, (None,)), Clip(2.0, 3.0, (None,)), speed=0.5)
 
     _, out = render(line, [Member(bass)], cache)
@@ -220,7 +220,7 @@ def test_an_empty_timeline_is_nothing_to_render(bass, cache):
         render_timeline(timeline(), members=[Member(bass)], cache=cache)
 
 
-# @openspec loops#passes-in-order
+# @openspec drills#passes-in-order
 def test_a_script_renders_end_to_end(bass, click, cache):
     marks = [(float(bar), "measure", "") for bar in range(4)]
     score = Score.build(marks, 4.0)  # four one-second bars

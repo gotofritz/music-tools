@@ -1,6 +1,6 @@
 """The render cache: derived audio, keyed by what it was derived from.
 
-Extractions, speed renders, pitch renders and rendered loops are pure
+Extractions, speed renders, pitch renders and rendered drills are pure
 functions of (file, parameters). So a cached file is named by a hash of both,
 lives under the app data directory, and may be deleted at any time — the next
 request regenerates it. Nothing in the database points at it, which is what
@@ -77,7 +77,7 @@ def cached(
 ) -> Path:
     """The cache entry named `key`, made by `produce(out)` if it is missing.
 
-    For a render of more than one file — a loop mixed from a set — whose key
+    For a render of more than one file — a drill mixed from a set — whose key
     the caller builds from every member's `cache_key`.
     """
     cache.mkdir(parents=True, exist_ok=True)

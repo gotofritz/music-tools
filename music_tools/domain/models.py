@@ -68,7 +68,7 @@ class MediaSource(BaseModel):
 
     `kind` says which of `path`, `url` and `body` is the one that means
     anything. `gain`, `pan`, `muted` and `offset_ms` are the mix state of a
-    track within its set, which the player and the loops read.
+    track within its set, which the player and the drills read.
     """
 
     id: int
@@ -87,8 +87,8 @@ class MediaSource(BaseModel):
     added_at: datetime
 
 
-class LoopScript(BaseModel):
-    """A practice loop, written as a script over one group's markers and tracks.
+class Drill(BaseModel):
+    """A practice drill, written as a script over one group's markers and tracks.
 
     `source` is the text exactly as typed; it may not compile, and is kept
     anyway.

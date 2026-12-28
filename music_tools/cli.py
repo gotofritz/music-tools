@@ -26,7 +26,7 @@ import click
 from music_tools.db import repository as repo
 from music_tools.db.connection import default_db_path, open_db
 from music_tools.db.migrate import migrate
-from music_tools.domain import loops
+from music_tools.domain import drills
 from music_tools.domain.catalogue import (
     InUse,
     NotFound,
@@ -98,7 +98,7 @@ def practice(ctx: click.Context, db_path: Path | None, now: datetime | None) -> 
     ctx.obj = Env(db_path=db_path or default_db_path(), now=now)
 
 
-@practice.command("loop")
+@practice.command("drill")
 @click.argument("script", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option(
     "--audio",
@@ -119,7 +119,7 @@ def practice(ctx: click.Context, db_path: Path | None, now: datetime | None) -> 
     "-o",
     "--output",
     type=click.Path(dir_okay=False, path_type=Path),
-    help="Where to write the loop. Defaults to the script's name, as .wav.",
+    help="Where to write the drill. Defaults to the script's name, as .wav.",
 )
 @click.option(
     "--whole",
@@ -127,26 +127,26 @@ def practice(ctx: click.Context, db_path: Path | None, now: datetime | None) -> 
     help="The markers' times are the files' own. Without it the audio is a "
     "snippet that starts at the first marker, as Transcribe! cuts one.",
 )
-def loop(
+def drill(
     script: Path,
     audio: tuple[Path, ...],
     markers: Path,
     output: Path | None,
     whole: bool,
 ) -> None:
-    """Render a loop script into a sound file.
+    """Render a drill script into a sound file.
 
-    The script is the same language the loops page takes — docs/user-guide.md
+    The script is the same language the drills page takes — docs/user-guide.md
     has it — run over audio files and a marker export named here. It replaces
     the YAML and drills the old `loop` command read.
     """
     try:
-        timeline, rendered = loops.render_files(
+        timeline, rendered = drills.render_files(
             script.read_text(), audio=list(audio), markers=markers, whole=whole
         )
     except ScriptError as error:
         raise click.ClickException(f"{script.name}, {error}") from None
-    except (loops.LoopProblem, RenderError) as problem:
+    except (drills.DrillProblem, RenderError) as problem:
         raise click.ClickException(str(problem)) from None
     target = output or script.with_suffix(".wav")
     target.parent.mkdir(parents=True, exist_ok=True)
