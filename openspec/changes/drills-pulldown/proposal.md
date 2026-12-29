@@ -16,7 +16,7 @@ way to act on more than one drill at a time.
   address names it. **None, or several**, and the editor goes.
 - **Delete** sits beside the pulldown, disabled with nothing selected, and deletes every
   selected drill as one undo step ("delete verse", "delete 3 drills").
-- **New drill** is the last entry of the pulldown: a name box that creates and selects it.
+- **New drill** is the first entry of the pulldown, so it is in view however long the list: a name box that creates and selects it.
 - **Renaming** moves from the editor's heading into the pulldown: double-click an entry and it
   becomes a box that saves when it changes. The heading goes.
 - **Removed**: the folding drills list on the left and its new-drill form; the markers and

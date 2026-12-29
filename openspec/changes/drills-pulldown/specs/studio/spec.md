@@ -22,7 +22,7 @@ Every track set SHALL have a studio page, as wide as the window. From top to bot
 ## ADDED Requirements
 
 ### Requirement: The drills box
-The drills box SHALL be one fieldset holding a pulldown of the set's drills, a delete button beside it, and the script editor under them. The pulldown SHALL open on a click and stay open until its button is pressed again or Esc is. Its last entry SHALL make a new drill from a name, which is then selected.
+The drills box SHALL be one fieldset holding a pulldown of the set's drills, a delete button beside it, and the script editor under them. The pulldown SHALL open on a click and stay open until its button is pressed again or Esc is. Its first entry, above the drills, SHALL make a new drill from a name, which is then selected.
 
 #### Scenario: One box
 - **WHEN** the studio is opened with a drill named

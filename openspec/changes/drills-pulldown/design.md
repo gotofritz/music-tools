@@ -27,7 +27,7 @@ navigation inside the pulldown beyond Esc to close.
   (HTMX follows it). The single-drill route stays for the no-JS fallback.
 - **Rename**: the entry's double-click swaps in a text box with `hx-post` to the existing
   `/drills/{id}/name`, which answers the pulldown out of band as the list today.
-- **New drill**: the existing form, moved into the last entry.
+- **New drill**: the existing form, moved into the first entry, above the drills, so a long list does not hide it.
 
 ## Risks / Trade-offs
 
