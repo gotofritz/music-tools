@@ -20,8 +20,7 @@ repository.
 Bass practice tooling for one player, on one machine. `practice` is a tracker of
 exercises: a local browser app (FastAPI, Jinja2, HTMX) over one domain, in SQLite.
 It has no command line: `make serve` starts it and `make db-dump` backs it up. The app's pages are today (the session and its log), the catalogue
-(modules, exercises and their cards, in miller columns) and the studio (a track set's player, its markers, and its drills in a pulldown over the script editor, `/studio/{group}`). Its drills are built from scripts. `rearrange` is older, and is not
-being developed.
+(modules, exercises and their cards, in miller columns) and the studio (a track set's player, its markers, and its drills in a pulldown over the script editor, `/studio/{group}`). Its drills are built from scripts.
 
 ```
 music_tools/
@@ -43,7 +42,6 @@ music_tools/
   domain/loops.py        a set's loops: two of its markers, named and timed from them
   db/repository.py       SQL in, models out
   db/migrations/         numbered .sql, applied in order
-  main.py, config.py, generator.py, markers.py    rearrange
 ```
 
 Easy to break, and not obvious from any one file:
@@ -107,9 +105,8 @@ def test_the_snapshot_does_not_follow_a_rename(...):
 
 ## Only here
 
-- Coverage must be at least 95% (`make test-cov`, part of `make qa`). `rearrange` is not
-  measured.
-- `pydantic` for models. `click` is only for `rearrange`.
+- Coverage must be at least 95% (`make test-cov`, part of `make qa`).
+- `pydantic` for models.
 - A PR that changes what the player sees or does updates `docs/user-guide.md`.
 - The repository's settings are in `infra/main.tf` (Terraform): change them there, not on
   GitHub. A PR that touches it gets a plan, and the merge to `main` applies it.
