@@ -548,6 +548,15 @@
 
     // The studio's keys (see the bottom of this file).
     player.toggle = function () { if (!playButton.disabled) playButton.click(); };
+    player.seekTo = function (to) {
+      if (!transport) return;
+      if (span && (to < span.start || to >= span.end)) {
+        span = null;
+        transport.setLoop(loop.checked ? { start: 0, end: length() } : null);
+      }
+      transport.seek(to);
+      draw();
+    };
     player.restart = function () {
       if (!transport) return;
       transport.seek(0);
@@ -619,6 +628,9 @@
   });
   document.addEventListener("markers-changed", function () {
     players.forEach(function (player) { if (player.refresh) player.refresh(); });
+  });
+  document.addEventListener("marker-seek", function (event) {
+    players.forEach(function (player) { if (player.seekTo) player.seekTo(event.detail.at); });
   });
   document.addEventListener("htmx:afterSettle", scan);
 })();

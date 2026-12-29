@@ -53,9 +53,8 @@ def names(markers: Iterable[Marker]) -> list[Named]:
 
 
 def time_text(at_ms: int) -> str:
-    """A marker's time as the list shows it: `1:02.350`."""
-    minutes, rest = divmod(at_ms, 60_000)
-    return f"{minutes}:{rest // 1000:02d}.{rest % 1000:03d}"
+    """A marker's time as the list shows it, in seconds: `62.350`."""
+    return f"{at_ms // 1000}.{at_ms % 1000:03d}"
 
 
 TIME = re.compile(r"^(?:(\d+):)?(\d+(?:\.\d*)?)$")

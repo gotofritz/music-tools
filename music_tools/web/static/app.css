@@ -1165,8 +1165,25 @@ fieldset {
   background: #fff;
 }
 
+.markers-list input[type="number"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The arrows show only while the time is being edited. */
+.markers-list input[type="number"][readonly] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.markers-list input[type="number"][readonly]::-webkit-inner-spin-button,
+.markers-list input[type="number"][readonly]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 .marker-row {
   cursor: default;
+  user-select: none;
 }
 
 .marker-row.selected {

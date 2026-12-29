@@ -1,5 +1,7 @@
-{# The set's markers, one row each: the shown name and the time, each a box
-   that saves on change. The rows' data attributes are what the canvas draws
+{# The set's markers, one row each: the shown name and the time in seconds,
+   each a box that saves on change (the time when it is left, so its arrows
+   can step it more than once); a double-click elsewhere on the row moves
+   the playhead there. The rows' data attributes are what the canvas draws
    (mixer.js), and what markers.js selects, nudges and deletes. A marker placed
    or tapped is shown at once from the template, marked as not saved yet, until
    this comes back with it. Every marker write answers with this. `group_id`,
@@ -18,10 +20,11 @@
       <td><input type="text" name="name" value="{{ named.name }}" aria-label="name"
                  hx-patch="/markers/{{ marker.id }}" hx-trigger="change"
                  hx-target="#markers-list" hx-swap="outerHTML"></td>
-      <td><input type="text" name="time" value="{{ time_text(marker.at_ms) }}" aria-label="time"
-                 hx-patch="/markers/{{ marker.id }}" hx-trigger="change"
+      <td><input type="number" name="time" value="{{ time_text(marker.at_ms) }}" aria-label="time in seconds"
+                 min="0" step="0.01"
+                 hx-patch="/markers/{{ marker.id }}" hx-trigger="focusout changed, keydown[key=='Enter']"
                  hx-target="#markers-list" hx-swap="outerHTML"></td>
-      <td class="muted">{{ marker.kind }}</td>
+      <td class="muted kind" title="double-click to move the playhead here">{{ marker.kind }}</td>
     </tr>
     {% endfor %}
     </tbody>

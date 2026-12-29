@@ -85,11 +85,7 @@
   }
 
   function clock(ms) {
-    var minutes = Math.floor(ms / 60000);
-    var rest = ms % 60000;
-    var seconds = Math.floor(rest / 1000);
-    var milli = rest % 1000;
-    return minutes + ":" + (seconds < 10 ? "0" : "") + seconds + "." + ("00" + milli).slice(-3);
+    return Math.floor(ms / 1000) + "." + ("00" + (ms % 1000)).slice(-3);
   }
 
   // One request, tried once more if it fails. Resolves with the answer's
@@ -190,9 +186,17 @@
     if (box && box.readOnly && event.detail < 2) event.preventDefault();
   });
 
+  // A double-click on a box edits it; anywhere else on the row, the
+  // playhead goes to the marker, playing on if it was.
   document.addEventListener("dblclick", function (event) {
     var box = event.target.closest && event.target.closest(".marker-row input");
-    if (!box) return;
+    if (!box) {
+      var row = event.target.closest && event.target.closest(".marker-row");
+      if (row && row.dataset.atMs !== "") {
+        document.dispatchEvent(new CustomEvent("marker-seek", { detail: { at: parseInt(row.dataset.atMs, 10) / 1000 } }));
+      }
+      return;
+    }
     box.readOnly = false;
     box.focus();
     box.select();

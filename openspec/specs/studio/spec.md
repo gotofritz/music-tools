@@ -105,12 +105,19 @@ Every marker SHALL be drawn across every lane at its time, with its name on the 
 - **WHEN** a marker is dragged to 3.2 s
 - **THEN** it is at 3200 ms, and a drag onto another marker is refused with a message
 
+### Requirement: Jump to a marker
+A double-click on a marker's row, outside its boxes, SHALL move the playhead to that marker, playing on if it was playing.
+
+#### Scenario: Jump to a marker
+- **WHEN** a marker's row is double-clicked outside its boxes
+- **THEN** the playhead moves to the marker's time, and playing carries on if it was playing
+
 ### Requirement: Markers list
-The markers list SHALL show each marker's shown name and its time as minutes, seconds and milliseconds, both editable in place. A time SHALL be accepted as `m:ss.mmm` or as seconds. Selected markers SHALL be nudged together by the left and right keys, 10 ms at a time or 100 ms with shift, and deleted together by Delete or Backspace, each as one undo step. A refused edit SHALL say why and change nothing.
+The markers list SHALL show each marker's shown name and its time in seconds to the millisecond, both editable in place, the time in a number box stepped 10 ms by its arrows. A time SHALL be accepted as seconds or as `m:ss.mmm`. Selected markers SHALL be nudged together by the left and right keys, 10 ms at a time or 100 ms with shift, and deleted together by Delete or Backspace, each as one undo step. A refused edit SHALL say why and change nothing.
 
 #### Scenario: Listed
 - **WHEN** a set has a bar at 62.35 s
-- **THEN** the list shows it as M1 at 1:02.350
+- **THEN** the list shows it as M1 at 62.350
 
 #### Scenario: Renamed in place
 - **WHEN** the name box of P2 is changed to chorus

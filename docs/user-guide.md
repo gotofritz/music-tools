@@ -287,12 +287,16 @@ counts for its own kind and every one below it. A section, three beats, a bar,
 three beats and a phrase are **S1, B2, B3, B4, M2, B6, B7, B8, P2**. The list
 shows one name, and hovering over a row shows the rest: P2 is also M3 and B9.
 
-The **markers** list has a row for each, with its name, time and kind.
+The **markers** list has a row for each, with its name, its time in seconds
+and its kind. **Double-click** the kind to move the playhead to the marker; if
+it is playing, it plays on from there.
 
 - **Double-click** a name or a time to change it. A name you give sticks
   through any renumbering; clear it, or type the marker's own counted name, to
   go back to the counted one. START, END, names like M7, and a name another
-  marker already answers to are refused. A time is `1:05.5` or `65.5`.
+  marker already answers to are refused. While you edit a time, **↑** and
+  **↓** (or the box's arrows) step it by 10 ms; it is saved when you press
+  Enter or leave the box. Times are in seconds: 65.5 is 1:05.5.
 - **Click** a row to select it, **shift-click** for a run and **Cmd-** or
   **Ctrl-click** for one more. **←** and **→** nudge the selection 10 ms
   (100 ms with shift); **Delete** or **Backspace** deletes it. Each is one

@@ -72,8 +72,21 @@ def test_the_list_shows_each_marker_by_name_and_time(client, conn, stems):
     line = row(page, bar.id)
 
     assert 'value="M1"' in line
-    assert 'value="1:02.350"' in line
+    time = section(line, 'name="time"', ">")
+    assert 'type="number"' in section(line, "<input", 'name="time"')
+    assert 'value="62.350"' in time
+    assert 'step="0.01"' in time
     assert f'hx-patch="/markers/{bar.id}"' in line
+
+
+# @openspec studio#jump-to-a-marker
+def test_a_row_carries_its_time_for_the_playhead(client, conn, stems):
+    bar = add(conn, stems, "bar", 2500)
+
+    line = row(client.get(f"/studio/{stems}").text, bar.id)
+
+    assert 'data-at-ms="2500"' in line
+    assert 'title="double-click to move the playhead here"' in line
 
 
 def test_an_empty_list_says_how_to_start(client, stems):
@@ -123,7 +136,7 @@ def test_a_click_places_the_tools_marker(client, conn, stems):
     assert response.status_code == 200
     assert listed(conn, stems) == [("M1", "bar", 2500)]
     assert response.text.count('id="markers-list"') == 1
-    assert 'value="0:02.500"' in response.text
+    assert 'value="2.500"' in response.text
     assert "<html" not in response.text
 
 
