@@ -243,3 +243,21 @@ document.addEventListener("click", (event) => {
   dialog.querySelector(".switch-to").textContent = pick.dataset.name;
   dialog.showModal();
 });
+
+// Cmd+Z (Ctrl+Z elsewhere) presses undo, and with Shift, redo — unless the
+// focus is somewhere that has an undo of its own: a text box, a menu.
+document.addEventListener("keydown", (event) => {
+  if (event.key.toLowerCase() !== "z" || !(event.metaKey || event.ctrlKey) || event.altKey) {
+    return;
+  }
+  const target = event.target;
+  if (target.closest && target.closest("input, textarea, select, [contenteditable]")) {
+    return;
+  }
+  const button = document.querySelector(event.shiftKey ? "[data-redo]" : "[data-undo]");
+  if (!button || button.disabled) {
+    return;
+  }
+  event.preventDefault();
+  button.click();
+});

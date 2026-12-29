@@ -14,6 +14,7 @@ from datetime import date, datetime
 import pytest
 
 from music_tools.db import repository as repo
+from music_tools.domain import undo
 from music_tools.domain.catalogue import (
     InUse,
     NotFound,
@@ -30,7 +31,6 @@ from music_tools.domain.catalogue import (
     restore_module,
     update_exercise,
 )
-from music_tools.domain import undo
 from music_tools.domain.scheduling import Algorithm
 from music_tools.domain.session import finish_entry, start_exercise
 from tests.conftest import SteadyRandom, journaled_rows
