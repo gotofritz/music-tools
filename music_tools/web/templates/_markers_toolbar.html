@@ -1,8 +1,12 @@
-{# Lay a grid of markers from the two bar markers picked in the list above:
-   markers.js enables it, adds the picks to what it sends, and swaps the list
-   with the answer. Clear grid shows while a row of the list was laid by it. #}
-<form class="marker-grid" data-grid-url="/studio/{{ group.id }}/markers/grid"
+{# The toolbar over the markers list, fixed while the list scrolls: what to do
+   with the markers picked in it. Create loops makes one between each two next
+   to each other; lay grid lays a grid from two bar markers. markers.js enables
+   them, adds the picks to what they send, and swaps in the answer. Clear grid
+   shows while a row of the list was laid by the grid. Filters go here later. #}
+<form class="markers-toolbar" data-grid-url="/studio/{{ group.id }}/markers/grid"
       data-clear-url="/studio/{{ group.id }}/markers/grid/clear">
+  <button type="button" class="create-loops" data-loops-url="/studio/{{ group.id }}/loops/run"
+          title="a loop between each two selected markers next to each other" disabled>create loops</button>
   <label>beats <input type="number" name="beats" value="4" min="1" max="16" size="2"></label>
   <label>bars between <input type="number" name="bars" value="1" min="1" size="3"
          title="how many bars apart the two picked markers are: far apart gives a steadier tempo"></label>

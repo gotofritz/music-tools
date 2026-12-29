@@ -28,13 +28,13 @@
   }
 
   function show() {
-    var create = document.querySelector("#markers-list .create-loops");
+    var create = document.querySelector(".markers-toolbar .create-loops");
     if (create) create.disabled = picked().length < 2;
-    var lay = document.querySelector(".marker-grid .lay-grid");
+    var lay = document.querySelector(".markers-toolbar .lay-grid");
     if (lay) lay.disabled = !(picked().length === 2 && rows().filter(function (row) {
       return selected[row.dataset.id] && BARS.indexOf(row.dataset.kind) >= 0;
     }).length === 2);
-    var wipe = document.querySelector(".marker-grid .clear-grid");
+    var wipe = document.querySelector(".markers-toolbar .clear-grid");
     if (wipe) wipe.hidden = !document.querySelector("#markers-list .marker-row[data-laid]");
     rows().forEach(function (row) {
       row.classList.toggle("selected", !!selected[row.dataset.id]);
@@ -279,7 +279,7 @@
       .catch(function (failed) { if (problem) problem.textContent = failed.message; });
   }
   document.addEventListener("submit", function (event) {
-    var form = event.target.closest && event.target.closest(".marker-grid");
+    var form = event.target.closest && event.target.closest(".markers-toolbar");
     if (!form) return;
     event.preventDefault();
     var params = { id: picked() };
@@ -287,7 +287,7 @@
     grid(form.dataset.gridUrl, params);
   });
   document.addEventListener("click", function (event) {
-    var button = event.target.closest && event.target.closest(".marker-grid .clear-grid");
+    var button = event.target.closest && event.target.closest(".markers-toolbar .clear-grid");
     if (button) grid(button.form.dataset.clearUrl, {});
   });
 

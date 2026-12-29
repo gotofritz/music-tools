@@ -1281,11 +1281,6 @@ fieldset {
 }
 
 .loop-actions,
-.marker-actions {
-  margin: 0.5rem 0 0;
-  display: flex;
-  gap: 0.4rem;
-}
 
 /* A marker shown before its save came back, and one whose save failed. */
 .marker-row.pending {
@@ -1322,12 +1317,14 @@ fieldset {
 .drill-note ul { margin: 0 0 0.4rem; padding-left: 1.2rem; }
 .drill-noted { color: #c9a227; font-size: 0.75em; }
 
-/* The grid form under the markers list. */
-.marker-grid {
-  margin: 0.5rem 0 0;
+/* The toolbar over the markers list: it stays put while the list scrolls. */
+.markers-toolbar {
+  margin: 0 0 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #ddd;
   display: flex;
   flex-wrap: wrap;
   gap: 0.3rem 0.6rem;
   align-items: center;
 }
-.marker-grid input[type="number"] { width: 3.5em; }
+.markers-toolbar input[type="number"] { width: 3.5em; }

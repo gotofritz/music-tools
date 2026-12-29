@@ -319,12 +319,12 @@ def test_another_sets_markers_are_refused(client, conn, stems, phrase):
 
 
 # @openspec studio#grid-form
-def test_the_grid_form_sits_under_the_markers_list(client, conn, stems):
+def test_the_grid_form_sits_in_the_toolbar_over_the_markers_list(client, conn, stems):
     page = client.get(f"/studio/{stems}").text
 
-    form = page[page.index('class="marker-grid"') :]
+    form = page[page.index('class="markers-toolbar"') :]
     form = form[: form.index("</form>")]
-    assert page.index('id="markers-list"') < page.index('class="marker-grid"')
+    assert page.index('class="markers-toolbar"') < page.index('id="markers-list"')
     assert f'data-grid-url="/studio/{stems}/markers/grid"' in form
     for box in (
         'name="beats" value="4"',

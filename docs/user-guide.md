@@ -304,7 +304,7 @@ it is playing, it plays on from there.
 
 A tune that keeps one tempo needs only two bars marked well. Select two bar
 markers in the list (sections and phrases count as bars), then fill in the
-boxes under it:
+boxes in the toolbar above it, which stays put while the list scrolls:
 
 - **beats**: how many to a bar (4).
 - **bars between**: how many bars apart the two are (1). Two bars far apart,
@@ -337,7 +337,7 @@ There are three ways to make one, and each is one step to undo:
   near another: the loop runs between them. A click with no marker close by is
   refused, and says so.
 - **From the markers list.** Select markers (shift-click a run) and press
-  **create loops**: you get a loop between each two that are next to each other.
+  **create loops**, in the toolbar above the list: you get a loop between each two that are next to each other.
   Pairs that have a loop already are skipped.
 - **From a stretch you drag.** A drag across the waveform loops the player over
   it, as before; **save as loop**, in **controls**, keeps it. Hold **Option**

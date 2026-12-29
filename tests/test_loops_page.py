@@ -147,8 +147,11 @@ def test_a_freeform_span_is_saved_with_off_beats_at_its_ends(client, conn, stems
 # @openspec studio#created-from-the-markers-list
 def test_loops_are_made_from_the_selected_markers(client, conn, stems, bars):
     page = client.get(f"/studio/{stems}").text
-    tools = section(page, 'id="markers-list"', "</fieldset>")
+    tools = section(page, 'class="markers-toolbar"', "</form>")
     assert 'class="create-loops"' in tools
+    assert 'class="create-loops"' not in section(
+        page, 'id="markers-list"', "</fieldset>"
+    )
     assert f'data-loops-url="/studio/{stems}/loops/run"' in tools
 
     answer = client.post(
