@@ -167,6 +167,8 @@ def journaled_rows(conn) -> dict[str, list[tuple]]:
     from music_tools.domain.undo import JOURNALED
 
     return {
-        table: [tuple(row) for row in conn.execute(f"SELECT * FROM {table} ORDER BY id")]
+        table: [
+            tuple(row) for row in conn.execute(f"SELECT * FROM {table} ORDER BY id")
+        ]
         for table in JOURNALED
     }

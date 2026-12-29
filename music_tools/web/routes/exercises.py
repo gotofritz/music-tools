@@ -4,6 +4,7 @@ Editing the rest of an exercise is the catalogue's (`routes/catalogue.py`).
 """
 
 import sqlite3
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, Form, HTTPException
 from fastapi.responses import HTMLResponse
@@ -13,6 +14,7 @@ from music_tools.domain import catalogue
 from music_tools.domain.tempo import format_tempo, parse_tempo, write_ratio
 from music_tools.web.deps import (
     get_conn,
+    get_now,
     render,
     tempo_text,
 )
@@ -25,6 +27,7 @@ def set_speed(
     exercise_id: int,
     ratio: float = Form(...),
     conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
 ) -> dict[str, str]:
     """The player's speed slider: set the row's speed from a ratio of its target.
 
@@ -41,7 +44,7 @@ def set_speed(
         )
     except ValueError as refused:
         raise HTTPException(status_code=400, detail=str(refused)) from None
-    exercise = catalogue.update_exercise(conn, exercise_id, speed=speed)
+    exercise = catalogue.update_exercise(conn, exercise_id, speed=speed, now=now)
     return {"speed": speed, "text": tempo_text(exercise)}
 
 

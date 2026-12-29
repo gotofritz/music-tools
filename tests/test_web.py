@@ -2589,7 +2589,7 @@ def test_a_lone_file_has_no_shift(client, conn, le_freak, loop_wav):
 
 
 def test_the_strip_saves_a_shift_and_leaves_the_rest(client, conn, le_freak, stems):
-    media.describe(conn, source_id=stems[0].id, gain=0.5)
+    media.describe(conn, now=NOW, source_id=stems[0].id, gain=0.5)
 
     response = client.patch(
         f"/media/{stems[0].id}",
@@ -2604,7 +2604,7 @@ def test_the_strip_saves_a_shift_and_leaves_the_rest(client, conn, le_freak, ste
 
 
 def test_the_attachment_list_leaves_a_shift_alone(client, conn, le_freak, stems):
-    media.describe(conn, source_id=stems[0].id, offset_ms=25)
+    media.describe(conn, now=NOW, source_id=stems[0].id, offset_ms=25)
 
     client.patch(
         f"/media/{stems[0].id}",
@@ -2838,7 +2838,7 @@ def test_editing_from_the_row_sets_path_and_label_and_keeps_the_mute(
     source = media.attach(
         conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
     )
-    media.describe(conn, source_id=source.id, muted=True)
+    media.describe(conn, now=NOW, source_id=source.id, muted=True)
 
     response = client.post(
         f"/media/{source.id}/edit",

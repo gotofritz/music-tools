@@ -14,7 +14,7 @@ from pathlib import Path
 import click
 
 from music_tools.db import repository as repo
-from music_tools.domain import media
+from music_tools.domain import media, undo
 from music_tools.domain import render as renders
 from music_tools.domain.drill_render import Member, render_timeline
 from music_tools.domain.loopscript import ScriptError, Timeline, compile_script
@@ -92,13 +92,15 @@ def create(
     """A new, empty drill on a group, reading markers from `marker_path`."""
     if repo.get_media_group(conn, group_id) is None:
         raise UnknownDrill(group_id)
-    return repo.create_drill(
-        conn,
-        group_id=group_id,
-        name=_name(name),
-        marker_path=str(_marker_file(marker_path)),
-        created_at=now,
-    )
+    called, markers = _name(name), str(_marker_file(marker_path))
+    with undo.step(conn, label=f"add drill {called}", now=now):
+        return repo.create_drill(
+            conn,
+            group_id=group_id,
+            name=called,
+            marker_path=markers,
+            created_at=now,
+        )
 
 
 def get(conn: sqlite3.Connection, drill_id: int) -> Drill:
@@ -121,18 +123,23 @@ def save(
     source: str | None = None,
 ) -> Drill:
     """Rename it, or change its script. A script is kept whether it compiles or not."""
-    get(conn, drill_id)
-    fields: dict[str, object] = {"updated_at": now}
-    if name is not None:
+    drill = get(conn, drill_id)
+    fields: dict[str, object] = {}
+    if name is not None and _name(name) != drill.name:
         fields["name"] = _name(name)
-    if source is not None:
+    if source is not None and source != drill.source:
         fields["source"] = source
-    return repo.update_drill(conn, drill_id, **fields)
+    if not fields:  # render saves first: an unchanged drill is not a step
+        return drill
+    fields["updated_at"] = now
+    with undo.step(conn, label=f"save drill {drill.name}", now=now):
+        return repo.update_drill(conn, drill_id, **fields)
 
 
-def delete(conn: sqlite3.Connection, *, drill_id: int) -> None:
-    get(conn, drill_id)
-    repo.delete_drill(conn, drill_id)
+def delete(conn: sqlite3.Connection, *, drill_id: int, now: datetime) -> None:
+    drill = get(conn, drill_id)
+    with undo.step(conn, label=f"delete drill {drill.name}", now=now):
+        repo.delete_drill(conn, drill_id)
 
 
 def _name(name: str) -> str:

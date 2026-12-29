@@ -981,7 +981,9 @@ def test_an_entry_that_crossed_midnight_keeps_its_own_dates(db, logged):
 def test_the_running_entry_is_not_amended_here(db, logged):
     """The clock is the clock: `done` and `stop` write it, not the editor."""
     with pytest.raises(EntryRunning):
-        amend_entry(db, now=NOW, entry_id=logged.id, description="whatever I am playing")
+        amend_entry(
+            db, now=NOW, entry_id=logged.id, description="whatever I am playing"
+        )
 
 
 def test_amending_something_that_is_not_there_is_an_error(db):

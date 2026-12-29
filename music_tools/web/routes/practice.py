@@ -17,7 +17,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from music_tools.db import repository as repo
 from music_tools.domain import session
-from music_tools.domain.scheduling import Algorithm
+from music_tools.domain.scheduling import END_OF_DAY_HOUR, Algorithm
 from music_tools.domain.session import practice_day_for
 from music_tools.web import views
 from music_tools.web.deps import (
@@ -402,7 +402,7 @@ def _at(written: str | None, anchor: datetime | None) -> datetime | None:
     except ValueError:
         raise ValueError(f"cannot read the time {written!r}") from None
     day = practice_day_for(anchor)
-    if at.hour < session.END_OF_DAY_HOUR:
+    if at.hour < END_OF_DAY_HOUR:
         day += timedelta(days=1)
     return datetime.combine(day, at)
 

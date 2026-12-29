@@ -42,7 +42,6 @@ from music_tools.domain.models import (
     StartResult,
 )
 from music_tools.domain.scheduling import (
-    END_OF_DAY_HOUR,
     Algorithm,
     next_due,
     practice_day_for,

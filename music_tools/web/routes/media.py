@@ -154,7 +154,7 @@ def attach(
     """
     if kind is None and value:
         kind = media.classify(value)
-        path, url, body = _columns(kind, value)
+        path, url, body = media.columns(kind, value)
     if kind is None:
         raise HTTPException(status_code=400, detail="type a path, a link or a note")
     with _reporting():
@@ -215,7 +215,7 @@ def detach(
     """
     source = _source(conn, source_id)
     with _reporting():
-        media.detach(conn, source_id=source_id)
+        media.detach(conn, source_id=source_id, now=now)
     return fragment_or_redirect(request, _list(request, conn, source.exercise_id))
 
 
@@ -230,7 +230,7 @@ def move(
     """Move a card one place up or down the exercise."""
     source = _source(conn, source_id)
     try:
-        media.move(conn, source_id=source_id, direction=direction)
+        media.move(conn, source_id=source_id, direction=direction, now=now)
     except ValueError as unknown:
         raise HTTPException(status_code=400, detail=str(unknown)) from None
     return fragment_or_redirect(request, _list(request, conn, source.exercise_id))
@@ -246,6 +246,7 @@ def describe(
     muted: bool = Form(False),
     offset_ms: int | None = Form(None),
     conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
 ) -> Response:
     """Name a track, and set where it sits in the mix and in time.
 
@@ -257,6 +258,7 @@ def describe(
         media.describe(
             conn,
             source_id=source_id,
+            now=now,
             label=label or None,
             gain=gain,
             pan=pan,
@@ -264,15 +266,6 @@ def describe(
             offset_ms=offset_ms,
         )
     return fragment_or_redirect(request, _list(request, conn, source.exercise_id))
-
-
-def _columns(kind: str, value: str) -> tuple[str | None, str | None, str | None]:
-    """One typed value as the (path, url, body) its kind carries it in."""
-    if kind in media.PATH_KINDS:
-        return value, None, None
-    if kind == "youtube":
-        return None, value, None
-    return None, None, value
 
 
 @router.post("/media/{source_id}/edit")
@@ -292,14 +285,8 @@ def edit(
     form's, where an unticked `muted` box means unmuted.
     """
     source = _source(conn, source_id)
-    current = source.path or source.url or source.body
-    changed = bool(value) and value != current
-    if changed:
-        assert value is not None  # `changed`; this is for the type checker
-        path, url, body = _columns(source.kind, value)
-        with _reporting():
-            media.replace(conn, source_id=source_id, path=path, url=url, body=body)
-    repo.update_media_source(conn, source.id, label=label or None)
+    with _reporting():
+        media.edit(conn, source_id=source_id, value=value, label=label, now=now)
     return fragment_or_redirect(
         request,
         _list(request, conn, source.exercise_id),
@@ -312,12 +299,13 @@ def label_set(
     group_id: int,
     label: str | None = Form(None),
     conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
 ) -> Response:
     """Name a set as a whole: "stems", "with click"."""
     group = repo.get_media_group(conn, group_id)
     if group is None:
         raise HTTPException(status_code=404, detail="no track set with that id")
-    media.label_set(conn, group_id=group_id, label=label or None)
+    media.label_set(conn, group_id=group_id, label=label or None, now=now)
     return fragment_or_redirect(request, _list(request, conn, group.exercise_id))
 
 

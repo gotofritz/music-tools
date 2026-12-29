@@ -39,7 +39,8 @@ def add_media(conn, exercise_id):
         (exercise_id, NOW.isoformat()),
     ).lastrowid
     conn.execute(
-        "INSERT INTO media_source (exercise_id, group_id, kind, path, position, added_at)"
+        "INSERT INTO media_source"
+        " (exercise_id, group_id, kind, path, position, added_at)"
         " VALUES (?, ?, 'file', '/t/a.wav', 0, ?)",
         (exercise_id, group, NOW.isoformat()),
     )
@@ -66,7 +67,9 @@ def test_undo_takes_back_an_insert(stocked):
 def test_undo_puts_back_an_update(stocked):
     before = rows(stocked)
     with undo.step(stocked, label="edit", now=NOW):
-        stocked.execute("UPDATE exercise SET name = 'Stomp', notes = 'x', speed = '80%'")
+        stocked.execute(
+            "UPDATE exercise SET name = 'Stomp', notes = 'x', speed = '80%'"
+        )
 
     undo.undo(stocked, now=NOW)
 
@@ -195,9 +198,13 @@ def test_a_step_on_a_new_day_prunes_the_old_ones(stocked):
 
     labels = [row[0] for row in stocked.execute("SELECT label FROM undo_step")]
     assert labels == ["today"]
-    assert stocked.execute(
-        "SELECT count(*) FROM undo_row WHERE step_id NOT IN (SELECT id FROM undo_step)"
-    ).fetchone()[0] == 0
+    assert (
+        stocked.execute(
+            "SELECT count(*) FROM undo_row"
+            " WHERE step_id NOT IN (SELECT id FROM undo_step)"
+        ).fetchone()[0]
+        == 0
+    )
 
 
 # @openspec undo#survives-a-reload
@@ -214,3 +221,87 @@ def test_a_step_survives_a_new_connection(tmp_path):
     undo.undo(again, now=NOW)
     assert again.execute("SELECT count(*) FROM module").fetchone()[0] == 0
     again.close()
+
+
+WRITES = ("create_", "update_", "delete_", "close_", "set_")
+
+
+def _writers(module) -> dict[str, bool]:
+    """Each public function of a module that can write, and whether it holds a step.
+
+    A function writes if it calls a `repo` write, or calls a function of its own
+    module that does. Read from the source, so a new write cannot slip in
+    without a step and without this noticing.
+    """
+    import ast
+    import inspect
+
+    tree = ast.parse(inspect.getsource(module))
+    functions = {
+        node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)
+    }
+
+    def calls(node) -> set[str]:
+        found = set()
+        for call in ast.walk(node):
+            if isinstance(call, ast.Call):
+                func = call.func
+                if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
+                    if func.value.id == "repo" and func.attr.startswith(WRITES):
+                        found.add("repo-write")
+                    if func.value.id == "undo" and func.attr == "step":
+                        found.add("undo-step")
+                elif isinstance(func, ast.Name) and func.id in functions:
+                    found.add(func.id)
+        return found
+
+    called = {name: calls(node) for name, node in functions.items()}
+    writes: dict[str, bool] = {}
+
+    def reaches_write(name: str, seen: frozenset = frozenset()) -> bool:
+        if name in writes:
+            return writes[name]
+        result = "repo-write" in called[name] or any(
+            reaches_write(other, seen | {name})
+            for other in called[name]
+            if other in functions and other not in seen
+        )
+        writes[name] = result
+        return result
+
+    return {
+        name: "undo-step" in called[name]
+        for name in functions
+        if not name.startswith("_") and reaches_write(name)
+    }
+
+
+@pytest.mark.parametrize("name", ["session", "catalogue", "media", "drills"])
+def test_every_public_write_holds_an_undo_step(name):
+    import importlib
+
+    module = importlib.import_module(f"music_tools.domain.{name}")
+    writers = _writers(module)
+
+    assert writers, "no writes found: the scan is broken"
+    assert [function for function, held in writers.items() if not held] == []
+
+
+# @openspec undo#newest-first
+def test_a_catalogue_edit_then_a_discard_undo_newest_first(db):
+    from music_tools.domain import catalogue, session
+    from tests.conftest import SteadyRandom
+
+    songs = catalogue.add_module(db, name="SONGS", log_group="REPERTOIRE", now=NOW)
+    freak = catalogue.add_exercise(db, module_id=songs.id, name="le freak", now=NOW)
+    started = session.start_exercise(
+        db, exercise_id=freak.id, now=NOW, rng=SteadyRandom()
+    )
+    catalogue.update_exercise(db, freak.id, notes="slap the 16ths", now=NOW)
+    session.discard_entry(db, entry_id=started.entry.id, now=NOW)
+
+    assert undo.undo(db, now=NOW) == "discard le freak"
+
+    assert session.current_entry(db, now=NOW) is not None
+    assert catalogue.exercise(db, freak.id).notes == "slap the 16ths"
+    assert undo.newest(db, now=NOW).undo == "edit le freak"

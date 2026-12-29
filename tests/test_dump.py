@@ -1,5 +1,7 @@
 """`make db-dump`: the database as SQL text, so the history can live in git."""
 
+from datetime import datetime
+
 from music_tools.db import dump
 from music_tools.db.connection import open_db
 from music_tools.db.migrate import migrate
@@ -10,7 +12,9 @@ from music_tools.domain import catalogue
 def test_dump_writes_the_tables_and_the_rows(tmp_path):
     conn = open_db(tmp_path / "practice.db")
     migrate(conn)
-    catalogue.add_module(conn, name="SONGS", log_group="REPERTOIRE")
+    catalogue.add_module(
+        conn, name="SONGS", log_group="REPERTOIRE", now=datetime(2026, 7, 5, 22, 0)
+    )
     out = tmp_path / "backups" / "practice.sql"
 
     dump.dump(conn, out)

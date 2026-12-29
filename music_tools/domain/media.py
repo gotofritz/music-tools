@@ -35,7 +35,8 @@ from urllib.parse import parse_qs, urlsplit
 from pydantic import BaseModel
 
 from music_tools.db import repository as repo
-from music_tools.db.connection import default_db_path, transaction
+from music_tools.db.connection import default_db_path
+from music_tools.domain import undo
 from music_tools.domain.models import MediaGroup, MediaSource
 
 #: What an attachment can be. `file` is audio or video and is the only kind
@@ -282,7 +283,8 @@ def attach(
             conn, group_id=group_id, path=str(path), label=label, now=now, roots=roots
         )
 
-    with transaction(conn):
+    what = label or (Path(path).name if path else url) or kind
+    with undo.step(conn, label=f"attach {what}", now=now):
         if kind != "file":
             return repo.create_media_source(
                 conn,
@@ -313,14 +315,14 @@ def attach(
         )
 
 
-def detach(conn: sqlite3.Connection, *, source_id: int) -> None:
+def detach(conn: sqlite3.Connection, *, source_id: int, now: datetime) -> None:
     """Take an attachment off an exercise. The file itself is left alone.
 
     A group with nothing left in it goes too: an empty set is not a card, and
     keeping one would put a hole in the exercise's ordering.
     """
     source = _source(conn, source_id)
-    with transaction(conn):
+    with undo.step(conn, label=f"remove {called(source)}", now=now):
         repo.delete_media_source(conn, source.id)
         if source.group_id is not None and not repo.media_sources_in_group(
             conn, group_id=source.group_id
@@ -328,7 +330,9 @@ def detach(conn: sqlite3.Connection, *, source_id: int) -> None:
             repo.delete_media_group(conn, source.group_id)
 
 
-def move(conn: sqlite3.Connection, *, source_id: int, direction: str) -> None:
+def move(
+    conn: sqlite3.Connection, *, source_id: int, direction: str, now: datetime
+) -> None:
     """Move a card one place up or down the exercise.
 
     Positions are swapped rather than renumbered, so a move is one write per
@@ -347,7 +351,7 @@ def move(conn: sqlite3.Connection, *, source_id: int, direction: str) -> None:
     other = index - 1 if direction == "up" else index + 1
     if other < 0 or other >= len(cards):
         return
-    with transaction(conn):
+    with undo.step(conn, label=f"move {called(source)} {direction}", now=now):
         _place(conn, cards[index], position=cards[other].position)
         _place(conn, cards[other], position=cards[index].position)
 
@@ -400,7 +404,7 @@ def add_to_set(
         raise SetTooBig(f"a track set holds {MAX_TRACKS} at most, and this one is full")
     _check_agrees(resolved, members)
 
-    with transaction(conn):
+    with undo.step(conn, label=f"attach {label or resolved.name}", now=now):
         return repo.create_media_source(
             conn,
             exercise_id=group.exercise_id,
@@ -432,6 +436,7 @@ def replace(
     conn: sqlite3.Connection,
     *,
     source_id: int,
+    now: datetime,
     path: str | None = None,
     url: str | None = None,
     body: str | None = None,
@@ -457,7 +462,8 @@ def replace(
         raise BadMedia(f"a {source.kind} attachment needs a {wanted}")
 
     if source.kind not in PATH_KINDS:
-        return repo.update_media_source(conn, source.id, **{wanted: given[wanted]})
+        with undo.step(conn, label=f"replace {called(source)}", now=now):
+            return repo.update_media_source(conn, source.id, **{wanted: given[wanted]})
 
     assert path is not None  # the check above; this is for the type checker
     resolved = resolve_within_roots(path, roots=roots)
@@ -478,7 +484,49 @@ def replace(
         ]
         if others:
             _check_agrees(resolved, others)
-    return repo.update_media_source(conn, source.id, path=str(resolved))
+    with undo.step(conn, label=f"replace {called(source)}", now=now):
+        return repo.update_media_source(conn, source.id, path=str(resolved))
+
+
+def edit(
+    conn: sqlite3.Connection,
+    *,
+    source_id: int,
+    value: str | None,
+    label: str | None,
+    now: datetime,
+    roots: tuple[Path, ...] | None = None,
+) -> MediaSource:
+    """The row's edit box: what an attachment points at, and its name, as one step.
+
+    The value is held to an attach's rules (`replace`) only when it changed,
+    and is checked before the label is written, so a refused path leaves the
+    name as it was.
+    """
+    source = _source(conn, source_id)
+    current = source.path or source.url or source.body
+    with undo.step(conn, label=f"edit {called(source)}", now=now):
+        if value and value != current:
+            path, url, body = columns(source.kind, value)
+            replace(
+                conn,
+                source_id=source.id,
+                now=now,
+                path=path,
+                url=url,
+                body=body,
+                roots=roots,
+            )
+        return repo.update_media_source(conn, source.id, label=label or None)
+
+
+def columns(kind: str, value: str) -> tuple[str | None, str | None, str | None]:
+    """One typed value as the (path, url, body) its kind carries it in."""
+    if kind in PATH_KINDS:
+        return value, None, None
+    if kind == "youtube":
+        return None, value, None
+    return None, None, value
 
 
 def probe_duration(path: Path) -> float:
@@ -501,6 +549,7 @@ def describe(
     conn: sqlite3.Connection,
     *,
     source_id: int,
+    now: datetime,
     label: str | None = None,
     gain: float | None = None,
     pan: float | None = None,
@@ -533,16 +582,27 @@ def describe(
     given = {name: value for name, value in fields.items() if value is not None}
     if not given:
         return source
-    return repo.update_media_source(conn, source.id, **given)
+    with undo.step(conn, label=f"edit {called(source)}", now=now):
+        return repo.update_media_source(conn, source.id, **given)
 
 
 def label_set(
-    conn: sqlite3.Connection, *, group_id: int, label: str | None
+    conn: sqlite3.Connection, *, group_id: int, label: str | None, now: datetime
 ) -> MediaGroup:
     """Name a set as a whole: "stems", "with click"."""
     if repo.get_media_group(conn, group_id) is None:
         raise UnknownMedia(group_id)
-    return repo.update_media_group(conn, group_id, label=label)
+    with undo.step(conn, label=f"name the set {label or ''}".strip(), now=now):
+        return repo.update_media_group(conn, group_id, label=label)
+
+
+def called(source: MediaSource) -> str:
+    """What the undo button calls an attachment: its label, or its file's name."""
+    if source.label:
+        return source.label
+    if source.path:
+        return Path(source.path).name
+    return source.url or source.kind
 
 
 def _place(conn: sqlite3.Connection, card: MediaCard, *, position: int) -> None:

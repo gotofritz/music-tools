@@ -139,10 +139,12 @@ def drill_audio(
 
 @router.post("/drills/{drill_id}/delete")
 def delete_drill(
-    drill_id: int, conn: sqlite3.Connection = Depends(get_conn)
+    drill_id: int,
+    conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
 ) -> RedirectResponse:
     drill = _drill(conn, drill_id)
-    drills.delete(conn, drill_id=drill_id)
+    drills.delete(conn, drill_id=drill_id, now=now)
     return RedirectResponse(f"/groups/{drill.group_id}/drills", status_code=303)
 
 
