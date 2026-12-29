@@ -20,6 +20,7 @@ from music_tools.web.routes import (
     catalogue,
     drills,
     exercises,
+    loops,
     markers,
     media,
     practice,
@@ -56,6 +57,7 @@ def create_app(db_path: str | Path, *, prerender: bool = False) -> FastAPI:
     app.include_router(drills.router)
     app.include_router(studio.router)
     app.include_router(markers.router)
+    app.include_router(loops.router)
     app.include_router(undo.router)
     app.middleware("http")(undo_changed)
     return app

@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from music_tools.db import repository as repo
-from music_tools.domain import catalogue, drills, markers, media
+from music_tools.domain import catalogue, drills, loops, markers, media
 from music_tools.domain.models import DaySummary, Exercise, Module, PracticeEntry
 from music_tools.domain.session import (
     current_entry,
@@ -291,6 +291,7 @@ def studio_context(
         "card": card,
         "drills": drills.for_group(conn, group_id=group_id),
         "markers": markers.for_group(conn, group_id=group_id),
+        "loops": loops.for_group(conn, group_id=group_id),
         "script": script,
         "check": (
             drills.check(conn, drill_id=script.id, source=script.source)

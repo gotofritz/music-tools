@@ -1253,6 +1253,40 @@ fieldset {
   font-weight: bold;
 }
 
+/* The loops list: rows of a name and two times, selected as the markers are. */
+.loops-list {
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+.loop-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.loop-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.8rem;
+  padding: 0.25rem 0.4rem;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  cursor: default;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.loop-row.selected {
+  background: rgba(91, 122, 153, 0.18);
+}
+
+.loop-actions,
+.marker-actions {
+  margin: 0.5rem 0 0;
+  display: flex;
+  gap: 0.4rem;
+}
+
 /* A marker shown before its save came back, and one whose save failed. */
 .marker-row.pending {
   font-style: italic;

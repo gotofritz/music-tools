@@ -97,6 +97,16 @@ class Marker(BaseModel):
     name: str | None = None  # a custom name, which sticks through renumbering
 
 
+class Loop(BaseModel):
+    """A span of a track set between two of its markers: None is START or END."""
+
+    id: int
+    group_id: int
+    start_marker_id: int | None = None
+    end_marker_id: int | None = None
+    created_at: datetime
+
+
 class Drill(BaseModel):
     """A practice drill, written as a script over one group's markers and tracks.
 

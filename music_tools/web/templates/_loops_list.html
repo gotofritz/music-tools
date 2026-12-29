@@ -1,0 +1,28 @@
+{# The set's loops, one row each: the names of its two markers and their times.
+   loops.js selects rows (click, Cmd-click, Shift-click), sends merge and
+   delete, and plays a row on a double-click. Every loop write answers with
+   this, and it asks for itself again when the markers change, since a loop's
+   names and times are its markers'. `group_id`, `loops`. #}
+<div id="loops-list" class="loops-list" data-group="{{ group_id }}"
+     hx-get="/studio/{{ group_id }}/loops" hx-trigger="markers-changed from:document" hx-swap="outerHTML"
+     data-merge-url="/studio/{{ group_id }}/loops/merge"
+     data-delete-url="/studio/{{ group_id }}/loops/delete">
+  {% if loops %}
+  <ol class="loop-rows">
+    {% for one in loops %}
+    <li class="loop-row" data-id="{{ one.loop.id }}" data-start-ms="{{ one.start_ms }}"
+        data-end-ms="{{ one.end_ms }}" title="double-click to loop the player over it">
+      <span class="loop-name">{{ one.name }}</span>
+      <span class="loop-time">{{ time_text(one.start_ms) }}</span>
+      <span class="loop-time">{{ time_text(one.end_ms) }}</span>
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="loop-actions">
+    <button type="button" class="merge-loops" disabled>merge</button>
+    <button type="button" class="delete-loops" disabled>delete</button>
+  </p>
+  {% else %}
+  <p class="muted empty">No loops yet: pick the loop tool (L) and click two markers, select markers and create loops, or drag over the waveform and save it as a loop.</p>
+  {% endif %}
+</div>

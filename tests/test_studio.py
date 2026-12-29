@@ -1,5 +1,6 @@
 """The studio: a track set's player, its drills and the editor, on one page."""
 
+import re
 from datetime import datetime
 
 import pytest
@@ -51,9 +52,10 @@ def test_the_studio_has_the_player_render_lists_and_drills_in_order(
     at = [page.index(part) for part in parts]
     assert at == sorted(at)
     # one grid of three columns: markers, loops, drills, with nothing between
-    work = section(page, 'class="studio-work"', 'id="studio-editor"')
-    assert work.count("<fieldset") == 3
-    assert "<div" not in work.split("<fieldset", 1)[0] + work.split("</fieldset>")[1]
+    work = r'class="studio-work">\s*<fieldset class="studio-list">'
+    work += r'.*</fieldset>\s*<fieldset class="studio-list">'
+    work += r'.*</fieldset>\s*<fieldset class="studio-drills"'
+    assert re.search(work, page, re.DOTALL)
     assert "<h1>le freak" in page
     assert (
         section(page, 'class="tracks"', 'id="drill-render"').count('class="track"') == 2
@@ -86,16 +88,6 @@ def test_only_the_studio_is_as_wide_as_the_window(client, stems):
 
     assert 'class="wide"' in body(client.get(f"/studio/{stems}").text)
     assert 'class="wide"' not in body(client.get("/").text)
-
-
-# @openspec studio#placeholders
-def test_the_loops_list_is_a_placeholder(client, stems):
-    page = client.get(f"/studio/{stems}").text
-    lists = section(page, 'class="studio-work"', 'class="studio-drills"')
-
-    assert "<legend>loops</legend>" in lists
-    assert lists.count("coming") == 1
-    assert 'id="markers-list"' in lists
 
 
 # @openspec studio#no-such-set
@@ -462,6 +454,14 @@ def test_the_timeline_offers_zoom_buttons_with_their_keys(client, stems):
         button = section(timeline, f'class="zoom-{kind}"', "</button>")
         assert f'aria-keyshortcuts="{keys}"' in button
         assert "title=" in button
+
+
+# @openspec studio#fit-to-the-selection
+def test_fit_offers_the_selection_first(client, stems):
+    page = client.get(f"/studio/{stems}").text
+    fit = section(page, 'class="zoom-fit"', "</button>")
+
+    assert 'title="the selection, or the whole tune (0)"' in fit
 
 
 # @openspec studio#zoomed-axis

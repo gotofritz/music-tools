@@ -6,7 +6,7 @@
    or tapped is shown at once from the template, marked as not saved yet, until
    this comes back with it. Every marker write answers with this. `group_id`,
    `markers`. #}
-<div id="markers-list" class="markers-list" data-group="{{ group_id }}"
+<div id="markers-list" class="markers-list" data-group="{{ group_id }}"{% if oob %} hx-swap-oob="true"{% endif %}
      data-add-url="/studio/{{ group_id }}/markers"
      data-nudge-url="/studio/{{ group_id }}/markers/nudge"
      data-delete-url="/studio/{{ group_id }}/markers/delete">
@@ -29,6 +29,10 @@
     {% endfor %}
     </tbody>
   </table>
+  <p class="marker-actions"{% if not markers %} hidden{% endif %}>
+    <button type="button" class="create-loops" data-loops-url="/studio/{{ group_id }}/loops/run"
+            title="a loop between each two selected markers next to each other" disabled>create loops</button>
+  </p>
   <p class="muted empty"{% if markers %} hidden{% endif %}>No markers yet: pick a tool and click the waveform, or tap along while it plays.</p>
   <template id="marker-pending">
     <tr class="marker-row pending" data-at-ms="" data-kind="" data-name="" title="not saved yet">

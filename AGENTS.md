@@ -31,13 +31,14 @@ music_tools/
   web/static/            transport.js the audio, no DOM; mixer.js the player around it, its zoom,
                          its keys and the markers on it; markers.js the markers list and
                          every marker write; drills.js the drills pulldown and its
-                         selection; all load on the studio only
+                         selection; loops.js the loops list; all load on the studio only
   domain/                the rules: session (the day log), catalogue, media, tempo,
                          scheduling, render (the cache, ffmpeg), waveform, undo
   domain/loopscript/     the loop language: tokens, parse, the score (a set's markers as
                          bars of beats), compile to a Timeline
   domain/drills.py       stored drills; drill_render.py mixes a Timeline into a wav
   domain/markers.py      a track set's markers; marker_names.py, pure, what they are called
+  domain/loops.py        a set's loops: two of its markers, named and timed from them
   db/repository.py       SQL in, models out
   db/migrations/         numbered .sql, applied in order
   main.py, config.py, generator.py, markers.py    rearrange
@@ -59,6 +60,7 @@ Easy to break, and not obvious from any one file:
 - **The database is the only record of the practice history.** Never lose a row of it.
 - **Migrations are append-only.** Never change what one does; add one.
 - **A marker's counted names (M3, B9) are worked out, never stored**; only a custom name is.
+  A loop stores only its two markers: its name and times are worked out from them.
   The canvas draws the markers from the list's rows, never from data of its own.
 - **A log line is a snapshot** of its exercise. Durations and totals are computed, never
   stored.
