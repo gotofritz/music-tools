@@ -22,6 +22,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from music_tools.db.connection import open_db
+from music_tools.domain.marker_names import time_text
 from music_tools.domain.media import MAX_OFFSET_MS, media_roots
 from music_tools.domain.models import DaySummary, Exercise, PracticeEntry
 from music_tools.domain.session import (
@@ -136,6 +137,7 @@ def _environment() -> Environment:
         "group_cells": group_cells,
         "media_roots": media_roots,
         "max_offset_ms": MAX_OFFSET_MS,
+        "time_text": time_text,
     }
     env.globals.update(helpers)
     return env

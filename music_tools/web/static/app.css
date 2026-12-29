@@ -134,12 +134,13 @@ tr.active {
   max-width: 32rem;
 }
 
-/* The player: a lane per track, then one row of controls. Until mixer.js has
+/* The player: a row of fieldsets of controls, then a lane per track. Until mixer.js has
    run (or with it off) only the native <audio controls> show, one per track. */
 .player {
   --wave: #5b7a99;
   --playhead: #d33;
   --loop: rgba(91, 122, 153, 0.18);
+  --marker: #a0522d;
   --side: 4.6rem;
 }
 
@@ -179,6 +180,10 @@ tr.active {
 
 .player.set .side {
   grid-column: 1;
+  margin: 0;
+  padding: 0 0.2rem 0.1rem;
+  border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent);
+  border-radius: 4px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -189,6 +194,8 @@ tr.active {
 }
 
 .player.set .side .track-name {
+  max-width: 100%;
+  padding: 0 0.15rem;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -231,16 +238,48 @@ tr.active {
   grid-column: 2;
 }
 
+/* The time, then the axis: the time over the mixer strip, so the axis is
+   as wide as the waves. */
+.player .timeline {
+  display: grid;
+  grid-template-columns: var(--side) minmax(0, 1fr);
+  column-gap: 0.4rem;
+  align-items: end;
+}
+
+.player:not(.set) .timeline {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.player:not([data-ready]) .timeline {
+  display: none;
+}
+
+.player .timeline .clock {
+  font-size: 0.7rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  padding-bottom: 2px;
+}
+
+.player:not(.set) .track {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.player:not(.set) .track-name {
+  grid-column: 1 / -1;
+}
+
+.player:not(.set) canvas.wave {
+  grid-column: 2;
+}
+
 .player canvas.axis {
   display: block;
   width: 100%;
-  height: 18px;
+  height: 30px;
   color: var(--muted);
-}
-
-.player.set canvas.axis {
-  margin-left: calc(var(--side) + 0.4rem);
-  width: calc(100% - var(--side) - 0.4rem);
 }
 
 .player canvas.wave {
@@ -259,19 +298,29 @@ tr.active {
 .player-controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem 1rem;
-  align-items: center;
+  gap: 0.4rem;
+  align-items: stretch;
+  margin-bottom: 0.4rem;
   font-size: 0.85rem;
+}
+
+.player-controls fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.8rem;
+  align-items: center;
+  margin: 0;
+  padding: 0.15rem 0.5rem 0.3rem;
+}
+
+.player-controls legend {
+  font-size: 0.75rem;
+  color: var(--muted);
 }
 
 .player-controls output {
   min-width: 7rem;
   display: inline-block;
-}
-
-.player-controls output.clock {
-  min-width: 5.5rem;
-  font-variant-numeric: tabular-nums;
 }
 
 iframe.youtube {
@@ -1050,4 +1099,122 @@ fieldset {
 
 .new-drill input {
   width: 100%;
+}
+
+/* The markers tools: the picked one pressed, and the waveform's cursor says
+   what a click will do. */
+.marker-tools button[aria-pressed="true"] {
+  background: var(--wave, #5b7a99);
+  color: #fff;
+}
+
+.marker-tools {
+  gap: 0.2rem 0.3rem;
+}
+
+.marker-tools .tool {
+  min-width: 2rem;
+  padding: 0.1rem 0.35rem;
+}
+
+.playhead-icon {
+  vertical-align: -2px;
+  fill: var(--playhead, #d33);
+}
+
+.playhead-icon rect {
+  fill: rgba(0, 0, 0, 0.25);
+}
+
+.marker-tools .tap-delay {
+  margin-left: 0.4rem;
+}
+
+.marker-tools .tap-delay input {
+  width: 3.5rem;
+}
+
+.player[data-tool]:not([data-tool="playhead"]) canvas.wave {
+  cursor: crosshair;
+}
+
+.player canvas.wave.grab {
+  cursor: ew-resize;
+}
+
+/* The markers list: rows to select, with boxes that open on a double-click. */
+.markers-list {
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+.markers-list table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.markers-list input {
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  font: inherit;
+}
+
+.markers-list input:not([readonly]) {
+  border-color: var(--muted);
+  background: #fff;
+}
+
+.markers-list input[type="number"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The arrows show only while the time is being edited. */
+.markers-list input[type="number"][readonly] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.markers-list input[type="number"][readonly]::-webkit-inner-spin-button,
+.markers-list input[type="number"][readonly]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.marker-row {
+  cursor: default;
+  user-select: none;
+}
+
+.marker-row.selected {
+  background: rgba(91, 122, 153, 0.18);
+}
+
+.marker-section td:first-child,
+.marker-phrase td:first-child {
+  font-weight: bold;
+}
+
+/* A marker shown before its save came back, and one whose save failed. */
+.marker-row.pending {
+  font-style: italic;
+  color: var(--muted);
+}
+
+.marker-row.failed {
+  color: #b00020;
+  background: rgba(176, 0, 32, 0.08);
+}
+
+.marker-row.failed .kind {
+  color: #b00020;
+}
+
+/* Narrow sliders, so the controls fit on one row above the lanes. */
+.player-controls input[type="range"] {
+  width: 5.5rem;
+}
+
+.player-controls .speed output {
+  min-width: 0;
 }

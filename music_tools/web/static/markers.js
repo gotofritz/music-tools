@@ -1,0 +1,244 @@
+// The studio's markers list: select rows, nudge them with the arrow keys,
+// delete them, and edit a name or a time in place. Also the one way every
+// marker write is sent, from here or from the canvas (mixer.js): a POST or a
+// PATCH whose answer is the list, swapped in, or a refusal, shown in the
+// page's problem slot. A marker placed or tapped shows at once, before the
+// save comes back.
+//
+// The boxes are read-only until double-clicked, so a click selects the row
+// and the arrow keys nudge rather than move a caret. The selection is page
+// state, kept by id across a redraw.
+(function () {
+  "use strict";
+
+  var NUDGE = 10; // ms; shift: ten times that
+  var selected = {};
+  var last = null; // the row a shift-click runs from
+
+  function list() { return document.getElementById("markers-list"); }
+
+  function rows() {
+    var box = list();
+    return box ? Array.prototype.slice.call(box.querySelectorAll(".marker-row")) : [];
+  }
+
+  function picked() {
+    return rows().filter(function (row) { return selected[row.dataset.id]; })
+      .map(function (row) { return row.dataset.id; });
+  }
+
+  function show() {
+    rows().forEach(function (row) {
+      row.classList.toggle("selected", !!selected[row.dataset.id]);
+      row.querySelectorAll("input").forEach(function (box) {
+        if (document.activeElement !== box) box.readOnly = true;
+      });
+    });
+  }
+
+  function changed() {
+    document.body.dispatchEvent(new Event("undo-changed"));
+    document.dispatchEvent(new Event("markers-changed"));
+  }
+
+  function encode(params) {
+    var body = new URLSearchParams();
+    Object.keys(params).forEach(function (key) {
+      [].concat(params[key]).forEach(function (value) { body.append(key, value); });
+    });
+    return body;
+  }
+
+  // A refusal's words, from the fragment the server answers with.
+  function words(html) {
+    var box = document.createElement("div");
+    box.innerHTML = html;
+    return (box.textContent || "").trim() || "That did not go in.";
+  }
+
+  // Put a fresh list in, keeping any failed rows (they stay until a reload).
+  function replace(html) {
+    var old = list();
+    if (!old) return;
+    var failed = Array.prototype.slice.call(old.querySelectorAll(".marker-row.failed"));
+    var holder = document.createElement("div");
+    holder.innerHTML = html;
+    var fresh = holder.firstElementChild;
+    old.replaceWith(fresh);
+    failed.forEach(insert);
+    if (window.htmx) htmx.process(fresh); // its boxes' hx-patch
+    show();
+  }
+
+  // A row into the list's table, in time order.
+  function insert(row) {
+    var box = list();
+    if (!box) return;
+    var body = box.querySelector("tbody");
+    var at = parseInt(row.dataset.atMs, 10);
+    var after = Array.prototype.find.call(body.children, function (one) {
+      return parseInt(one.dataset.atMs, 10) > at;
+    });
+    body.insertBefore(row, after || null);
+    var empty = box.querySelector(".empty");
+    if (empty) empty.hidden = true;
+  }
+
+  function clock(ms) {
+    return Math.floor(ms / 1000) + "." + ("00" + (ms % 1000)).slice(-3);
+  }
+
+  // One request, tried once more if it fails. Resolves with the answer's
+  // HTML, or rejects with the reason.
+  function attempt(method, url, params, tries) {
+    return fetch(url, { method: method, body: encode(params), headers: { "HX-Request": "true" } })
+      .then(function (response) {
+        return response.text().then(function (html) {
+          if (!response.ok) throw new Error(words(html));
+          return html;
+        });
+      })
+      .catch(function (failed) {
+        if (tries > 1) return attempt(method, url, params, tries - 1);
+        // A fetch that never got an answer says only "Failed to fetch".
+        throw failed instanceof TypeError ? new Error("the app did not answer: is it still running?") : failed;
+      });
+  }
+
+  // A marker write. The answer is the list; a refusal goes in the problem slot.
+  function send(method, url, params) {
+    var problem = document.getElementById("problem");
+    if (problem) problem.textContent = "";
+    return attempt(method, url, params, 1)
+      .then(function (html) { replace(html); changed(); })
+      .catch(function (failed) {
+        if (problem) problem.textContent = failed.message || "The markers could not be saved.";
+      });
+  }
+
+  // A marker placed or tapped, in the list (and so on the canvas) at once,
+  // marked as not saved yet.
+  function pending(tap) {
+    var template = document.getElementById("marker-pending");
+    if (!template || !list()) return null;
+    var row = template.content.firstElementChild.cloneNode(true);
+    row.dataset.atMs = String(tap.at_ms);
+    row.dataset.kind = tap.kind;
+    row.querySelector(".time").textContent = clock(tap.at_ms);
+    row.querySelector(".kind").textContent = tap.kind;
+    insert(row);
+    document.dispatchEvent(new Event("markers-changed"));
+    return row;
+  }
+
+  // Save markers already shown as pending, tried twice. If both fail, their
+  // rows say why, in red.
+  function save(taps, rows) {
+    var box = list();
+    if (!box || !taps.length) return;
+    attempt("POST", box.dataset.addUrl, {
+      kind: taps.map(function (tap) { return tap.kind; }),
+      at_ms: taps.map(function (tap) { return String(tap.at_ms); })
+    }, 2)
+      .then(function (html) { replace(html); changed(); })
+      .catch(function (failed) {
+        rows.forEach(function (row) {
+          if (!row) return;
+          row.classList.remove("pending");
+          row.classList.add("failed");
+          row.title = failed.message;
+          row.querySelector(".name").textContent = "not saved";
+          row.querySelector(".kind").textContent = failed.message;
+        });
+        document.dispatchEvent(new Event("markers-changed"));
+      });
+  }
+
+  function add(taps) { save(taps, taps.map(pending)); }
+
+  document.addEventListener("click", function (event) {
+    var row = event.target.closest && event.target.closest(".marker-row");
+    if (!row || !row.dataset.id) return; // not saved yet, or failed
+    var box = event.target.closest("input");
+    if (box && !box.readOnly) return; // editing it
+    var id = row.dataset.id;
+    if (event.shiftKey && last) {
+      var all = rows();
+      var from = all.findIndex(function (one) { return one.dataset.id === last; });
+      var to = all.indexOf(row);
+      all.slice(Math.min(from, to), Math.max(from, to) + 1)
+        .forEach(function (one) { selected[one.dataset.id] = true; });
+    } else if (event.metaKey || event.ctrlKey) {
+      if (selected[id]) delete selected[id]; else selected[id] = true;
+      last = id;
+    } else {
+      selected = {};
+      selected[id] = true;
+      last = id;
+    }
+    if (box) box.blur();
+    show();
+  });
+
+  // A read-only box takes no focus on a click, so the keys stay with the list.
+  document.addEventListener("mousedown", function (event) {
+    var box = event.target.closest && event.target.closest(".marker-row input");
+    if (box && box.readOnly && event.detail < 2) event.preventDefault();
+  });
+
+  // A double-click on a box edits it; anywhere else on the row, the
+  // playhead goes to the marker, playing on if it was.
+  document.addEventListener("dblclick", function (event) {
+    var box = event.target.closest && event.target.closest(".marker-row input");
+    if (!box) {
+      var row = event.target.closest && event.target.closest(".marker-row");
+      if (row && row.dataset.atMs !== "") {
+        document.dispatchEvent(new CustomEvent("marker-seek", { detail: { at: parseInt(row.dataset.atMs, 10) / 1000 } }));
+      }
+      return;
+    }
+    box.readOnly = false;
+    box.focus();
+    box.select();
+  });
+
+  document.addEventListener("focusout", function (event) {
+    var box = event.target.closest && event.target.closest(".marker-row input");
+    if (box) box.readOnly = true;
+  });
+
+  document.addEventListener("keydown", function (event) {
+    var target = event.target;
+    if (target.isContentEditable || (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) && !target.readOnly)) {
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    var ids = picked();
+    if (event.key === "Escape") { selected = {}; show(); return; }
+    if (!ids.length || !list()) return;
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      var by = (event.key === "ArrowLeft" ? -1 : 1) * (event.shiftKey ? NUDGE * 10 : NUDGE);
+      send("POST", list().dataset.nudgeUrl, { id: ids, by_ms: String(by) });
+    } else if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      send("POST", list().dataset.deleteUrl, { id: ids });
+      selected = {};
+    }
+  });
+
+  // A box whose edit was refused goes back to what it said: the message is in
+  // the problem slot, and the marker is unchanged.
+  document.addEventListener("htmx:responseError", function (event) {
+    var box = event.detail.elt;
+    if (box && box.closest && box.closest(".marker-row")) box.value = box.defaultValue;
+  });
+
+  document.addEventListener("htmx:afterSettle", function () {
+    show();
+    document.dispatchEvent(new Event("markers-changed"));
+  });
+  show();
+
+  window.studioMarkers = { send: send, add: add, pending: pending, save: save, list: list };
+})();
