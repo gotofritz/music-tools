@@ -29,12 +29,14 @@
       <button type="submit" class="remove">archive</button>
     </form>
     {% endif %}
+    {% if module_deletable %}
     <form action="/catalogue/modules/{{ module.id }}/delete" method="post"
           hx-post="/catalogue/modules/{{ module.id }}/delete"
           hx-confirm="Delete {{ module.name }}{% if module_size %} and its {{ module_size }} exercise{{ 's' if module_size != 1 }}{% endif %}? This cannot be undone.">
       <input type="hidden" name="force" value="1">
       <button type="submit" class="remove">delete</button>
     </form>
+    {% endif %}
   </div>
   {% else %}
   <header class="column-head">

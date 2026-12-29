@@ -226,17 +226,19 @@ def catalogue_context(
         exercise = repo.get_exercise(conn, exercise_id)
         if exercise is None or module is None or exercise.module_id != module.id:
             raise catalogue.NotFound(f"exercise {exercise_id} in that module")
+    rows = (
+        repo.exercises_due(conn, module_id=module.id, include_archived=True)
+        if module
+        else []
+    )
     return {
         **chrome(conn, now=now),
         "summaries": catalogue.module_overview(
             conn, today=today, include_archived=archived
         ),
         "module": module,
-        "module_size": len(
-            repo.exercises_due(conn, module_id=module.id, include_archived=True)
-        )
-        if module
-        else 0,
+        "module_size": len(rows),
+        "module_deletable": not any(_logged(conn, row) for row in rows),
         "edit": edit and module is not None,
         "exercises": exercises,
         "studios": repo.studio_groups(conn),
@@ -257,12 +259,18 @@ def card_context(conn: sqlite3.Connection, exercise: Exercise) -> dict[str, Any]
     return {
         "cards": cards,
         "studio": studio,
+        "deletable": not _logged(conn, exercise),
         "targets": [
             module
             for module in repo.list_modules(conn)
             if module.id != exercise.module_id
         ],
     }
+
+
+def _logged(conn: sqlite3.Connection, exercise: Exercise) -> bool:
+    """The day log has a line for it, so delete would be refused: don't offer it."""
+    return repo.count_entries_for_exercise(conn, exercise.id) > 0
 
 
 class NotInStudio(LookupError):

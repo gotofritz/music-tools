@@ -2,7 +2,8 @@
    done saves them together, cancel draws the card again from what is stored.
    A refusal lands in the page's problem slot, so what was typed stays.
    Media, the move, archive and delete are outside the form and act when
-   pressed. Media are listed, not played: the studio is where they are worked. #}
+   pressed; delete is left out when the day log would refuse it. Media are
+   listed, not played: the studio is where they are worked. #}
 <section id="card-column" class="column"{% if oob %} hx-swap-oob="true"{% endif %}>
   {% if exercise %}
   {% set shown = "&archived=1" if archived else "" %}
@@ -63,11 +64,13 @@
       <button type="submit" class="remove">archive</button>
     </form>
     {% endif %}
+    {% if deletable %}
     <form action="/catalogue/exercises/{{ exercise.id }}/delete" method="post"
           hx-post="/catalogue/exercises/{{ exercise.id }}/delete"
           hx-confirm="Delete {{ exercise.name }} and its media? The files stay where they are. This cannot be undone.">
       <button type="submit" class="remove">delete</button>
     </form>
+    {% endif %}
   </div>
   {% endif %}
 </section>

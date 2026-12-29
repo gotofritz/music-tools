@@ -169,9 +169,10 @@ address, so a reload, the back button or a bookmark opens the same columns.
   archived, dimmed, each with **restore** (refused if a live exercise has taken
   its name in the meantime).
 - **delete**, on either card, is for mistakes. It asks first — for a module,
-  naming how many exercises go with it — and is refused for anything the day
-  log has a line for: archive that instead. An exercise's media go with it;
-  the files themselves stay where they are.
+  naming how many exercises go with it. It is not there for anything the day
+  log has a line for, nor for a module with such an exercise: archive that
+  instead. An exercise's media go with it; the files themselves stay where
+  they are.
 
 Editing a row never rewrites the day log — what
 you played last Tuesday is still called what it was called last Tuesday. The
