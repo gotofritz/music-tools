@@ -9,7 +9,7 @@ import pytest
 from pydub import AudioSegment
 
 from music_tools.db import repository as repo
-from music_tools.domain import drills, markers
+from music_tools.domain import drills, markers, undo
 from music_tools.domain.loopscript import ScriptError
 
 NOW = datetime(2026, 12, 27, 1, 0)
@@ -201,6 +201,37 @@ def test_a_drill_can_be_deleted(conn, stems, drill):
     assert drills.for_group(conn, group_id=stems) == []
 
 
+# @openspec studio#drills-deleted-together
+def test_delete_many_is_one_undo_step_named_for_what_went(conn, stems, drill):
+    chorus = drills.create(conn, group_id=stems, name="chorus", now=NOW)
+
+    drills.delete_many(conn, group_id=stems, drill_ids=[drill.id, chorus.id], now=NOW)
+
+    assert drills.for_group(conn, group_id=stems) == []
+    assert undo.undo(conn, now=NOW) == "delete 2 drills"
+    assert [one.name for one in drills.for_group(conn, group_id=stems)] == [
+        "chorus",
+        "verse",
+    ]
+
+
+def test_delete_many_of_one_names_the_drill(conn, stems, drill):
+    drills.delete_many(conn, group_id=stems, drill_ids=[drill.id], now=NOW)
+
+    assert undo.undo(conn, now=NOW) == "delete drill verse"
+
+
+def test_delete_many_refuses_nothing_and_drills_of_another_set(
+    conn, stems, drill, le_freak, roots
+):
+    with pytest.raises(drills.BadDrill):
+        drills.delete_many(conn, group_id=stems, drill_ids=[], now=NOW)
+    with pytest.raises(drills.UnknownDrill):
+        drills.delete_many(conn, group_id=stems + 1000, drill_ids=[drill.id], now=NOW)
+
+    assert drills.for_group(conn, group_id=stems) == [drill]
+
+
 # The pages
 
 
@@ -322,6 +353,33 @@ def test_audio_with_the_bars_gone_is_a_409(client, conn, stems, drill):
 
     assert response.status_code == 409
     assert "mark the bars" in response.text
+
+
+# @openspec studio#drills-deleted-together
+def test_selected_drills_are_deleted_together_back_to_the_studio(
+    client, conn, stems, drill
+):
+    chorus = drills.create(conn, group_id=stems, name="chorus", now=NOW)
+
+    response = client.post(
+        f"/groups/{stems}/drills/delete",
+        data={"id": [drill.id, chorus.id]},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == f"/studio/{stems}"
+    assert drills.for_group(conn, group_id=stems) == []
+    client.post("/undo", headers={"HX-Request": "true"})
+    assert len(drills.for_group(conn, group_id=stems)) == 2
+
+
+def test_deleting_no_drill_or_one_of_another_set_is_refused(client, conn, stems, drill):
+    nothing = client.post(f"/groups/{stems}/drills/delete", data={})
+    elsewhere = client.post("/groups/404/drills/delete", data={"id": [drill.id]})
+
+    assert (nothing.status_code, elsewhere.status_code) == (400, 404)
+    assert drills.for_group(conn, group_id=stems) == [drill]
 
 
 # @openspec drills#deleted

@@ -39,20 +39,21 @@ def lone(conn, le_freak, roots):
 
 
 # @openspec studio#layout
-def test_the_studio_has_the_player_render_lists_and_editor_in_order(
+def test_the_studio_has_the_player_render_lists_and_drills_in_order(
     client, stems, drill
 ):
     page = client.get(f"/studio/{stems}").text
 
     parts = ['class="player set"', 'class="marker-tools"', 'class="tracks"']
-    parts += ['id="drill-render"']
-    parts += ['class="studio-lists"']
-    parts += ["<summary>drills</summary>", "<legend>markers</legend>"]
-    parts += ["<legend>loops</legend>", 'id="studio-editor"']
+    parts += ['id="drill-render"', 'class="studio-work"']
+    parts += ["<legend>markers</legend>", "<legend>loops</legend>"]
+    parts += ['<fieldset class="studio-drills">', 'id="studio-editor"']
     at = [page.index(part) for part in parts]
     assert at == sorted(at)
-    lists = section(page, 'class="studio-lists"', 'id="studio-editor"')
-    assert 'class="studio-pair"' in lists  # markers and loops, side by side
+    # one grid of three columns: markers, loops, drills, with nothing between
+    work = section(page, 'class="studio-work"', 'id="studio-editor"')
+    assert work.count("<fieldset") == 3
+    assert "<div" not in work.split("<fieldset", 1)[0] + work.split("</fieldset>")[1]
     assert "<h1>le freak" in page
     assert (
         section(page, 'class="tracks"', 'id="drill-render"').count('class="track"') == 2
@@ -87,20 +88,10 @@ def test_only_the_studio_is_as_wide_as_the_window(client, stems):
     assert 'class="wide"' not in body(client.get("/").text)
 
 
-# @openspec studio#drills-hidden
-def test_the_drills_list_is_a_toggle_folded_on_load(client, stems, drill):
-    page = client.get(f"/studio/{stems}").text
-    lists = section(page, 'class="studio-lists"', 'id="studio-editor"')
-
-    assert '<details class="studio-drills">' in lists
-    assert lists.index("verse") > lists.index("<summary>drills</summary>")
-    assert lists.index("verse") < lists.index('class="studio-pair"')
-
-
 # @openspec studio#placeholders
 def test_the_loops_list_is_a_placeholder(client, stems):
     page = client.get(f"/studio/{stems}").text
-    lists = section(page, 'class="studio-lists"', 'id="studio-editor"')
+    lists = section(page, 'class="studio-work"', 'class="studio-drills"')
 
     assert "<legend>loops</legend>" in lists
     assert lists.count("coming") == 1
@@ -267,61 +258,56 @@ def test_the_player_declares_its_keys(client, stems):
 # Drills
 
 
-def test_the_drills_list_links_each_drill_and_offers_a_new_one(client, stems, drill):
-    page = client.get(f"/studio/{stems}").text
-    lists = section(page, 'class="studio-lists"', 'id="studio-editor"')
-
-    assert f'href="/studio/{stems}?drill={drill.id}"' in lists
-    assert ">verse</a>" in lists
-    assert f'action="/groups/{stems}/drills"' in lists
-    assert 'name="name"' in section(
-        lists, f'action="/groups/{stems}/drills"', "</form>"
-    )
-    assert 'name="marker_path"' not in lists
+def drills_box(page: str) -> str:
+    return section(page, '<fieldset class="studio-drills">', "</fieldset>")
 
 
-# @openspec studio#none-open
-def test_with_no_drill_open_the_editor_says_what_to_do(client, stems, drill):
-    page = client.get(f"/studio/{stems}").text
-    editor = section(page, 'id="studio-editor"', "</section>")
-
-    assert "Pick a drill or make one" in editor
-    assert "<textarea" not in editor
+def menu(page: str) -> str:
+    return section(page, 'id="drill-menu"', "</ul>")
 
 
-# @openspec studio#opened-in-place
-def test_a_drill_opens_in_the_editor_in_place(client, conn, stems, drill):
-    drills.save(conn, drill_id=drill.id, source="[BAR1] * 2", now=LATER)
-    page = client.get(f"/studio/{stems}").text
-    link = section(page, f'href="/studio/{stems}?drill={drill.id}"', ">")
-
-    fragment = client.get(
-        f"/studio/{stems}?drill={drill.id}",
-        headers={"HX-Request": "true", "HX-Target": "studio-editor"},
-    ).text
-
-    assert 'hx-target="#studio-editor"' in link
-    assert 'hx-push-url="true"' in link
-    assert "<html" not in fragment
-    assert fragment.count('id="studio-editor"') == 1
-    assert "[BAR1] * 2</textarea>" in fragment
-    # the render slot follows the drill, out of band
-    oob = '<section id="drill-render" class="drill-render" hx-swap-oob="true">'
-    assert oob in fragment
-    assert f'href="/drills/{drill.id}/audio"' in fragment
-
-
-def test_the_whole_studio_with_a_drill_open(client, conn, stems, drill):
+# @openspec studio#one-box
+def test_the_drills_box_is_the_pulldown_delete_and_editor(client, conn, stems, drill):
     page = client.get(f"/studio/{stems}?drill={drill.id}").text
+    box = drills_box(page)
 
-    assert page.count('id="studio-editor"') == 1
-    assert page.count('id="drill-render"') == 1
-    assert 'data-check-url="/drills/' in page
-    assert f'href="/drills/{drill.id}/audio"' in page
-    assert "/static/drill_editor.js" in page
+    assert "<legend>drills</legend>" in box
+    toggle = section(box, 'class="drill-toggle"', "</button>")
+    assert 'aria-expanded="false"' in toggle and ">verse" in toggle
+    assert box.index('class="drill-toggle"') < box.index('class="delete-drills"')
+    assert box.index('class="delete-drills"') < box.index('id="studio-editor"')
+    assert 'role="listbox" aria-multiselectable="true"' in box
+    assert "<textarea" in section(box, 'id="studio-editor"', "</section>")
+    assert page.count(">verse</a>") == 1  # no other drills list
+    assert "drill-heading" not in page
+    assert "/static/drills.js" in page
 
 
-# @openspec studio#new-drill-in-the-studio
+def test_each_drill_is_an_option_linking_to_it(client, conn, stems, drill):
+    chorus = drills.create(conn, group_id=stems, name="chorus", now=NOW)
+    options = menu(client.get(f"/studio/{stems}?drill={drill.id}").text)
+
+    assert f'href="/studio/{stems}?drill={drill.id}">verse</a>' in options
+    assert options.count('role="option"') == 2
+    verse = section(options, f'data-id="{drill.id}"', "</li>")
+    assert 'aria-selected="true"' in verse
+    assert 'aria-selected="false"' in section(
+        options, f'data-id="{chorus.id}"', "</li>"
+    )
+
+
+# @openspec studio#new-drill-in-the-pulldown
+def test_the_new_drill_box_is_the_first_entry(client, conn, stems, drill):
+    options = menu(client.get(f"/studio/{stems}").text)
+    new = section(options, f'action="/groups/{stems}/drills"', "</form>")
+
+    assert options.index(f'action="/groups/{stems}/drills"') < options.index(
+        'role="option"'
+    )
+    assert 'name="name"' in new and "required" in new
+
+
+# @openspec studio#new-drill-in-the-pulldown
 # @openspec drills#new-drill
 def test_a_new_drill_opens_in_the_studio(client, conn, stems):
     response = client.post(
@@ -335,31 +321,113 @@ def test_a_new_drill_opens_in_the_studio(client, conn, stems):
     assert response.headers["location"] == f"/studio/{stems}?drill={created[0].id}"
 
 
-# @openspec studio#renamed-from-the-heading
-def test_the_drill_is_renamed_from_its_heading(client, conn, stems, drill):
-    page = client.get(f"/studio/{stems}?drill={drill.id}").text
-    editor = section(page, 'id="studio-editor"', "</section>")
-    heading = section(editor, '<h2 id="drill-heading"', "</h2>")
+# @openspec studio#none-selected
+def test_with_no_drill_selected_there_is_no_editor(client, stems, drill):
+    page = client.get(f"/studio/{stems}").text
+    box = drills_box(page)
 
-    assert 'class="cell-text"' in heading  # text until it is clicked
-    assert f'hx-post="/drills/{drill.id}/name"' in heading
-    assert editor.count('name="name"') == 1  # no second box for the name
+    assert ">no drill" in section(box, 'class="drill-toggle"', "</button>")
+    assert "<textarea" not in box
+    assert 'aria-selected="true"' not in box
+
+
+# @openspec studio#nothing-to-delete
+def test_with_nothing_selected_delete_is_disabled(client, stems, drill):
+    picked = drills_box(client.get(f"/studio/{stems}?drill={drill.id}").text)
+    none = drills_box(client.get(f"/studio/{stems}").text)
+
+    form = section(none, 'class="delete-drills"', "</form>")
+    assert f'action="/groups/{stems}/drills/delete"' in form
+    assert "disabled" in form and 'name="id"' not in form
+    chosen = section(picked, 'class="delete-drills"', "</form>")
+    assert "disabled" not in chosen
+    assert f'name="id" value="{drill.id}"' in chosen
+
+
+# @openspec studio#one-selected
+def test_one_drill_selected_redraws_the_editor_alone(client, conn, stems, drill):
+    drills.save(conn, drill_id=drill.id, source="[BAR1] * 2", now=LATER)
+
+    fragment = client.get(
+        f"/studio/{stems}?drill={drill.id}",
+        headers={"HX-Request": "true", "HX-Target": "studio-editor"},
+    ).text
+
+    assert "<html" not in fragment
+    assert fragment.count('id="studio-editor"') == 1
+    assert "[BAR1] * 2</textarea>" in fragment
+    assert 'id="drill-menu"' not in fragment  # the pulldown keeps its state
+    # the render slot follows the drill, out of band
+    oob = '<section id="drill-render" class="drill-render" hx-swap-oob="true">'
+    assert oob in fragment
+    assert f'href="/drills/{drill.id}/audio"' in fragment
+
+
+# @openspec studio#several-selected
+def test_several_or_no_drills_selected_take_the_editor_away(client, stems, drill):
+    fragment = client.get(
+        f"/studio/{stems}",
+        headers={"HX-Request": "true", "HX-Target": "studio-editor"},
+    ).text
+
+    assert fragment.count('id="studio-editor"') == 1
+    assert "<textarea" not in fragment
+    assert "The rendered drill plays here" in fragment
+
+
+def test_the_whole_studio_with_a_drill_open(client, conn, stems, drill):
+    page = client.get(f"/studio/{stems}?drill={drill.id}").text
+
+    assert page.count('id="studio-editor"') == 1
+    assert page.count('id="drill-render"') == 1
+    assert 'data-check-url="/drills/' in page
+    assert f'href="/drills/{drill.id}/audio"' in page
+    assert "/static/drill_editor.js" in page
+
+
+# @openspec studio#drill-renamed
+def test_a_drill_is_renamed_in_the_pulldown(client, conn, stems, drill):
+    chorus = drills.create(conn, group_id=stems, name="chorus", now=NOW)
+    options = menu(client.get(f"/studio/{stems}?drill={drill.id}").text)
+    box = section(options, f'hx-post="/drills/{chorus.id}/name"', ">")
+
+    assert 'hx-target="#drill-list"' in box and 'hx-include="#drill-open"' in box
 
     answer = client.post(
-        f"/drills/{drill.id}/name",
-        data={"name": "chorus"},
-        headers={"HX-Request": "true", "HX-Target": "drill-heading"},
+        f"/drills/{chorus.id}/name",
+        data={"name": "bridge", "open": str(drill.id)},
+        headers={"HX-Request": "true", "HX-Target": "drill-list"},
     )
 
     assert answer.status_code == 200
-    assert answer.text.count('id="drill-heading"') == 1
-    assert "chorus" in section(answer.text, 'id="drill-heading"', "</h2>")
-    assert 'id="drill-list" hx-swap-oob="true"' in answer.text
-    assert ">chorus</a>" in section(answer.text, 'id="drill-list"', "</ul>")
-    assert 'id="drill-render" class="drill-render" hx-swap-oob="true"' in answer.text
-    assert "render chorus" in answer.text
+    assert answer.text.count('id="drill-list"') == 1
+    assert "hx-swap-oob" not in section(answer.text, 'id="drill-list"', ">")
+    assert ">bridge</a>" in menu(answer.text)
+    # the open drill stays open, its render link included
+    assert "render verse" in answer.text
     assert 'id="studio-editor"' not in answer.text  # the script is left alone
-    assert drills.get(conn, drill.id).name == "chorus"
+    assert drills.get(conn, chorus.id).name == "bridge"
+
+
+def test_a_rename_with_nothing_open_keeps_nothing_open(client, conn, stems, drill):
+    answer = client.post(
+        f"/drills/{drill.id}/name",
+        data={"name": "chorus", "open": ""},
+        headers={"HX-Request": "true"},
+    )
+
+    assert ">no drill" in answer.text
+    assert "The rendered drill plays here" in answer.text
+
+
+def test_a_rename_naming_no_open_drill_is_a_404(client, conn, stems, drill):
+    answer = client.post(
+        f"/drills/{drill.id}/name",
+        data={"name": "chorus", "open": "x"},
+        headers={"HX-Request": "true"},
+    )
+
+    assert answer.status_code == 404
 
 
 def test_a_rename_without_htmx_goes_back_to_the_studio(client, conn, stems, drill):
@@ -371,7 +439,7 @@ def test_a_rename_without_htmx_goes_back_to_the_studio(client, conn, stems, dril
     assert answer.headers["location"] == f"/studio/{stems}?drill={drill.id}"
 
 
-def test_a_blank_name_from_the_heading_is_refused(client, conn, stems, drill):
+def test_a_blank_name_in_the_pulldown_is_refused(client, conn, stems, drill):
     answer = client.post(
         f"/drills/{drill.id}/name", data={"name": " "}, headers={"HX-Request": "true"}
     )

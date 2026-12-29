@@ -25,7 +25,7 @@ class UnknownDrill(LookupError):
 
 
 class BadDrill(ValueError):
-    """A drill that cannot be made as asked: no name, or a marker file refused."""
+    """A drill that cannot be made as asked: no name, or none picked to delete."""
 
 
 class DrillProblem(RuntimeError):
@@ -128,6 +128,21 @@ def delete(conn: sqlite3.Connection, *, drill_id: int, now: datetime) -> None:
     drill = get(conn, drill_id)
     with undo.step(conn, label=f"delete drill {drill.name}", now=now):
         repo.delete_drill(conn, drill_id)
+
+
+def delete_many(
+    conn: sqlite3.Connection, *, group_id: int, drill_ids: list[int], now: datetime
+) -> None:
+    """The drills picked in a set's studio, gone in one undo step."""
+    if not drill_ids:
+        raise BadDrill("pick a drill to delete")
+    going = [get(conn, drill_id) for drill_id in drill_ids]
+    if any(drill.group_id != group_id for drill in going):
+        raise UnknownDrill(group_id)
+    label = f"delete drill {going[0].name}" if len(going) == 1 else ""
+    with undo.step(conn, label=label or f"delete {len(going)} drills", now=now):
+        for drill in going:
+            repo.delete_drill(conn, drill.id)
 
 
 def _name(name: str) -> str:

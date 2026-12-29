@@ -874,10 +874,6 @@ details.day > summary {
   font-size: 0.85rem;
 }
 
-.delete-drill {
-  margin-top: 2rem;
-}
-
 /* The catalogue: miller columns, modules | exercises | the card. */
 .miller {
   display: grid;
@@ -1041,8 +1037,8 @@ details.day > summary {
 }
 
 /* The studio, as wide as the window: the player and the rendered drill across
-   the top, then the lists on the left (the drills, which fold away, over the
-   markers and loops side by side) and the editor taking the rest. */
+   the top, then one grid: markers, loops and the drills box (the pulldown over
+   the editor), the drills a little wider. */
 body.wide > header,
 body.wide main > * {
   max-width: none;
@@ -1050,9 +1046,9 @@ body.wide main > * {
 
 .studio-work {
   display: grid;
-  grid-template-columns: minmax(22rem, 30rem) minmax(0, 1fr);
-  gap: 1rem;
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 0.6rem;
+  align-items: start;
   margin-top: 1rem;
 }
 
@@ -1062,32 +1058,87 @@ body.wide main > * {
   }
 }
 
-.studio-lists {
+.studio-work > fieldset {
+  margin: 0;
+  min-width: 0;
+}
+
+/* The drills box: the pulldown and delete on one row, the editor under them.
+   The menu hangs over the editor until it is closed. */
+.drill-pulldown {
+  position: relative;
+}
+
+.drill-bar {
   display: flex;
-  flex-direction: column;
+  gap: 0.5rem;
+  align-items: center;
 }
 
-.studio-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.6rem;
-  flex: 1;
-}
-
-.studio-pair .studio-list {
+.drill-bar form {
   margin: 0;
 }
 
-/* Drawn like the fieldsets under it, its summary where their legend is. */
-.studio-drills {
-  border: 2px groove ThreeDFace;
-  border-radius: 6px;
-  padding: 0.35em 0.75em 0.6em;
-  margin: 0 0 0.6rem;
+.drill-toggle {
+  min-width: 14rem;
+  text-align: left;
 }
 
-.studio-drills > summary {
-  cursor: pointer;
+.drill-toggle::after {
+  content: " ▾";
+  float: right;
+}
+
+.drill-toggle[aria-expanded="true"]::after {
+  content: " ▴";
+}
+
+.drill-menu {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: 0;
+  min-width: 18rem;
+  max-height: 22rem;
+  overflow-y: auto;
+  margin: 0.2rem 0 0;
+  padding: 0.25rem 0;
+  list-style: none;
+  background: Canvas;
+  border: 1px solid GrayText;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
+}
+
+.drill-menu li {
+  padding: 0.2rem 0.6rem;
+}
+
+.drill-option {
+  cursor: default;
+  user-select: none;
+}
+
+.drill-option a {
+  color: inherit;
+  text-decoration: none;
+  display: block;
+}
+
+.drill-option[aria-selected="true"] {
+  background: Highlight;
+  color: HighlightText;
+}
+
+.drill-menu .new-drill {
+  border-bottom: 1px solid GrayText;
+  padding-bottom: 0.35rem;
+  margin-bottom: 0.2rem;
+}
+
+.drill-menu input {
+  width: 100%;
+  box-sizing: border-box;
 }
 
 fieldset {
@@ -1100,10 +1151,6 @@ fieldset {
   margin-left: 0.3em;
 }
 
-.studio-list {
-  margin: 0 0 0.6rem;
-}
-
 .studio-list p {
   margin: 0.2rem 0;
 }
@@ -1112,12 +1159,8 @@ fieldset {
   margin: 0.8rem 0;
 }
 
-.studio-editor h2 {
-  margin-top: 0;
-}
-
-.new-drill input {
-  width: 100%;
+.studio-editor {
+  margin-top: 0.6rem;
 }
 
 /* The markers tools: the picked one pressed, and the waveform's cursor says

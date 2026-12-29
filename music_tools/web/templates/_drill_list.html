@@ -1,14 +1,40 @@
-{# The set's drills, in the studio's drills panel. A rename redraws it out of band. #}
-<div id="drill-list"{% if oob %} hx-swap-oob="true"{% endif %}>
-  {% if drills %}
-  <ul class="drill-list">
+{# The studio's drills pulldown: a button that names the selection, the delete
+   button beside it, and the menu it opens. The menu's first entry makes a new
+   drill, so a long list never hides it; then one option for each drill.
+   `static/drills.js` opens and closes it, keeps the selection (click,
+   Cmd/Ctrl-click, Shift-click), loads the editor on one drill and takes it away
+   on none or several, and turns an option into its rename box on a
+   double-click. A rename answers with this, the selection kept by the page;
+   `#drill-open` tells it which drill the editor holds. #}
+<div id="drill-list" class="drill-pulldown" data-group="{{ group.id }}"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <div class="drill-bar">
+    <button type="button" class="drill-toggle" aria-haspopup="listbox" aria-expanded="false"
+            aria-controls="drill-menu">{{ script.name if script else "no drill" }}</button>
+    <form class="delete-drills" action="/groups/{{ group.id }}/drills/delete" method="post">
+      {% if script %}<input type="hidden" name="id" value="{{ script.id }}">{% endif %}
+      <button type="submit"{% if not script %} disabled{% endif %}>delete</button>
+    </form>
+  </div>
+  <input type="hidden" id="drill-open" name="open" value="{{ script.id if script else '' }}">
+  <ul id="drill-menu" class="drill-menu" role="listbox" aria-multiselectable="true" aria-label="drills" hidden>
+    <li class="new-drill">
+      <form action="/groups/{{ group.id }}/drills" method="post">
+        <input type="text" name="name" required placeholder="new drill…" aria-label="new drill's name"
+               title="A drill plays the bars and beats you mark: mark them first with the marker tools.">
+      </form>
+    </li>
     {% for each in drills %}
-    <li><a href="/studio/{{ group.id }}?drill={{ each.id }}"
-      hx-get="/studio/{{ group.id }}?drill={{ each.id }}" hx-target="#studio-editor"
-      hx-swap="outerHTML" hx-push-url="true">{{ each.name }}</a></li>
+    <li role="option" class="drill-option" data-id="{{ each.id }}"
+        aria-selected="{{ 'true' if script and script.id == each.id else 'false' }}"
+        title="double-click to rename">
+      <a href="/studio/{{ group.id }}?drill={{ each.id }}">{{ each.name }}</a>
+      <input type="text" class="drill-rename" name="name" value="{{ each.name }}" size="20"
+             aria-label="rename {{ each.name }}" required hidden
+             hx-post="/drills/{{ each.id }}/name" hx-trigger="change" hx-include="#drill-open"
+             hx-target="#drill-list" hx-swap="outerHTML">
+    </li>
+    {% else %}
+    <li class="muted empty">No drills for this one yet.</li>
     {% endfor %}
   </ul>
-  {% else %}
-  <p class="muted">No drills for this one yet.</p>
-  {% endif %}
 </div>
