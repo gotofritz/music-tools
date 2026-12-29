@@ -177,61 +177,6 @@ def test_the_cache_lives_beside_the_database(monkeypatch, tmp_path):
 # --- extraction (step 3) ----------------------------------------------------
 
 
-@pytest.fixture
-def video(tmp_path) -> Path:
-    """A one-second mp4 with a sine track, made by the same ffmpeg under test."""
-    path = tmp_path / "lesson.mp4"
-    subprocess.run(
-        [
-            "ffmpeg", "-v", "error", "-y",
-            "-f", "lavfi", "-i", "color=c=black:s=64x64:d=1",
-            "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
-            "-shortest", "-pix_fmt", "yuv420p", str(path),
-        ],
-        check=True,
-    )  # fmt: skip
-    return path
-
-
-# @openspec playback#sound-at-a-speed-and-a-pitch#video
-def test_a_video_is_extracted_to_cached_audio_with_no_picture(video, cache):
-    from pydub.utils import mediainfo
-
-    audio = render.extract_audio(video, cache=cache)
-
-    assert audio.parent == cache
-    assert audio.suffix == ".wav"
-    info = mediainfo(str(audio))
-    assert info["codec_type"] == "audio"
-    assert abs(float(info["duration"]) - 1.0) < 0.1
-
-
-def test_extracting_twice_runs_ffmpeg_once(video, cache, monkeypatch):
-    calls = []
-    real_run = subprocess.run
-    monkeypatch.setattr(
-        render.subprocess,
-        "run",
-        lambda *args, **kwargs: calls.append(args) or real_run(*args, **kwargs),
-    )
-
-    first = render.extract_audio(video, cache=cache)
-    second = render.extract_audio(video, cache=cache)
-
-    assert first == second
-    assert len(calls) == 1
-
-
-def test_a_file_ffmpeg_cannot_read_is_a_render_error(tmp_path, cache):
-    junk = tmp_path / "junk.mp4"
-    junk.write_bytes(b"not a video")
-
-    with pytest.raises(render.RenderError, match="junk.mp4"):
-        render.extract_audio(junk, cache=cache)
-
-    assert list(cache.iterdir()) == []
-
-
 # --- pitch (step 7) ---------------------------------------------------------
 
 

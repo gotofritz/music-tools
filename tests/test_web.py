@@ -911,10 +911,10 @@ def test_attaching_from_the_card_answers_with_the_list_and_no_players(
 def test_removing_and_reordering_from_the_card_redraw_the_list(
     client, conn, songs, le_freak, loop_wav
 ):
-    first = media.attach(
-        conn, exercise_id=le_freak.id, kind="text", body="one", now=NOW
-    )
-    media.attach(conn, exercise_id=le_freak.id, kind="text", body="two", now=NOW)
+    first = media.attach(conn, exercise_id=le_freak.id, path=str(loop_wav), now=NOW)
+    click = loop_wav.with_name("click.wav")
+    click.write_bytes(loop_wav.read_bytes())
+    media.attach(conn, exercise_id=le_freak.id, path=str(click), now=NOW)
     start(client, le_freak.id)
 
     moved = client.post(
@@ -1574,36 +1574,6 @@ def loop_wav(roots):
     return path
 
 
-# @openspec media#another-site
-def test_a_url_that_is_not_youtube_is_left_as_a_link(client, conn, le_freak):
-    media.attach(
-        conn,
-        exercise_id=le_freak.id,
-        kind="youtube",
-        url="https://example.com/not-a-video",
-        now=NOW,
-    )
-    start(client, le_freak.id)
-
-    page = client.get("/").text
-
-    assert "<iframe" not in page
-    assert 'href="https://example.com/not-a-video"' in page
-
-
-def test_text_is_shown_as_text(client, conn, le_freak):
-    media.attach(
-        conn,
-        exercise_id=le_freak.id,
-        kind="text",
-        body="Bb minor pentatonic, two octaves",
-        now=NOW,
-    )
-    start(client, le_freak.id)
-
-    assert "Bb minor pentatonic, two octaves" in client.get("/").text
-
-
 def test_an_exercise_with_nothing_attached_says_so(client, le_freak):
     start(client, le_freak.id)
 
@@ -1784,28 +1754,6 @@ def test_attaching_the_same_file_twice_is_a_409_with_a_message(
     assert len(media.exercise_media(conn, exercise_id=le_freak.id)) == 1
 
 
-def test_a_youtube_url_is_attached_from_the_page(client, conn, le_freak):
-    client.post(
-        f"/exercises/{le_freak.id}/media",
-        data={"kind": "youtube", "url": "https://youtu.be/Kt2GdFbdVxo"},
-        headers=hx(),
-    )
-
-    cards = media.exercise_media(conn, exercise_id=le_freak.id)
-    assert [card.sources[0].url for card in cards] == ["https://youtu.be/Kt2GdFbdVxo"]
-
-
-def test_text_is_attached_from_the_page(client, conn, le_freak):
-    client.post(
-        f"/exercises/{le_freak.id}/media",
-        data={"kind": "text", "body": "two octaves, thumb on the E"},
-        headers=hx(),
-    )
-
-    cards = media.exercise_media(conn, exercise_id=le_freak.id)
-    assert cards[0].sources[0].body == "two octaves, thumb on the E"
-
-
 def test_a_path_outside_the_roots_is_refused_with_a_message(
     client, conn, le_freak, roots, tmp_path
 ):
@@ -1823,31 +1771,31 @@ def test_a_path_outside_the_roots_is_refused_with_a_message(
     assert media.exercise_media(conn, exercise_id=le_freak.id) == []
 
 
-def test_a_score_can_be_a_pdf(client, conn, le_freak, roots):
+def test_a_score_is_refused_with_a_message(client, conn, le_freak, roots):
     score = roots / "tune.pdf"
     score.write_bytes(b"%PDF-1.4\n")
 
     response = client.post(
         f"/exercises/{le_freak.id}/media",
-        data={"kind": "score", "path": str(score)},
+        data={"value": str(score)},
         headers=hx(),
     )
 
-    assert response.status_code == 200
-    cards = media.exercise_media(conn, exercise_id=le_freak.id)
-    assert [card.sources[0].path for card in cards] == [str(score)]
+    assert response.status_code == 400
+    assert "only sound files can be attached" in response.text
+    assert media.exercise_media(conn, exercise_id=le_freak.id) == []
 
 
 # @openspec browser-app#shown
 def test_a_refusal_comes_back_where_htmx_will_show_it(
     client, le_freak, roots, tmp_path
 ):
-    outside = tmp_path / "elsewhere.pdf"
+    outside = tmp_path / "elsewhere.wav"
     outside.write_bytes(b"")
 
     response = client.post(
         f"/exercises/{le_freak.id}/media",
-        data={"kind": "score", "path": str(outside)},
+        data={"path": str(outside)},
         headers=hx(),
     )
 
@@ -1864,12 +1812,12 @@ def test_a_refusal_comes_back_where_htmx_will_show_it(
 def test_a_refusal_without_htmx_is_a_page_rather_than_json(
     client, le_freak, roots, tmp_path
 ):
-    outside = tmp_path / "elsewhere.pdf"
+    outside = tmp_path / "elsewhere.wav"
     outside.write_bytes(b"")
 
     response = client.post(
         f"/exercises/{le_freak.id}/media",
-        data={"kind": "score", "path": str(outside)},
+        data={"path": str(outside)},
     )
 
     assert response.status_code == 400
@@ -1901,7 +1849,7 @@ def test_a_file_that_is_not_there_is_refused_with_a_message(client, le_freak, ro
 
 def test_attaching_to_an_exercise_that_is_not_there_is_404(client, roots):
     response = client.post(
-        "/exercises/404/media", data={"kind": "text", "body": "x"}, headers=hx()
+        "/exercises/404/media", data={"value": str(roots / "x.wav")}, headers=hx()
     )
 
     assert response.status_code == 404
@@ -1947,7 +1895,9 @@ def test_attachments_can_be_reordered_from_the_page(client, conn, le_freak, loop
     first = media.attach(
         conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
     )
-    media.attach(conn, exercise_id=le_freak.id, kind="text", body="notes", now=NOW)
+    click = loop_wav.with_name("click.wav")
+    click.write_bytes(loop_wav.read_bytes())
+    second = media.attach(conn, exercise_id=le_freak.id, path=str(click), now=NOW)
 
     response = client.post(
         f"/media/{first.id}/move", data={"direction": "down"}, headers=hx()
@@ -1955,7 +1905,7 @@ def test_attachments_can_be_reordered_from_the_page(client, conn, le_freak, loop
 
     assert response.status_code == 200
     cards = media.exercise_media(conn, exercise_id=le_freak.id)
-    assert [card.kind for card in cards] == ["text", "file"]
+    assert [card.sources[0].id for card in cards] == [second.id, first.id]
 
 
 def test_a_direction_nobody_knows_is_refused(client, conn, le_freak, loop_wav):
@@ -2095,12 +2045,12 @@ def test_a_module_row_lists_its_media_in_place_of_a_link(
 
 # @openspec browser-app#plain-form
 def test_attaching_without_htmx_redirects_back_to_the_module_page(
-    client, le_freak, roots
+    client, le_freak, loop_wav
 ):
     """No JavaScript: a real form, a real redirect, a working app."""
     response = client.post(
         f"/exercises/{le_freak.id}/media",
-        data={"kind": "text", "body": "two octaves"},
+        data={"value": str(loop_wav)},
         headers={"Referer": "http://testserver/catalogue"},
         follow_redirects=False,
     )
@@ -2293,31 +2243,35 @@ def test_the_audio_of_a_plain_file_is_the_file_itself(
     assert not cache.exists()
 
 
-# @openspec playback#sound-at-a-speed-and-a-pitch#video
-def test_the_audio_of_a_video_is_extracted_into_the_cache(
-    client, conn, le_freak, lesson_mp4, cache
-):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(lesson_mp4), now=NOW
+@pytest.fixture
+def stored_video(conn, le_freak, lesson_mp4):
+    """A video attached before videos were refused, as migration 011 would miss it."""
+    return repo.create_media_source(
+        conn,
+        exercise_id=le_freak.id,
+        kind="file",
+        position=0,
+        added_at=NOW,
+        path=str(lesson_mp4),
     )
 
-    response = client.get(f"/media/{source.id}/audio")
 
-    assert response.status_code == 200
-    assert response.headers["content-type"] in ("audio/x-wav", "audio/wav")
-    assert len(list(cache.glob("*.wav"))) == 1
+# @openspec playback#sound-at-a-speed-and-a-pitch#video
+@pytest.mark.parametrize("route", ["file", "audio", "audio?speed=0.5"])
+def test_media_audio_of_a_stored_video_is_refused(client, stored_video, cache, route):
+    response = client.get(f"/media/{stored_video.id}/{route}")
+
+    assert response.status_code == 404
+    assert "only sound files" in response.text
+    assert not cache.exists() or list(cache.glob("*")) == []
 
 
 # @openspec playback#waveform#video
-def test_a_video_has_peaks_too(client, conn, le_freak, lesson_mp4, cache):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(lesson_mp4), now=NOW
-    )
+def test_media_peaks_of_a_stored_video_are_refused(client, stored_video, cache):
+    response = client.get(f"/media/{stored_video.id}/peaks?buckets=10")
 
-    peaks = client.get(f"/media/{source.id}/peaks?buckets=10").json()["peaks"]
-
-    assert len(peaks) == 10
-    assert max(high for _, high in peaks) > 0.1  # the sine, not silence
+    assert response.status_code == 404
+    assert "only sound files" in response.text
 
 
 def test_a_pitch_shifted_audio_is_a_render_in_the_cache(
@@ -2345,13 +2299,15 @@ def test_a_shift_beyond_an_octave_is_refused(client, conn, le_freak, loop_wav, c
 
 # @openspec playback#range
 def test_audio_answers_ranges_like_the_file_route(
-    client, conn, le_freak, lesson_mp4, cache
+    client, conn, le_freak, loop_wav, cache
 ):
     source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(lesson_mp4), now=NOW
+        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
     )
 
-    response = client.get(f"/media/{source.id}/audio", headers={"Range": "bytes=0-9"})
+    response = client.get(
+        f"/media/{source.id}/audio?semitones=3", headers={"Range": "bytes=0-9"}
+    )
 
     assert response.status_code == 206
 
@@ -2370,16 +2326,16 @@ def test_audio_of_a_file_that_has_gone_is_409(client, conn, le_freak, loop_wav, 
 def test_a_file_ffmpeg_cannot_read_is_a_409_naming_it(
     client, conn, le_freak, roots, cache
 ):
-    junk = roots / "junk.mp4"
-    junk.write_bytes(b"not a video")
+    junk = roots / "junk.wav"
+    junk.write_bytes(b"not a sound")
     source = media.attach(
         conn, exercise_id=le_freak.id, kind="file", path=str(junk), now=NOW
     )
 
-    response = client.get(f"/media/{source.id}/audio")
+    response = client.get(f"/media/{source.id}/audio?speed=0.5")
 
     assert response.status_code == 409
-    assert "junk.mp4" in response.text
+    assert "junk.wav" in response.text
 
 
 # --- speed as a render, and the ladder ---------------------
@@ -2648,11 +2604,11 @@ def test_an_unlabelled_file_reads_as_its_name_on_the_row(
 
 # @openspec catalogue#media-on-the-card#added
 def test_attaching_and_removing_from_the_row_redraw_the_row_list(
-    client, conn, le_freak, roots
+    client, conn, le_freak, loop_wav
 ):
     added = client.post(
         f"/exercises/{le_freak.id}/media",
-        data={"kind": "text", "body": "two octaves"},
+        data={"value": str(loop_wav), "label": "two octaves"},
         headers=row_target(le_freak.id),
     )
     source = repo.media_sources_for_exercise(conn, exercise_id=le_freak.id)[0]
@@ -2735,23 +2691,17 @@ def test_an_end_moved_past_midnight_lands_on_the_next_date(client, conn, sample_
 
 
 # @openspec catalogue#media-on-the-card#added
-@pytest.mark.parametrize(
-    ("typed", "kind"),
-    [
-        ("https://youtu.be/Kt2GdFbdVxo", "youtube"),
-        ("two octaves", "text"),
-    ],
-)
-def test_attaching_from_one_box_works_out_the_kind(client, conn, le_freak, typed, kind):
+@pytest.mark.parametrize("typed", ["https://youtu.be/Kt2GdFbdVxo", "two octaves"])
+def test_attach_a_link_or_a_note_in_the_box_is_refused(client, conn, le_freak, typed):
     response = client.post(
         f"/exercises/{le_freak.id}/media",
         data={"value": typed, "label": "it"},
         headers=row_target(le_freak.id),
     )
 
-    assert response.status_code == 200
-    (source,) = repo.media_sources_for_exercise(conn, exercise_id=le_freak.id)
-    assert (source.kind, source.label) == (kind, "it")
+    assert response.status_code == 400
+    assert "only sound files can be attached" in response.text
+    assert repo.media_sources_for_exercise(conn, exercise_id=le_freak.id) == []
 
 
 def test_a_path_in_the_one_box_is_a_file(client, conn, le_freak, loop_wav):
@@ -2782,13 +2732,9 @@ def test_the_row_list_is_a_framed_list_of_labels_with_edit_and_delete(
     media.attach(
         conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
     )
-    media.attach(
-        conn,
-        exercise_id=le_freak.id,
-        kind="youtube",
-        url="https://youtu.be/Kt2GdFbdVxo",
-        now=NOW,
-    )
+    click = loop_wav.with_name("click.wav")
+    click.write_bytes(loop_wav.read_bytes())
+    media.attach(conn, exercise_id=le_freak.id, path=str(click), now=NOW)
 
     row = client.get(
         f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}"
@@ -2799,7 +2745,7 @@ def test_the_row_list_is_a_framed_list_of_labels_with_edit_and_delete(
     assert "<ul" not in row and "<details" not in row
     assert row.count('class="edit"') == 2
     assert row.count('class="remove"') == 2
-    assert 'title="file"' in row and 'title="youtube"' in row
+    assert ">♪<" in row
     assert ">loop.wav<" in row
     assert row.count(f'data-opens="media-add-{le_freak.id}"') == 1
 
@@ -2985,3 +2931,21 @@ def test_the_redo_button_names_the_undone_step(client, conn, le_freak):
     response = client.post("/redo", headers={"HX-Request": "true"})
     assert response.headers["HX-Refresh"] == "true"
     assert "undo: done le freak" in client.get("/undo").text
+
+
+# @openspec catalogue#media-on-the-card#added
+def test_the_add_box_asks_for_a_sound_file_only(client, conn, le_freak, loop_wav):
+    media.attach(conn, exercise_id=le_freak.id, path=str(loop_wav), now=NOW)
+    start(client, le_freak.id)
+
+    pages = (
+        client.get("/").text,
+        client.get(
+            f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}"
+        ).text,
+    )
+
+    for page in pages:
+        assert "sound file" in page
+        for retired in ("YouTube", "a score", "a video", "a note", "📄", "¶", "▶"):
+            assert retired not in page

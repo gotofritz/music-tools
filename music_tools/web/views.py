@@ -245,9 +245,7 @@ def catalogue_context(
 def card_context(conn: sqlite3.Connection, exercise: Exercise) -> dict[str, Any]:
     """What an exercise's card shows beside its fields: media, studio, targets."""
     cards = media.exercise_media(conn, exercise_id=exercise.id)
-    studio = next(
-        (card.group for card in cards if card.kind == "file" and card.group), None
-    )
+    studio = next((card.group for card in cards if card.group), None)
     return {
         "cards": cards,
         "studio": studio,

@@ -1,6 +1,6 @@
 """The render cache: derived audio, keyed by what it was derived from.
 
-Extractions, speed renders, pitch renders and rendered drills are pure
+Speed renders, pitch renders and rendered drills are pure
 functions of (file, parameters). So a cached file is named by a hash of both,
 lives under the app data directory, and may be deleted at any time — the next
 request regenerates it. Nothing in the database points at it, which is what
@@ -137,25 +137,6 @@ def run_ffmpeg(*args: str | Path) -> None:
         raise RenderError(lines[-1] if lines else "ffmpeg failed") from None
     except FileNotFoundError:
         raise RenderError("ffmpeg is not installed") from None
-
-
-def extract_audio(source: Path, /, *, cache: Path) -> Path:
-    """The audio track of a video, as a cached wav. The picture is dropped.
-
-    Audio only, even when the file is a video: the sound is the practice
-    material. The same call serves an audio file unchanged in meaning, so
-    callers need not ask what they were handed.
-    """
-
-    def produce(source: Path, out: Path) -> None:
-        try:
-            run_ffmpeg("-i", source, "-vn", out)
-        except RenderError as failed:
-            raise RenderError(f"{source}: {failed}") from None
-
-    return render_or_hit(
-        source, cache=cache, suffix=".wav", produce=produce, op="extract"
-    )
 
 
 #: A shift beyond an octave either way is not a practice aid, and the fallback
@@ -305,14 +286,6 @@ def prerender(
                 break
 
 
-#: What ffmpeg is handed that carries a picture the app never shows.
-VIDEO_SUFFIXES = (".mp4", ".m4v", ".mov", ".mkv", ".webm", ".avi")
-
-
-def is_video(path: Path) -> bool:
-    return path.suffix.lower() in VIDEO_SUFFIXES
-
-
 def playable_audio(
     source: Path,
     /,
@@ -325,11 +298,11 @@ def playable_audio(
     """What the player should be given for `source`: audio, at this speed and pitch.
 
     A plain audio file at full speed and no shift is the file itself — no
-    render, no cache entry. A video goes through extraction first, and the
-    render is applied to whatever that returns.
+    render, no cache entry.
     """
-    audio = extract_audio(source, cache=cache) if is_video(source) else source
-    return render_audio(audio, speed=speed, semitones=semitones, mono=mono, cache=cache)
+    return render_audio(
+        source, speed=speed, semitones=semitones, mono=mono, cache=cache
+    )
 
 
 def duration_seconds(path: Path, /) -> float:

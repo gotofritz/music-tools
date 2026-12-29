@@ -1,10 +1,10 @@
 """The material an exercise is practised from.
 
 An exercise used to be a name and a schedule; the tune itself lived in
-Transcribe!, in a folder of scores, on YouTube. Here it is attached: a local
-audio or video file, a YouTube URL, a score, plain text — or several
-at once, since one tune can be audio downloaded from a URL with the score kept
-in a file beside it.
+Transcribe! and in a folder of files. Here it is attached: sound files, one or
+several, and several of them make a track set. Videos, YouTube links, scores
+and notes were attachments once, and went because nobody used them; migration
+011 deleted what was left of them.
 
 This module is to media what `domain/catalogue.py` is to the catalogue: the
 decisions live here and the SQL lives in `db/repository.py`. Three of them are
@@ -26,11 +26,9 @@ load-bearing.
 """
 
 import os
-import re
 import sqlite3
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
 
 from pydantic import BaseModel
 
@@ -39,13 +37,17 @@ from music_tools.db.connection import default_db_path
 from music_tools.domain import undo
 from music_tools.domain.models import MediaGroup, MediaSource
 
-#: What an attachment can be. `file` is audio or video and is the only kind
-#: that plays, which is why it is the only one with a group. A `score` is
-#: whatever opens as one — a MuseScore file, a PDF — and nothing reads it.
-KINDS = ("file", "youtube", "score", "text")
+#: What an attachment can be: a sound file. The `kind` column is older than
+#: that, from when videos, links, scores and notes could be attached too.
+KINDS = ("file",)
 
-#: The kinds that name something on disk.
-PATH_KINDS = ("file", "score")
+#: What a typed path ends in when it is something other than sound: a score,
+#: or a video. Both were attachments once, and are refused now.
+SCORE_SUFFIXES = (".pdf", ".mscz")
+VIDEO_SUFFIXES = (".mp4", ".m4v", ".mov", ".mkv", ".webm", ".avi")
+
+#: What the add box says to anything else.
+ONLY_SOUND = "only sound files can be attached"
 
 #: Where a path is allowed to point unless the environment says otherwise: the
 #: player's own home directory, and wherever the database lives. It started as
@@ -107,7 +109,7 @@ class UnreadableAudio(BadMedia):
 
 
 class MediaCard(BaseModel):
-    """One thing on the page: a track set, or a single non-playing source.
+    """One thing on the page: a track set, of one sound file or several.
 
     A set of one and a set of eight are one card either way — that is what the
     group is for. `sources` is never empty.
@@ -136,48 +138,16 @@ class MediaCard(BaseModel):
         return self.group.position if self.group else self.sources[0].position
 
 
-#: What a typed path ends in when it is a score rather than something to hear.
-SCORE_SUFFIXES = (".pdf", ".mscz")
+def is_sound_path(typed: str) -> bool:
+    """Whether a typed value can be a sound file: a path, and not a score or video.
 
-
-def classify(value: str) -> str:
-    """The kind of thing one typed box holds, so the form needs only the one.
-
-    A link is YouTube (the only link there is), a path — absolute or from
-    home, quoted or not — is a score by its suffix and a file otherwise, and
-    anything else is a note.
+    A path is absolute or from home, quoted or not. Nothing is read: a file that
+    turns out not to be sound fails where it always did, when it is played.
     """
-    typed = value.strip().strip("'\"")
-    if typed.startswith(("http://", "https://")):
-        return "youtube"
-    if typed.startswith(("/", "~")):
-        return "score" if typed.lower().endswith(SCORE_SUFFIXES) else "file"
-    return "text"
-
-
-def youtube_embed(url: str | None) -> str | None:
-    """The embed URL for a YouTube link, or `None` if it is not one.
-
-    Downloading is another app's job, so a YouTube attachment is a URL
-    rendered as the embedded player. Anything this cannot read is shown as a
-    plain link instead — which is also what the page falls back to with the
-    network off.
-    """
-    if not url:
-        return None
-    parts = urlsplit(url)
-    host = parts.netloc.lower().removeprefix("www.")
-    video = ""
-    if host in ("youtube.com", "m.youtube.com", "youtube-nocookie.com"):
-        if parts.path == "/watch":
-            video = parse_qs(parts.query).get("v", [""])[0]
-        elif parts.path.startswith(("/embed/", "/shorts/", "/live/")):
-            video = parts.path.split("/")[2]
-    elif host == "youtu.be":
-        video = parts.path.lstrip("/")
-    if not re.fullmatch(r"[\w-]{6,20}", video):
-        return None
-    return f"https://www.youtube.com/embed/{video}"
+    path = unquote_path(typed)
+    return path.startswith(("/", "~")) and not path.lower().endswith(
+        SCORE_SUFFIXES + VIDEO_SUFFIXES
+    )
 
 
 def media_roots() -> tuple[Path, ...]:
@@ -235,68 +205,43 @@ def attach(
     conn: sqlite3.Connection,
     *,
     exercise_id: int,
-    kind: str,
+    path: str | None,
     now: datetime,
-    path: str | None = None,
-    url: str | None = None,
-    body: str | None = None,
+    kind: str = "file",
     label: str | None = None,
     group_id: int | None = None,
     roots: tuple[Path, ...] | None = None,
 ) -> MediaSource:
-    """Attach one thing to an exercise, and say what it is.
+    """Attach a sound file to an exercise.
 
-    A `file` with no `group_id` gets a group of its own; passing one adds a
-    track to that set, which is checked by `add_to_set`. Nothing else may
-    carry a group: a YouTube embed cannot be sample-locked to anything, and
-    text has no timeline.
+    With no `group_id` it gets a group of its own; passing one adds a track to
+    that set, which is checked by `add_to_set`.
     """
     if kind not in KINDS:
-        raise BadMedia(f"no such kind of media: {kind}")
+        raise BadMedia(ONLY_SOUND)
+    if not path:
+        raise BadMedia("a sound file needs a path")
+    if not is_sound_path(path):
+        raise BadMedia(ONLY_SOUND)
     if repo.get_exercise(conn, exercise_id) is None:
         raise NotFound(exercise_id)
 
-    given = {"path": path, "url": url, "body": body}
-    wanted = {"file": "path", "score": "path", "youtube": "url", "text": "body"}[kind]
-    for name, value in given.items():
-        if name != wanted and value:
-            raise BadMedia(f"a {kind} attachment has no {name}")
-    if not given[wanted]:
-        raise BadMedia(f"a {kind} attachment needs a {wanted}")
-    if group_id is not None and kind != "file":
-        raise BadMedia(f"a {kind} attachment cannot be part of a track set")
+    resolved = resolve_within_roots(path, roots=roots)
+    if not resolved.is_file():
+        raise MissingFile(f"there is nothing at {resolved}")
+    path = str(resolved)
+    if any(
+        source.path == path
+        for source in repo.media_sources_for_exercise(conn, exercise_id=exercise_id)
+    ):
+        raise DuplicateMedia(f"{resolved.name} is already attached to this one")
 
-    if kind in PATH_KINDS:
-        assert path is not None  # the check above; this is for the type checker
-        resolved = resolve_within_roots(path, roots=roots)
-        if not resolved.is_file():
-            raise MissingFile(f"there is nothing at {resolved}")
-        path = str(resolved)
-        if any(
-            source.path == path
-            for source in repo.media_sources_for_exercise(conn, exercise_id=exercise_id)
-        ):
-            raise DuplicateMedia(f"{resolved.name} is already attached to this one")
-
-    if kind == "file" and group_id is not None:
+    if group_id is not None:
         return add_to_set(
-            conn, group_id=group_id, path=str(path), label=label, now=now, roots=roots
+            conn, group_id=group_id, path=path, label=label, now=now, roots=roots
         )
 
-    what = label or (Path(path).name if path else url) or kind
-    with undo.step(conn, label=f"attach {what}", now=now):
-        if kind != "file":
-            return repo.create_media_source(
-                conn,
-                exercise_id=exercise_id,
-                kind=kind,
-                position=repo.next_media_position(conn, exercise_id=exercise_id),
-                added_at=now,
-                path=path,
-                url=url,
-                body=body,
-                label=label,
-            )
+    with undo.step(conn, label=f"attach {label or resolved.name}", now=now):
         group = repo.create_media_group(
             conn,
             exercise_id=exercise_id,
@@ -307,7 +252,7 @@ def attach(
             conn,
             exercise_id=exercise_id,
             group_id=group.id,
-            kind=kind,
+            kind="file",
             position=0,
             added_at=now,
             path=path,
@@ -437,35 +382,22 @@ def replace(
     *,
     source_id: int,
     now: datetime,
-    path: str | None = None,
-    url: str | None = None,
-    body: str | None = None,
+    path: str | None,
     roots: tuple[Path, ...] | None = None,
 ) -> MediaSource:
-    """Point an attachment at something else, keeping its place and its name.
+    """Point a track at another sound file, keeping its place and its name.
 
-    The new value is the one its kind carries — a path for a file or a score,
-    a URL for YouTube, the text for text — and is held to the same rules as an
-    attach: inside the roots, there on disk, not already on this exercise, and
-    for a member of a set, as long as the others. The label, the mix and the
-    position stay, so a re-exported stem drops into the set it was in.
+    The new path is held to the same rules as an attach: a sound file, inside
+    the roots, there on disk, not already on this exercise, and for a member of
+    a set, as long as the others. The label, the mix and the position stay, so a
+    re-exported stem drops into the set it was in.
     """
     source = _source(conn, source_id)
-    wanted = {"file": "path", "score": "path", "youtube": "url", "text": "body"}[
-        source.kind
-    ]
-    given = {"path": path, "url": url, "body": body}
-    for name, value in given.items():
-        if name != wanted and value:
-            raise BadMedia(f"a {source.kind} attachment has no {name}")
-    if not given[wanted]:
-        raise BadMedia(f"a {source.kind} attachment needs a {wanted}")
+    if not path:
+        raise BadMedia("a sound file needs a path")
+    if not is_sound_path(path):
+        raise BadMedia(ONLY_SOUND)
 
-    if source.kind not in PATH_KINDS:
-        with undo.step(conn, label=f"replace {called(source)}", now=now):
-            return repo.update_media_source(conn, source.id, **{wanted: given[wanted]})
-
-    assert path is not None  # the check above; this is for the type checker
     resolved = resolve_within_roots(path, roots=roots)
     if not resolved.is_file():
         raise MissingFile(f"there is nothing at {resolved}")
@@ -504,29 +436,10 @@ def edit(
     name as it was.
     """
     source = _source(conn, source_id)
-    current = source.path or source.url or source.body
     with undo.step(conn, label=f"edit {called(source)}", now=now):
-        if value and value != current:
-            path, url, body = columns(source.kind, value)
-            replace(
-                conn,
-                source_id=source.id,
-                now=now,
-                path=path,
-                url=url,
-                body=body,
-                roots=roots,
-            )
+        if value and value != source.path:
+            replace(conn, source_id=source.id, now=now, path=value, roots=roots)
         return repo.update_media_source(conn, source.id, label=label or None)
-
-
-def columns(kind: str, value: str) -> tuple[str | None, str | None, str | None]:
-    """One typed value as the (path, url, body) its kind carries it in."""
-    if kind in PATH_KINDS:
-        return value, None, None
-    if kind == "youtube":
-        return None, value, None
-    return None, None, value
 
 
 def probe_duration(path: Path) -> float:
@@ -600,9 +513,7 @@ def called(source: MediaSource) -> str:
     """What the undo button calls an attachment: its label, or its file's name."""
     if source.label:
         return source.label
-    if source.path:
-        return Path(source.path).name
-    return source.url or source.kind
+    return Path(source.path).name if source.path else source.kind
 
 
 def _place(conn: sqlite3.Connection, card: MediaCard, *, position: int) -> None:
