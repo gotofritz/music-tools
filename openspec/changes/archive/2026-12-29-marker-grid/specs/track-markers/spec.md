@@ -34,6 +34,6 @@ Laying a grid again SHALL first remove the markers the grid laid that nobody has
 - **WHEN** a grid bar is moved and the grid is laid again
 - **THEN** the moved bar stays where it was put
 
-#### Scenario: Cleared
+#### Scenario: Grid cleared
 - **WHEN** the grid is cleared
 - **THEN** only the hand-placed and edited markers are left, and undo brings the grid back

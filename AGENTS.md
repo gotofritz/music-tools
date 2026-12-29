@@ -39,6 +39,7 @@ music_tools/
   domain/drills.py       stored drills; drill_render.py mixes a Timeline into a wav
   domain/markers.py      a track set's markers; marker_names.py, pure, what they are called
                          and what a change renamed; every marker write notes that on drills
+  domain/marker_grid.py  pure: the bars, beats and phrases a grid lays from two bars
   domain/loops.py        a set's loops: two of its markers, named and timed from them
   db/repository.py       SQL in, models out
   db/migrations/         numbered .sql, applied in order

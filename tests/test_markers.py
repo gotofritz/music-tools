@@ -609,9 +609,17 @@ def picks(conn, stems) -> list[int]:
     ]
 
 
-def lay(conn, stems, ids, **meter):
-    settings = {"bars": 1, "beats": 4, "offbeats": False, "phrase_every": 2} | meter
-    return markers.lay_grid(conn, group_id=stems, marker_ids=ids, now=NOW, **settings)
+def lay(conn, stems, ids, *, bars=1, beats=4, offbeats=False, phrase_every=2):
+    return markers.lay_grid(
+        conn,
+        group_id=stems,
+        marker_ids=ids,
+        bars=bars,
+        beats=beats,
+        offbeats=offbeats,
+        phrase_every=phrase_every,
+        now=NOW,
+    )
 
 
 def kinds_at(conn, stems) -> dict[int, str]:
@@ -688,7 +696,7 @@ def test_an_edited_grid_marker_is_the_players(conn, stems):
     assert kept[2500].laid
 
 
-# @openspec track-markers#cleared
+# @openspec track-markers#grid-cleared
 def test_clearing_the_grid_leaves_the_players_markers(conn, stems):
     ids = picks(conn, stems)
     lay(conn, stems, ids)

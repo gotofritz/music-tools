@@ -17,4 +17,4 @@ Tests first in each: a failing test, then the code. Each test names its scenario
 
 ## 3. Done
 
-- [ ] 3.1 Check by hand: lay from M1 and M2, lay again after moving a grid bar, clear, undo
+- [x] 3.1 Check by hand: lay from M1 and M2, lay again after moving a grid bar, clear, undo
