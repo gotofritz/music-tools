@@ -254,12 +254,14 @@ def test_running_card_is_under_the_finder_and_plays_nothing(
 
 
 # @openspec today-page#media-edited
-def test_running_card_media_list_redraws_without_players(client, conn, le_freak):
+def test_running_card_media_list_redraws_without_players(
+    client, conn, le_freak, loop_wav
+):
     picked(client, le_freak)
 
     answer = client.post(
         f"/exercises/{le_freak.id}/media",
-        data={"value": "two octaves"},
+        data={"value": str(loop_wav)},
         headers=hx(**{"HX-Target": "now-media-list"}),
     )
 

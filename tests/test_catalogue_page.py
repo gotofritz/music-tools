@@ -637,11 +637,11 @@ def test_catalogue_the_card_lists_media_without_playing_them(
 
 # @openspec catalogue#media-on-the-card#added
 def test_catalogue_media_added_on_the_card_redraw_its_list(
-    client, conn, songs, le_freak
+    client, conn, songs, le_freak, loop_wav
 ):
     answer = client.post(
         f"/exercises/{le_freak.id}/media",
-        data={"value": "https://www.youtube.com/watch?v=abcdefghijk"},
+        data={"value": str(loop_wav)},
         headers=hx(**{"HX-Target": f"row-media-{le_freak.id}"}),
     )
 
@@ -649,7 +649,9 @@ def test_catalogue_media_added_on_the_card_redraw_its_list(
         answer.text.startswith('<div class="row-media"')
         or 'class="row-media"' in answer.text
     )
-    assert media.exercise_media(conn, exercise_id=le_freak.id)[0].kind == "youtube"
+    assert media.exercise_media(conn, exercise_id=le_freak.id)[0].sources[
+        0
+    ].path == str(loop_wav)
 
 
 # @openspec catalogue#media-on-the-card#removed

@@ -2,8 +2,8 @@
 
 ## 1. Domain: sound files only
 
-- [ ] 1.1 Write failing tests for `media#kinds-of-attachment` and `media#one-box-for-a-sound-file` (a link, a sentence, a `.pdf` and a `.mp4` refused with "only sound files"; a `.wav` attached), then make `attach` and `replace` refuse them; verify with `make test ARGS="tests/test_media.py"`
-- [ ] 1.2 Remove `classify`, `SCORE_SUFFIXES`, `PATH_KINDS`, `columns`' other kinds and `youtube_embed`, set `KINDS = ("file",)`, move `VIDEO_SUFFIXES` into `media.py`, and delete the tests of the removed behaviour (`media#one-box-for-every-kind`, `media#youtube-links`); verify `make test` passes
+- [x] 1.1 Write failing tests for `media#kinds-of-attachment` and `media#one-box-for-a-sound-file` (a link, a sentence, a `.pdf` and a `.mp4` refused with "only sound files"; a `.wav` attached), then make `attach` and `replace` refuse them; verify with `make test ARGS="tests/test_media.py"`
+- [x] 1.2 Remove `classify`, `SCORE_SUFFIXES`, `PATH_KINDS`, `columns`' other kinds and `youtube_embed`, set `KINDS = ("file",)`, move `VIDEO_SUFFIXES` into `media.py`, and delete the tests of the removed behaviour (`media#one-box-for-every-kind`, `media#youtube-links`); verify `make test` passes
 
 ## 2. Migration
 
