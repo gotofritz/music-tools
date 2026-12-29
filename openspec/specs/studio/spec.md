@@ -135,7 +135,7 @@ When zoomed in, the wheel or a sideways swipe over the lanes SHALL move the view
 - **THEN** the player has an overview strip over the time axis, as wide as it
 
 ### Requirement: The drills box
-The drills box SHALL be one fieldset holding a pulldown of the set's drills, a delete button beside it, and the script editor under them. The pulldown SHALL open on a click and stay open until its button is pressed again or Esc is. Its first entry, above the drills, SHALL make a new drill from a name, which is then selected.
+The drills box SHALL be one fieldset holding a pulldown of the set's drills, a delete button beside it, and the script editor under them. The pulldown SHALL open on a click and stay open until its button is pressed again, Esc is, or the page is clicked anywhere outside it. Its first entry, above the drills, SHALL make a new drill from a name, which is then selected.
 
 #### Scenario: One box
 - **WHEN** the studio is opened with a drill named

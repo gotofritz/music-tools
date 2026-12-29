@@ -377,8 +377,8 @@ Without JavaScript a set is a stack of separate players, not in sync.
 ## Drills, written as scripts
 
 A set's drills are in the pulldown at the top of the studio's **drills** box.
-Click its button to open it; it stays open until you click the button again or
-press Esc. In it:
+Click its button to open it; it stays open until you click the button again,
+press Esc, or click anywhere else on the page. In it:
 
 - **Click** a drill to select it alone: its script opens in the editor under
   the pulldown, without leaving the page, and the address names it.

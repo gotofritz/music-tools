@@ -2,7 +2,8 @@
 // its selection, and follow the selection with the editor. HTMX does the
 // requests; this only decides which.
 //
-// The menu opens on its button and stays open until the button again, or Esc.
+// The menu opens on its button and stays open until the button again, Esc,
+// or a click anywhere else on the page.
 // A click selects one drill, Cmd-click (Ctrl-click off a Mac) adds or removes
 // one, Shift-click selects the run from the last one clicked. On one drill the
 // editor loads it and the address names it; on none or several the editor goes.
@@ -130,7 +131,11 @@
 
   document.addEventListener("click", function (event) {
     var list = box();
-    if (!list || !list.contains(event.target)) return;
+    if (!list) return;
+    if (!list.contains(event.target)) {
+      if (isOpen()) setOpen(false); // a click anywhere else closes it
+      return;
+    }
     if (event.target.closest(".drill-toggle")) {
       setOpen(!isOpen());
       return;

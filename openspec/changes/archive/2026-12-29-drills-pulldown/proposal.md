@@ -8,8 +8,8 @@ way to act on more than one drill at a time.
 
 - **One drills box** on the right, in a rounded fieldset like the others: a pulldown of the
   set's drills and a **delete** button on one row, and the script editor under them.
-- **The pulldown** opens on a click and stays open until it is closed (its button again, or
-  Esc). Its entries select as a list does on a Mac: a click selects one, Cmd-click adds or
+- **The pulldown** opens on a click and stays open until it is closed (its button again, Esc,
+  or a click anywhere else). Its entries select as a list does on a Mac: a click selects one, Cmd-click adds or
   removes one, Shift-click a run. Closed, its button names the selection: the drill's name,
   "2 drills", or "no drill".
 - **One drill selected** shows its script in the editor, as opening one does today, and the
