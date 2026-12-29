@@ -47,7 +47,7 @@
       one.setAttribute("aria-selected", selected[one.dataset.id] ? "true" : "false");
     });
     list.querySelector(".drill-toggle").textContent =
-      chosen.length === 1 ? chosen[0].querySelector("a").textContent
+      chosen.length === 1 ? chosen[0].querySelector(".drill-rename").defaultValue
         : chosen.length ? chosen.length + " drills" : "no drill";
     var form = list.querySelector(".delete-drills");
     form.querySelectorAll('input[name="id"]').forEach(function (one) { one.remove(); });

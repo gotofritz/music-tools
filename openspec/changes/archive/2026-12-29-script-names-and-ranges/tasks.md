@@ -18,5 +18,5 @@ Tests first in each: a failing test, then the code. Each test names its scenario
 
 ## 3. Done
 
-- [ ] 3.1 User guide: every `BAR` example, names, `..`, the note; AGENTS.md if a boundary moved
-- [ ] 3.2 Check by hand: a script with `M`, `B`, `O` and `..` rendering, a tap that renumbers and the note it leaves, dismiss and undo
+- [x] 3.1 User guide: every `BAR` example, names, `..`, the note; AGENTS.md if a boundary moved
+- [x] 3.2 Check by hand: a script with `M`, `B`, `O` and `..` rendering, a tap that renumbers and the note it leaves, dismiss and undo
