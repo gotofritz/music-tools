@@ -76,12 +76,17 @@ def add_span(
 def add_loops(
     group_id: int,
     id: list[int] = Form([]),  # noqa: A002 - the form field's name
+    start: bool = Form(False),
+    end: bool = Form(False),
     conn: sqlite3.Connection = Depends(get_conn),
     now: datetime = Depends(get_now),
 ) -> HTMLResponse:
-    """A loop for each adjacent pair of the markers selected in the markers list."""
+    """A loop for each adjacent pair of the markers selected in the markers list,
+    START and END among them."""
     with _reporting():
-        loops.create_run(conn, group_id=group_id, marker_ids=id, now=now)
+        loops.create_run(
+            conn, group_id=group_id, marker_ids=id, start=start, end=end, now=now
+        )
         return _list(conn, group_id)
 
 

@@ -164,6 +164,22 @@ def test_loops_are_made_from_the_selected_markers(client, conn, stems, bars):
     assert names(conn, stems) == ["M1 – M2", "M2 – M3"]
 
 
+# @openspec studio#from-start-in-the-list
+def test_start_and_end_are_picked_for_loops_like_markers(client, conn, stems, bars):
+    page = client.get(f"/studio/{stems}").text
+    assert 'class="marker-end" data-end="start"' in page
+    assert 'class="marker-end" data-end="end"' in page
+
+    answer = client.post(
+        f"/studio/{stems}/loops/run",
+        data={"id": [bars[1]], "start": "true"},
+        headers=HTMX,
+    )
+
+    assert answer.status_code == 200
+    assert names(conn, stems) == ["START – M2"]
+
+
 # @openspec studio#merged-in-the-list
 def test_selected_loops_are_merged(client, conn, stems, bars):
     one = loops.create(conn, group_id=stems, start=bars[0], end=bars[1], now=NOW)

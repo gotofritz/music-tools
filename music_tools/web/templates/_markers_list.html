@@ -15,7 +15,7 @@
   <table>
     <tbody>
     {% macro end(name, at_ms) %}
-    <tr class="marker-end" data-at-ms="{{ at_ms }}" title="the {{ name | lower }} of the tune">
+    <tr class="marker-end" data-end="{{ name | lower }}" data-at-ms="{{ at_ms }}" title="the {{ name | lower }} of the tune">
       <td class="name">{{ name }}</td>
       <td class="time">{{ time_text(at_ms) }}</td>
       <td class="muted kind" title="double-click to move the playhead here"></td>

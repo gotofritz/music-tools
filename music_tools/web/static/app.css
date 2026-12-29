@@ -1239,12 +1239,14 @@ fieldset {
   margin: 0;
 }
 
-.marker-row {
+.marker-row,
+.marker-end {
   cursor: default;
   user-select: none;
 }
 
-.marker-row.selected {
+.marker-row.selected,
+.marker-end.selected {
   background: rgba(91, 122, 153, 0.18);
 }
 

@@ -339,6 +339,8 @@ There are three ways to make one, and each is one step to undo:
   refused, and says so.
 - **From the markers list.** Select markers (shift-click a run) and press
   **create loops**, in the toolbar above the list: you get a loop between each two that are next to each other.
+  START and END, the list's first and last rows, can be selected too, for a loop
+  from the top of the tune or to its end.
   Pairs that have a loop already are skipped.
 - **From a stretch you drag.** A drag across the waveform loops the player over
   it, as before; **save as loop**, in **controls**, keeps it. Hold **Option**

@@ -210,6 +210,15 @@ def test_loops_are_made_from_each_adjacent_pair_of_a_run(conn, stems, bars):
     assert shown(conn, stems) == []
 
 
+# @openspec loops#a-run-from-the-start
+def test_a_run_may_take_start_and_end_as_its_ends(conn, stems, bars):
+    loops.create_run(
+        conn, group_id=stems, marker_ids=[bars[2]], start=True, end=True, now=NOW
+    )
+
+    assert [name for name, _, _ in shown(conn, stems)] == ["START – M3", "M3 – END"]
+
+
 def test_a_run_skips_pairs_that_have_a_loop_and_needs_two(conn, stems, bars):
     loops.create(conn, group_id=stems, start=bars[0], end=bars[1], now=NOW)
 
