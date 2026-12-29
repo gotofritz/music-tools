@@ -99,7 +99,7 @@ def media_audio(
 ) -> FileResponse:
     """What the player plays: the file's audio, at `speed` and `semitones`.
 
-    A video is extracted, and speed, pitch and a `mono` downmix (what a member
+    Speed, pitch and a `mono` downmix (what a member
     of a set is played as) are one render, all through the cache; a plain
     audio file at full speed, no shift and stereo is served as it sits. Ranges
     come with `FileResponse`, from the cache as from the roots.

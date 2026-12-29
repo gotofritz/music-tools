@@ -11,7 +11,7 @@
 
 ## 3. Playback: no video
 
-- [ ] 3.1 Rewrite the `playback#waveform#video` and `playback#sound-at-a-speed-and-a-pitch#video` tests so a stored row with a video's path is refused for peaks and sound, failing first; then make the playable-path check refuse it and remove `extract_audio` and the extraction before a render in `domain/render.py`; verify `make test` passes
+- [x] 3.1 Rewrite the `playback#waveform#video` and `playback#sound-at-a-speed-and-a-pitch#video` tests so a stored row with a video's path is refused for peaks and sound, failing first; then make the playable-path check refuse it and remove `extract_audio` and the extraction before a render in `domain/render.py`; verify `make test` passes
 
 ## 4. Pages and docs
 
