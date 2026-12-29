@@ -92,3 +92,47 @@ def test_a_file_that_cannot_be_decoded_is_a_render_error(tmp_path, cache):
 
     with pytest.raises(render.RenderError, match="junk.mp3"):
         waveform.peaks(junk, buckets=4, cache=cache)
+
+
+# Peaks of a part
+
+
+# @openspec playback#a-part
+def test_a_part_is_sliced_over_that_part_alone(tmp_path, cache):
+    # 8000 frames a second: a quiet first half second, then a loud one.
+    path = wav(tmp_path / "a.wav", [10] * 4000 + [-20000, 20000] * 2000)
+
+    result = waveform.peaks(path, buckets=4, cache=cache, start=0.5, end=1.0)
+
+    assert len(result) == 4
+    assert all(high == pytest.approx(20000 / 32768) for _, high in result)
+
+
+def test_each_part_is_its_own_cache_entry(tmp_path, cache):
+    path = wav(tmp_path / "a.wav", [0, 1000, -1000, 0] * 2000)
+
+    whole = waveform.peaks(path, buckets=4, cache=cache)
+    waveform.peaks(path, buckets=4, cache=cache, start=0.0, end=0.5)
+    waveform.peaks(path, buckets=4, cache=cache, start=0.5, end=1.0)
+
+    assert len(list(cache.glob("*.json"))) == 3
+    assert waveform.peaks(path, buckets=4, cache=cache) == whole
+
+
+# @openspec playback#part-refused
+@pytest.mark.parametrize(
+    ("start", "end"), [(0.5, 0.5), (0.6, 0.2), (-0.1, 0.5), (0.5, 2.0)]
+)
+def test_a_part_that_is_empty_or_outside_the_file_is_refused(
+    tmp_path, cache, start, end
+):
+    path = wav(tmp_path / "a.wav", [0] * 8000)  # one second
+
+    with pytest.raises(waveform.BadPart):
+        waveform.peaks(path, buckets=4, cache=cache, start=start, end=end)
+
+
+def test_a_part_may_end_a_hair_past_the_file(tmp_path, cache):
+    path = wav(tmp_path / "a.wav", [0] * 8000)
+
+    assert len(waveform.peaks(path, buckets=4, cache=cache, start=0.5, end=1.004)) == 4

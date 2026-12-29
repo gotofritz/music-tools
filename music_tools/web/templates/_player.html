@@ -35,20 +35,28 @@
       <label class="volume">volume
         <input type="range" min="0" max="1" step="0.01" value="1" aria-label="volume">
       </label>
-      <label class="pitch">pitch
+      <label class="pitch" title="pitch, in semitones">pitch
         <select>
           {% for st in range(-12, 13) %}
           <option value="{{ st }}"{% if st == 0 %} selected{% endif %}>{{ "%+d" | format(st) if st else "0" }}</option>
           {% endfor %}
         </select>
-        semitones
       </label>
     </fieldset>
     {% include "_marker_tools.html" %}
+    {# Zoom is the page's own: not saved, not an undo step (mixer.js). #}
+    <fieldset class="zoom">
+      <legend>timeline</legend>
+      <button type="button" class="zoom-out" aria-keyshortcuts="-" title="zoom out (-)">−</button>
+      <button type="button" class="zoom-in" aria-keyshortcuts="+ =" title="zoom in (+)">+</button>
+      <button type="button" class="zoom-fit" aria-keyshortcuts="0" title="the whole tune (0)">fit</button>
+    </fieldset>
   </div>
   <div class="tracks">
-    {# The time, left of the axis: over the mixer strip in a set. #}
+    {# The overview of the whole tune, with the part in view, over the axis;
+       the time left of the axis, over the mixer strip in a set. #}
     <div class="timeline">
+      <canvas class="overview" aria-label="the whole tune: click or drag to move the view"></canvas>
       <output class="clock">0:00 / 0:00</output>
       <canvas class="axis" aria-hidden="true"></canvas>
     </div>

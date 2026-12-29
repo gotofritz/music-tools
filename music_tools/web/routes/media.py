@@ -120,15 +120,23 @@ def media_audio(
 def media_peaks(
     source_id: int,
     buckets: int = Query(2000, ge=1, le=10_000),
+    start: float | None = None,
+    end: float | None = None,
     conn: sqlite3.Connection = Depends(get_conn),
 ) -> dict[str, object]:
-    """The waveform as `buckets` min/max pairs, and the length in seconds."""
+    """The waveform as `buckets` min/max pairs, and the length in seconds.
+
+    With `start` and `end`, in seconds, the pairs are over that part alone.
+    """
     path = _playable_path(conn, source_id)
     with _rendering(path):
-        return {
-            "duration": renders.duration_seconds(path),
-            "peaks": waveform.peaks(path, buckets=buckets, cache=renders.cache_dir()),
-        }
+        try:
+            peaks = waveform.peaks(
+                path, buckets=buckets, cache=renders.cache_dir(), start=start, end=end
+            )
+        except waveform.BadPart as bad:
+            raise HTTPException(status_code=400, detail=str(bad)) from None
+        return {"duration": renders.duration_seconds(path), "peaks": peaks}
 
 
 @router.post("/exercises/{exercise_id}/media")

@@ -267,7 +267,7 @@ its key; hover over it for its name.
 
 - **While it plays**, a tool's key drops that marker where the playhead is.
   Tap along: the taps go in about a second at a time, and each batch is one
-  step to undo. If your taps land late, set the **tapping delay**: that many
+  step to undo. If your taps land late, set the **delay** (the tapping delay): that many
   milliseconds come off every tap. The browser remembers it.
 - **While it is stopped**, the key picks the tool, and a click on the
   waveform places that marker. With the playhead, a click seeks as before.
@@ -308,7 +308,8 @@ The studio shows the **waveform** with a red playhead, its pin on the time
 axis. Click anywhere on it to jump there; drag across it to pick a stretch to
 **loop**. Every control sits above the waves, in boxes: **controls** has
 **play**/**pause** and **loop** (your stretch, or the whole file), **marker
-tools** the markers, and **adjust** the three below. The time played and the
+tools** the markers, **timeline** the zoom (see below), and **adjust** the
+three below. The time played and the
 tune's length are to the left of the time axis.
 
 - **speed** — a slider from 50% to 100% of the row's target BPM. It plays the
@@ -324,6 +325,24 @@ tune's length are to the left of the time axis.
 - **pitch** — up or down by up to 12 semitones, at the same speed. The first
   time you pick one the app renders it, which takes a few seconds; the result is
   kept and reused. Playing resumes where it was.
+
+#### Zooming
+
+The waves start with the whole tune across. To look closer:
+
+- **+** and **−** in **timeline**, or the keys **+** (or **=**) and **-**, zoom
+  in and out around the playhead; **fit** or **0** shows the whole tune again.
+- **Cmd** or **Ctrl** with the mouse wheel, or a pinch on a trackpad, zooms
+  around the pointer. The closest is two seconds across.
+- Zoomed in, the wheel or a sideways swipe over the waves moves along the tune.
+  The strip over the time axis is the whole tune, with a red box round the part
+  you see: click it to jump there, or drag the box.
+- While it plays, the view turns the page when the playhead runs off the right.
+  Move the view yourself and it stays put until you press play again.
+
+Zoomed in, the waveform sharpens a moment later, as the app works out just the
+part in view. Clicks, drags, placing and tapping markers all work as before, at
+the time under the pointer. The zoom is not kept: every visit starts at fit.
 
 If the file has moved since it was attached, the player says which path it could
 not find.

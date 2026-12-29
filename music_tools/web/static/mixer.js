@@ -12,6 +12,10 @@
 // place in the tune. The slider is the exercise's speed, written back through
 // POST data-speed-url. Gain, mute and shift are the track's own columns,
 // written through PATCH /media/{id}; solo is a view and is not stored.
+//
+// Zoom is a view over the tune ({ start, span } in seconds) that every lane,
+// the axis, the markers and the pointer share; zoomed in, each lane asks for
+// peaks of just the part in view. It is the page's own, never saved.
 (function () {
   "use strict";
 
@@ -24,7 +28,12 @@
   var LONE_RATE = 44100;
 
   // Seconds between labels on the time axis: the first that leaves room.
-  var STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300];
+  var STEPS = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300];
+
+  // Zoom: the narrowest view in seconds, and one step of the buttons, the
+  // keys and a wheel notch.
+  var MIN_SPAN = 2;
+  var STEP = Math.SQRT2;
 
   var players = [];
 
@@ -35,6 +44,16 @@
     var whole = Math.max(0, Math.floor(seconds));
     var rest = whole % 60;
     return Math.floor(whole / 60) + ":" + (rest < 10 ? "0" : "") + rest;
+  }
+
+  // A tick label under a second apart: 1:05.5, or 1:05.25.
+  function fine(seconds, step) {
+    var whole = Math.floor(seconds + 1e-6);
+    var part = Math.round((seconds - whole) * 100);
+    var text = clock(whole);
+    if (!part) return text;
+    var digits = step < 0.5 && part % 10 ? ("0" + part).slice(-2) : String(Math.round(part / 10));
+    return text + "." + digits;
   }
 
   function init(root) {
@@ -51,6 +70,7 @@
     var readout = root.querySelector(".speed output");
     var pitch = root.querySelector(".pitch select");
     var volume = root.querySelector(".volume input");
+    var overview = root.querySelector("canvas.overview");
     var speedUrl = root.dataset.speedUrl;
 
     var problem = document.createElement("p");
@@ -69,6 +89,12 @@
     var wanted = 0; // the latest load asked for; an older one that lands late is dropped
     var marks = []; // the set's markers, read from the list: { id, at (s), kind, name }
     var drag = null; // a marker being dragged: { id, at }
+    // The part of the tune in view, in tune seconds. A span of 0 is the whole
+    // tune. Page state only: not saved, not an undo step.
+    var view = { start: 0, span: 0 };
+    var following = true; // turn the page as the playhead runs off the right
+    var fineTimer = 0;
+    var fineAsk = 0;
     // The range input clamps what it is given, so a row at 40% starts the
     // slider (and the render asked for) at its floor of 50%.
     slider.value = slider.disabled ? 1 : parseFloat(root.dataset.ratio) || 1;
@@ -106,6 +132,80 @@
 
     function position() {
       return transport ? transport.position() : 0;
+    }
+
+    // The view, clamped to the tune: every drawing and every pointer goes
+    // through `xOf` and `tOf`.
+    function viewSpan() {
+      var total = length();
+      return view.span > 0 && view.span < total ? view.span : total;
+    }
+    function viewStart() {
+      return Math.max(0, Math.min(length() - viewSpan(), view.start));
+    }
+    function zoomed() { return length() > 0 && viewSpan() < length(); }
+    function xOf(t, width) { return ((t - viewStart()) / viewSpan()) * width; }
+    function tOf(fraction) { return viewStart() + fraction * viewSpan(); }
+
+    // Zoom by `factor` (under 1 is in), keeping the time `anchor` where it is.
+    function zoomBy(factor, anchor) {
+      var total = length();
+      if (!(total > 0)) return;
+      var before = viewSpan();
+      if (anchor === undefined) {
+        var at = position();
+        anchor = at >= viewStart() && at <= viewStart() + before ? at : viewStart() + before / 2;
+      }
+      var fraction = (anchor - viewStart()) / before;
+      var next = Math.max(Math.min(MIN_SPAN, total), Math.min(total, before * factor));
+      view.span = next >= total ? 0 : next;
+      view.start = anchor - fraction * next;
+      view.start = viewStart();
+      moved();
+    }
+    function moveTo(start) {
+      view.start = start;
+      view.start = viewStart();
+      following = false;
+      moved();
+    }
+    function moved() {
+      draw();
+      clearTimeout(fineTimer);
+      if (!zoomed()) {
+        fineAsk++;
+        lanes.forEach(function (lane) { lane.detail = null; });
+        return;
+      }
+      fineTimer = setTimeout(sharpen, 200);
+    }
+
+    // Peaks of just the part in view, at about two slices a pixel, drawn over
+    // the coarse ones once they come. An answer for a view since left is dropped.
+    function sharpen() {
+      var ask = ++fineAsk;
+      var start = viewStart();
+      var span = viewSpan();
+      lanes.forEach(function (lane) {
+        var shift = shiftOf(lane);
+        var own = lane.duration || 0;
+        var from = Math.max(0, start - shift);
+        var to = Math.min(own, start + span - shift);
+        if (!(to - from > 0.01)) { lane.detail = null; return; }
+        var width = lane.querySelector("canvas.wave").clientWidth || 1000;
+        var buckets = Math.max(1, Math.min(10000, Math.round((2 * width * (to - from)) / span)));
+        fetch(lane.dataset.peaksUrl + "?buckets=" + buckets + "&start=" + from.toFixed(3) + "&end=" + to.toFixed(3))
+          .then(function (response) {
+            if (!response.ok) throw new Error(response.status);
+            return response.json();
+          })
+          .then(function (body) {
+            if (ask !== fineAsk) return;
+            lane.detail = { start: from, end: to, peaks: body.peaks };
+            draw();
+          })
+          .catch(function () { /* the coarse peaks stay */ });
+      });
     }
 
     function mixOf(lane) {
@@ -189,6 +289,7 @@
         drawLane(lane.querySelector("canvas.wave"), lane.peaks, at, total, lane);
       });
       if (axis) drawAxis(total, at);
+      if (overview) drawOverview(total, at);
       if (time) time.textContent = clock(at) + " / " + clock(Math.round(total));
     }
 
@@ -208,17 +309,24 @@
 
       if (span && total > 0) {
         ctx.fillStyle = style.getPropertyValue("--loop") || "rgba(0, 0, 0, 0.08)";
-        var left = (span.start / total) * width;
-        ctx.fillRect(left, 0, (span.end / total) * width - left, height);
+        var left = xOf(span.start, width);
+        ctx.fillRect(left, 0, xOf(span.end, width) - left, height);
       }
 
       ctx.fillStyle = style.getPropertyValue("--wave") || style.color;
       var shift = shiftOf(lane);
       var own = lane.duration || total; // this file's length, from its peaks
+      var detail = lane.detail;
       for (var x = 0; x < width; x++) {
-        var t = (x / width) * total - shift; // tune time, in this file's seconds
+        var t = tOf(x / width) - shift; // tune time, in this file's seconds
         if (t < 0 || !(own > 0) || t >= own) continue;
-        var peak = peaks[Math.min(peaks.length - 1, Math.floor((t / own) * peaks.length))];
+        var peak;
+        if (detail && t >= detail.start && t < detail.end) {
+          var n = detail.peaks.length;
+          peak = detail.peaks[Math.min(n - 1, Math.floor(((t - detail.start) / (detail.end - detail.start)) * n))];
+        } else {
+          peak = peaks[Math.min(peaks.length - 1, Math.floor((t / own) * peaks.length))];
+        }
         if (!peak) continue;
         var top = mid - peak[1] * mid;
         var bottom = mid - peak[0] * mid;
@@ -229,7 +337,7 @@
 
       if (total > 0) {
         ctx.fillStyle = style.getPropertyValue("--playhead") || "#d33";
-        ctx.fillRect(Math.round((at / total) * width), 0, 2, height);
+        ctx.fillRect(Math.round(xOf(at, width)), 0, 2, height);
       }
     }
 
@@ -243,24 +351,29 @@
       ctx.scale(ratio, ratio);
       if (!(total > 0) || !width) return;
       var style = getComputedStyle(axis);
+      var shown = viewSpan();
       var step = STEPS[STEPS.length - 1];
       for (var i = 0; i < STEPS.length; i++) {
-        if ((STEPS[i] / total) * width >= 48) { step = STEPS[i]; break; }
+        if ((STEPS[i] / shown) * width >= 56) { step = STEPS[i]; break; }
       }
       ctx.fillStyle = style.color;
       ctx.font = "11px sans-serif";
       ctx.textBaseline = "top";
-      for (var s = 0; s <= total; s += step) {
-        var x = Math.round((s / total) * width);
+      var first = Math.ceil(viewStart() / step - 1e-6);
+      for (var k = first; k * step <= viewStart() + shown + 1e-6; k++) {
+        var s = k * step;
+        var x = Math.round(xOf(s, width));
         ctx.fillRect(x, 0, 1, 4);
-        if (x + 30 <= width) ctx.fillText(clock(s), x + 2, 4);
+        var label = step < 1 ? fine(s, step) : clock(s);
+        if (x + 2 + ctx.measureText(label).width <= width) ctx.fillText(label, x + 2, 4);
       }
       // The markers' names on a second row, each where its line is, skipped
       // where it would run into the one before.
       var right = -Infinity;
       ctx.fillStyle = style.getPropertyValue("--marker") || style.color;
       where().forEach(function (mark) {
-        var x = Math.round((mark.at / total) * width);
+        var x = Math.round(xOf(mark.at, width));
+        if (x < 0 || x > width) return;
         ctx.fillRect(x, 16, 1, height - 16);
         var w = ctx.measureText(mark.name).width;
         if (x + 2 > right && x + 2 + w <= width) {
@@ -268,7 +381,44 @@
           right = x + 2 + w + 4;
         }
       });
-      drawHead(ctx, Math.round((at / total) * width) + 1, height, style);
+      var head = Math.round(xOf(at, width)) + 1;
+      if (head >= -6 && head <= width + 6) drawHead(ctx, head, height, style);
+    }
+
+    // The whole tune, small: the first lane's coarse peaks, the part in view
+    // as a box, and the playhead.
+    function drawOverview(total, at) {
+      var ratio = window.devicePixelRatio || 1;
+      var width = overview.clientWidth;
+      var height = overview.clientHeight || 16;
+      overview.width = Math.round(width * ratio);
+      overview.height = Math.round(height * ratio);
+      var ctx = overview.getContext("2d");
+      ctx.scale(ratio, ratio);
+      if (!(total > 0) || !width) return;
+      var style = getComputedStyle(overview);
+      var lane = lanes[0];
+      var peaks = lane.peaks;
+      var own = lane.duration || total;
+      var shift = shiftOf(lane);
+      var mid = height / 2;
+      ctx.fillStyle = style.getPropertyValue("--wave") || style.color;
+      ctx.globalAlpha = 0.5;
+      for (var x = 0; x < width && peaks.length; x++) {
+        var t = (x / width) * total - shift;
+        if (t < 0 || t >= own) continue;
+        var peak = peaks[Math.min(peaks.length - 1, Math.floor((t / own) * peaks.length))];
+        var top = mid - peak[1] * mid;
+        ctx.fillRect(x, top, 1, Math.max(1, mid - peak[0] * mid - top));
+      }
+      ctx.globalAlpha = 1;
+      var left = (viewStart() / total) * width;
+      var right = ((viewStart() + viewSpan()) / total) * width;
+      ctx.strokeStyle = style.getPropertyValue("--playhead") || "#d33";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(left + 0.75, 0.75, Math.max(2, right - left - 1.5), height - 1.5);
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.fillRect(Math.round((at / total) * width), 0, 1, height);
     }
 
     // The playhead's head on the axis: a pin pointing down at its line.
@@ -298,7 +448,8 @@
     function drawMarks(ctx, width, height, total, style) {
       var colour = style.getPropertyValue("--marker") || "#a63";
       where().forEach(function (mark) {
-        var x = Math.round((mark.at / total) * width);
+        var x = Math.round(xOf(mark.at, width));
+        if (x < -3 || x > width + 3) return;
         ctx.fillStyle = colour;
         ctx.globalAlpha = mark.kind === "beat" ? 0.45 : mark.kind === "offbeat" ? 0.3 : 0.9;
         if (mark.kind === "offbeat") {
@@ -324,6 +475,15 @@
     readMarks();
 
     function tick() {
+      if (following && zoomed()) {
+        var at = position();
+        var start = viewStart();
+        if (at >= start + viewSpan() || at < start) {
+          view.start = at;
+          view.start = viewStart();
+          moved();
+        }
+      }
       draw();
       if (transport && transport.playing) frame = requestAnimationFrame(tick);
     }
@@ -354,14 +514,13 @@
       var from = null;
       function at(event) {
         var box = canvas.getBoundingClientRect();
-        return Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)) * length();
+        return tOf(Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)));
       }
       function near(event) {
         var box = canvas.getBoundingClientRect();
-        var total = length();
-        if (!(total > 0)) return null;
+        if (!(length() > 0)) return null;
         return marks.find(function (mark) {
-          return mark.id && Math.abs(box.left + (mark.at / total) * box.width - event.clientX) <= 4;
+          return mark.id && Math.abs(box.left + xOf(mark.at, box.width) - event.clientX) <= 4;
         }) || null;
       }
       canvas.addEventListener("mousedown", function (event) {
@@ -409,6 +568,52 @@
         draw();
       });
     });
+
+    // Zoom: the buttons, Cmd/Ctrl + wheel or a pinch (which the browser sends
+    // as a wheel with ctrlKey) around the pointer; the wheel or a sideways
+    // swipe pans when zoomed in, and scrolls the page when not.
+    function button(name, act) {
+      var found = root.querySelector(".zoom-" + name);
+      if (found) found.addEventListener("click", function () { act(); found.blur(); });
+    }
+    button("in", function () { zoomBy(1 / STEP); });
+    button("out", function () { zoomBy(STEP); });
+    button("fit", function () { view.span = 0; view.start = 0; moved(); });
+    var tracks = root.querySelector(".tracks");
+    tracks.addEventListener("wheel", function (event) {
+      var wave = lanes[0] && lanes[0].querySelector("canvas.wave");
+      if (!wave || !(length() > 0)) return;
+      var box = wave.getBoundingClientRect();
+      var lines = event.deltaMode === 1 ? 33 : 1; // Firefox counts lines
+      if (event.ctrlKey || event.metaKey) {
+        event.preventDefault();
+        var fraction = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
+        zoomBy(Math.pow(STEP, (event.deltaY * lines) / 100), tOf(fraction));
+      } else if (zoomed()) {
+        var delta = (Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY) * lines;
+        event.preventDefault();
+        moveTo(viewStart() + (delta / box.width) * viewSpan());
+      }
+    }, { passive: false });
+    if (overview) {
+      var grip = null; // where in the box the overview was grabbed, in seconds
+      overview.addEventListener("mousedown", function (event) {
+        var total = length();
+        if (!(total > 0)) return;
+        var box = overview.getBoundingClientRect();
+        var t = ((event.clientX - box.left) / box.width) * total;
+        var start = viewStart();
+        grip = t >= start && t <= start + viewSpan() ? t - start : viewSpan() / 2;
+        moveTo(t - grip);
+        event.preventDefault();
+      });
+      window.addEventListener("mousemove", function (event) {
+        if (grip === null) return;
+        var box = overview.getBoundingClientRect();
+        moveTo(((event.clientX - box.left) / box.width) * length() - grip);
+      });
+      window.addEventListener("mouseup", function () { grip = null; });
+    }
 
     function place(kind, seconds) {
       window.studioMarkers.add([{ kind: kind, at_ms: Math.round(seconds * 1000) }]);
@@ -460,6 +665,7 @@
         draw();
       } else {
         transport.play();
+        following = true;
         playButton.textContent = "pause";
         status.textContent = "";
         cancelAnimationFrame(frame);
@@ -555,11 +761,20 @@
         transport.setLoop(loop.checked ? { start: 0, end: length() } : null);
       }
       transport.seek(to);
+      if (zoomed() && (to < viewStart() || to > viewStart() + viewSpan())) {
+        view.start = to - viewSpan() / 4;
+        view.start = viewStart();
+        moved();
+      }
       draw();
     };
+    player.zoomIn = function () { zoomBy(1 / STEP); };
+    player.zoomOut = function () { zoomBy(STEP); };
+    player.fit = function () { view.span = 0; view.start = 0; moved(); };
     player.restart = function () {
       if (!transport) return;
       transport.seek(0);
+      if (zoomed()) { view.start = 0; moved(); }
       draw();
     };
 
@@ -620,6 +835,15 @@
       player.restart();
     } else if (event.key === "Escape") {
       pick("playhead");
+    } else if (event.key === "+" || event.key === "=") {
+      event.preventDefault();
+      player.zoomIn();
+    } else if (event.key === "-") {
+      event.preventDefault();
+      player.zoomOut();
+    } else if (event.key === "0") {
+      event.preventDefault();
+      player.fit();
     } else if (TOOL_KEYS[event.key.toLowerCase()] && !event.shiftKey) {
       var kind = TOOL_KEYS[event.key.toLowerCase()];
       event.preventDefault();

@@ -2199,6 +2199,31 @@ def test_peaks_come_back_as_min_max_pairs(client, conn, le_freak, loop_wav, cach
     assert response.json()["duration"] == pytest.approx(4.0, abs=0.05)
 
 
+# @openspec playback#a-part
+def test_peaks_of_a_part_are_sliced_over_it(client, conn, le_freak, loop_wav, cache):
+    source = media.attach(
+        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
+    )
+
+    response = client.get(f"/media/{source.id}/peaks?buckets=10&start=0&end=1")
+
+    assert response.status_code == 200
+    assert response.json()["peaks"] == [[0.0, 0.0]] * 10  # silence, all of it
+
+
+# @openspec playback#part-refused
+def test_peaks_of_a_part_outside_the_file_are_refused(
+    client, conn, le_freak, loop_wav, cache
+):
+    source = media.attach(
+        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
+    )
+
+    for part in ["start=2&end=1", "start=0&end=60", "start=1"]:
+        response = client.get(f"/media/{source.id}/peaks?buckets=10&{part}")
+        assert response.status_code == 400, part
+
+
 def test_peaks_for_media_that_is_not_there_is_404(client, cache):
     assert client.get("/media/404/peaks").status_code == 404
 
