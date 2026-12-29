@@ -14,7 +14,8 @@ from fastapi import APIRouter, Depends, Form, HTTPException
 from fastapi.responses import HTMLResponse
 
 from music_tools.db import repository as repo
-from music_tools.domain import loops, markers
+from music_tools.domain import loops
+from music_tools.web import views
 from music_tools.web.deps import get_conn, get_now, render
 
 router = APIRouter()
@@ -66,8 +67,7 @@ def add_span(
         + render(
             "_markers_list.html",
             oob=True,
-            group_id=group_id,
-            markers=markers.for_group(conn, group_id=group_id),
+            **views.markers_list(conn, group_id=group_id),
         )
     )
 
@@ -76,12 +76,17 @@ def add_span(
 def add_loops(
     group_id: int,
     id: list[int] = Form([]),  # noqa: A002 - the form field's name
+    start: bool = Form(False),
+    end: bool = Form(False),
     conn: sqlite3.Connection = Depends(get_conn),
     now: datetime = Depends(get_now),
 ) -> HTMLResponse:
-    """A loop for each adjacent pair of the markers selected in the markers list."""
+    """A loop for each adjacent pair of the markers selected in the markers list,
+    START and END among them."""
     with _reporting():
-        loops.create_run(conn, group_id=group_id, marker_ids=id, now=now)
+        loops.create_run(
+            conn, group_id=group_id, marker_ids=id, start=start, end=end, now=now
+        )
         return _list(conn, group_id)
 
 

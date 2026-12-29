@@ -111,13 +111,24 @@ def _end_at(
 
 
 def create_run(
-    conn: sqlite3.Connection, *, group_id: int, marker_ids: list[int], now: datetime
+    conn: sqlite3.Connection,
+    *,
+    group_id: int,
+    marker_ids: list[int],
+    start: bool = False,
+    end: bool = False,
+    now: datetime,
 ) -> list[Loop]:
-    """One loop for each adjacent pair of the markers, in time order, in one step.
+    """One loop for each adjacent pair of the markers, in time order, in one step;
+    `start` and `end` put the set's START before them and its END after.
 
     Pairs with a loop already are skipped.
     """
-    run = markers_in_order(conn, group_id=group_id, marker_ids=marker_ids)
+    run: list[int | None] = [
+        *([None] if start else []),
+        *markers_in_order(conn, group_id=group_id, marker_ids=marker_ids),
+        *([None] if end else []),
+    ]
     if len(run) < 2:
         raise BadLoop("pick two markers or more to make loops between")
     ends = _Ends(conn, group_id=group_id, needs_end=False)

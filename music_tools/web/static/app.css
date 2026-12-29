@@ -1239,12 +1239,14 @@ fieldset {
   margin: 0;
 }
 
-.marker-row {
+.marker-row,
+.marker-end {
   cursor: default;
   user-select: none;
 }
 
-.marker-row.selected {
+.marker-row.selected,
+.marker-end.selected {
   background: rgba(91, 122, 153, 0.18);
 }
 
@@ -1281,11 +1283,6 @@ fieldset {
 }
 
 .loop-actions,
-.marker-actions {
-  margin: 0.5rem 0 0;
-  display: flex;
-  gap: 0.4rem;
-}
 
 /* A marker shown before its save came back, and one whose save failed. */
 .marker-row.pending {
@@ -1321,3 +1318,22 @@ fieldset {
 .drill-note p { margin: 0 0 0.25rem; }
 .drill-note ul { margin: 0 0 0.4rem; padding-left: 1.2rem; }
 .drill-noted { color: #c9a227; font-size: 0.75em; }
+
+/* The toolbar over the markers list: it stays put while the list scrolls. */
+.markers-toolbar {
+  margin: 0 0 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #ddd;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.6rem;
+  align-items: center;
+}
+.markers-toolbar input[type="number"] { width: 3.5em; }
+
+/* START and END: plain text, lined up with the boxes of the rows between. */
+.marker-end td.name,
+.marker-end td.time {
+  padding-left: calc(1px + 2px);
+  color: GrayText;
+}

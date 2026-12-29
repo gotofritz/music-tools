@@ -16,6 +16,7 @@ from fastapi.responses import HTMLResponse
 from music_tools.db import repository as repo
 from music_tools.domain import markers
 from music_tools.domain.marker_names import parse_time
+from music_tools.web import views
 from music_tools.web.deps import get_conn, get_now, render
 
 router = APIRouter()
@@ -94,6 +95,46 @@ def delete_markers(
     return _list(conn, group_id)
 
 
+@router.post("/studio/{group_id}/markers/grid", response_class=HTMLResponse)
+def lay_grid(
+    group_id: int,
+    id: list[int] = Form(default=[]),  # noqa: A002 - the form field's name
+    beats: int = Form(4),
+    bars: int = Form(1),
+    phrase_every: int = Form(4),
+    phrases: bool = Form(False),
+    with_beats: bool = Form(False),
+    offbeats: bool = Form(False),
+    conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
+) -> HTMLResponse:
+    _group(conn, group_id)
+    with _reporting():
+        markers.lay_grid(
+            conn,
+            group_id=group_id,
+            marker_ids=id,
+            bars=bars,
+            beats=beats if with_beats else 1,  # one to a bar: the bar itself
+            offbeats=offbeats and with_beats,
+            phrase_every=phrase_every if phrases else 0,
+            now=now,
+        )
+    return _list(conn, group_id)
+
+
+@router.post("/studio/{group_id}/markers/grid/clear", response_class=HTMLResponse)
+def clear_grid(
+    group_id: int,
+    conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
+) -> HTMLResponse:
+    _group(conn, group_id)
+    with _reporting():
+        markers.clear_grid(conn, group_id=group_id, now=now)
+    return _list(conn, group_id)
+
+
 def _group(conn: sqlite3.Connection, group_id: int) -> None:
     if repo.get_media_group(conn, group_id) is None:
         raise HTTPException(status_code=404, detail="no track set with that id")
@@ -101,11 +142,7 @@ def _group(conn: sqlite3.Connection, group_id: int) -> None:
 
 def _list(conn: sqlite3.Connection, group_id: int) -> HTMLResponse:
     return HTMLResponse(
-        render(
-            "_markers_list.html",
-            group_id=group_id,
-            markers=markers.for_group(conn, group_id=group_id),
-        )
+        render("_markers_list.html", **views.markers_list(conn, group_id=group_id))
     )
 
 

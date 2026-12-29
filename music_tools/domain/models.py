@@ -95,6 +95,7 @@ class Marker(BaseModel):
     kind: str  # section, phrase, bar, beat or offbeat
     at_ms: int
     name: str | None = None  # a custom name, which sticks through renumbering
+    laid: bool = False  # laid by the grid and touched by nobody since
 
 
 class Loop(BaseModel):

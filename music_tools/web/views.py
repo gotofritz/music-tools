@@ -277,6 +277,15 @@ class NotInStudio(LookupError):
     """No such track set, or a drill that is not one of its own."""
 
 
+def markers_list(conn: sqlite3.Connection, *, group_id: int) -> dict[str, Any]:
+    """What `_markers_list.html` reads: the markers, and where END is."""
+    return {
+        "group_id": group_id,
+        "markers": markers.for_group(conn, group_id=group_id),
+        "end_ms": markers.tune_ms(conn, group_id=group_id),
+    }
+
+
 def studio_context(
     conn: sqlite3.Connection, *, group_id: int, drill_id: int | None = None
 ) -> dict[str, Any]:
@@ -298,7 +307,7 @@ def studio_context(
         "exercise": exercise,
         "card": card,
         "drills": drills.for_group(conn, group_id=group_id),
-        "markers": markers.for_group(conn, group_id=group_id),
+        **markers_list(conn, group_id=group_id),
         "loops": loops.for_group(conn, group_id=group_id),
         "script": script,
         "check": (

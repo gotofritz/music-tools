@@ -72,7 +72,7 @@ MEDIA_SOURCE_COLUMNS = (
 
 DRILL_COLUMNS = ("name", "source", "note", "updated_at")
 
-MARKER_COLUMNS = ("kind", "at_ms", "name")
+MARKER_COLUMNS = ("kind", "at_ms", "name", "laid")
 
 ENTRY_COLUMNS = (
     "day_id",
@@ -499,10 +499,11 @@ def create_marker(
     kind: str,
     at_ms: int,
     name: str | None = None,
+    laid: bool = False,
 ) -> Marker:
     cursor = conn.execute(
-        "INSERT INTO marker (group_id, kind, at_ms, name) VALUES (?, ?, ?, ?)",
-        (group_id, kind, at_ms, name),
+        "INSERT INTO marker (group_id, kind, at_ms, name, laid) VALUES (?, ?, ?, ?, ?)",
+        (group_id, kind, at_ms, name, int(laid)),
     )
     return _require(get_marker(conn, _row_id(cursor)), "marker")
 

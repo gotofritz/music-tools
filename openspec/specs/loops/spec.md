@@ -63,11 +63,15 @@ When a marker is deleted, every loop on it SHALL go with it, in the same undo st
 - **THEN** the loop runs from M9's time to M5's
 
 ### Requirement: Several at once
-Loops SHALL be made from a run of markers, one for each adjacent pair; merged, replacing several with one from the earliest start to the latest end; and deleted together. Each SHALL be one undo step. Pairs that already have a loop SHALL be skipped when making several.
+Loops SHALL be made from a run of markers, one for each adjacent pair; merged, replacing several with one from the earliest start to the latest end; and deleted together. Each SHALL be one undo step. Pairs that already have a loop SHALL be skipped when making several. A run MAY start at START and end at END.
 
 #### Scenario: From a run
 - **WHEN** loops are made from M1, M2, M3 and M4
 - **THEN** the set has M1 – M2, M2 – M3 and M3 – M4, and one undo removes all three
+
+#### Scenario: A run from the start
+- **WHEN** loops are made from START, M3 and END
+- **THEN** the set has START – M3 and M3 – END
 
 #### Scenario: Merged
 - **WHEN** M1 – M2 and M3 – M5 are merged

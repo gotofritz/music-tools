@@ -14,7 +14,8 @@ from contextlib import contextmanager
 from datetime import datetime
 
 from music_tools.db import repository as repo
-from music_tools.domain import drills, undo
+from music_tools.domain import drills, marker_grid, media, undo
+from music_tools.domain import render as renders
 from music_tools.domain.marker_names import KINDS, Named, changes, names, rank
 from music_tools.domain.models import Marker
 
@@ -107,7 +108,7 @@ def nudge(
         noting(conn, group_id=group_id, now=now),
     ):
         return [
-            repo.update_marker(conn, marker.id, at_ms=marker.at_ms + by_ms)
+            repo.update_marker(conn, marker.id, at_ms=marker.at_ms + by_ms, laid=False)
             for marker in moving
         ]
 
@@ -123,6 +124,99 @@ def delete_many(
     ):
         for marker in gone:
             repo.delete_marker(conn, marker.id)
+
+
+def lay_grid(
+    conn: sqlite3.Connection,
+    *,
+    group_id: int,
+    marker_ids: list[int],
+    bars: int,
+    beats: int,
+    offbeats: bool,
+    phrase_every: int,
+    now: datetime,
+) -> list[Marker]:
+    """A grid over the tune from two bar markers, in place of the last one: one step.
+
+    The last grid's markers that nobody touched go first. Each grid point then
+    follows the moment rule, so a marker placed by hand stays as it is, or is
+    raised in place.
+    """
+    if len(set(marker_ids)) != 2:
+        raise BadMarker("pick two bar markers to lay a grid from")
+    picked = _of_group(conn, group_id=group_id, marker_ids=marker_ids)
+    if any(rank(m.kind) < rank("bar") for m in picked):
+        raise BadMarker("pick two bar markers to lay a grid from")
+    length = tune_ms(conn, group_id=group_id)
+    if length is None:
+        raise BadMarker("this set has no track to lay a grid over")
+    try:
+        grid = marker_grid.lay(
+            first_ms=picked[0].at_ms,
+            second_ms=picked[1].at_ms,
+            bars=bars,
+            beats=beats,
+            offbeats=offbeats,
+            phrase_every=phrase_every,
+            length_ms=length,
+        )
+    except marker_grid.BadGrid as wrong:
+        raise BadMarker(str(wrong)) from None
+    counted = sum(rank(kind) >= rank("bar") for kind, _ in grid)
+    with (
+        undo.step(conn, label=f"lay a grid of {counted} bars", now=now),
+        noting(conn, group_id=group_id, now=now),
+    ):
+        _clear(conn, group_id=group_id)
+        laid = []
+        for kind, at_ms in grid:
+            there = _on_moment(conn, group_id=group_id, at_ms=at_ms)
+            if there is None:
+                laid.append(
+                    repo.create_marker(
+                        conn, group_id=group_id, kind=kind, at_ms=at_ms, laid=True
+                    )
+                )
+            elif not _fits(there, kind):
+                repo.update_marker(conn, there.id, kind=kind, laid=False)
+        return laid
+
+
+def clear_grid(conn: sqlite3.Connection, *, group_id: int, now: datetime) -> None:
+    """The grid's markers that nobody touched, gone in one step."""
+    if not any(m.laid for m in repo.markers_for_group(conn, group_id=group_id)):
+        raise BadMarker("there is no grid to clear")
+    with (
+        undo.step(conn, label="clear the grid", now=now),
+        noting(conn, group_id=group_id, now=now),
+    ):
+        _clear(conn, group_id=group_id)
+
+
+def _clear(conn: sqlite3.Connection, *, group_id: int) -> None:
+    for marker in repo.markers_for_group(conn, group_id=group_id):
+        if marker.laid:
+            repo.delete_marker(conn, marker.id)
+
+
+def _fits(there: Marker, kind: str) -> bool:
+    """Whether a grid point of `kind` leaves the marker on its moment as it is."""
+    if (there.kind == "offbeat") != (kind == "offbeat"):
+        return True  # a beat and an off beat never share: the hand's one wins
+    return rank(there.kind) >= rank(kind)
+
+
+def tune_ms(conn: sqlite3.Connection, *, group_id: int) -> int | None:
+    """The set's length: its first track's, as drills read it; None without one."""
+    members = repo.media_sources_in_group(conn, group_id=group_id)
+    if not members:
+        return None
+    try:
+        path = media.resolve_within_roots(members[0].path or "")
+        return round(renders.duration_seconds(path) * 1000)
+    except media.OutsideRoots, renders.RenderError:
+        return None
 
 
 def _check_tap(
@@ -146,7 +240,7 @@ def _add(
         added = repo.create_marker(conn, group_id=group_id, kind=kind, at_ms=at_ms)
         return added, f"add {_shown(conn, added)}"
     before = _shown(conn, there)
-    raised = repo.update_marker(conn, there.id, kind=kind)
+    raised = repo.update_marker(conn, there.id, kind=kind, laid=False)
     return raised, f"raise {before} to {_shown(conn, raised)}"
 
 
@@ -178,7 +272,7 @@ def move(
         undo.step(conn, label="", now=now) as step,
         noting(conn, group_id=marker.group_id, now=now),
     ):
-        moved = repo.update_marker(conn, marker_id, at_ms=at_ms)
+        moved = repo.update_marker(conn, marker_id, at_ms=at_ms, laid=False)
         step.label = f"move {_shown(conn, moved)}"
         return moved
 
@@ -198,7 +292,7 @@ def rename(
         undo.step(conn, label="", now=now) as step,
         noting(conn, group_id=marker.group_id, now=now),
     ):
-        renamed = repo.update_marker(conn, marker_id, name=called)
+        renamed = repo.update_marker(conn, marker_id, name=called, laid=False)
         step.label = f"rename {before} to {_shown(conn, renamed)}"
         return renamed
 

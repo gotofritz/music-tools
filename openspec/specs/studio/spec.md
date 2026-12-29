@@ -86,6 +86,13 @@ A double-click on a marker's row, outside its boxes, SHALL move the playhead to 
 - **WHEN** a marker's row is double-clicked outside its boxes
 - **THEN** the playhead moves to the marker's time, and playing carries on if it was playing
 
+### Requirement: START and END in the markers list
+The markers list SHALL start with START at 0 and end with END at the tune's length. Neither SHALL be editable, but both SHALL be selectable with the markers, to make loops from.
+
+#### Scenario: Start and end listed
+- **WHEN** the list of a four second set is shown
+- **THEN** its first row is START at 0.000 and its last END at 4.000
+
 ### Requirement: Markers list
 The markers list SHALL show each marker's shown name and its time in seconds to the millisecond, both editable in place, the time in a number box stepped 10 ms by its arrows. A time SHALL be accepted as seconds or as `m:ss.mmm`. Selected markers SHALL be nudged together by the left and right keys, 10 ms at a time or 100 ms with shift, and deleted together by Delete or Backspace, each as one undo step. A refused edit SHALL say why and change nothing.
 
@@ -114,7 +121,7 @@ The markers list SHALL show each marker's shown name and its time in seconds to 
 - **THEN** they are gone, and one undo brings them back
 
 ### Requirement: Zoom
-The lanes SHALL zoom in and out together, from the whole tune down to two seconds across the lane, with buttons to zoom in, zoom out and fit in a timeline fieldset among the player's controls, the keys `+` or `=`, `-` and `0`, and Cmd or Ctrl with the mouse wheel or a trackpad pinch, which zoom around the pointer. Zoom SHALL be page state: not saved, and not an undo step.
+The lanes SHALL zoom in and out together, from the whole tune down to two seconds across the lane, with buttons to zoom in, zoom out and fit in a timeline fieldset among the player's controls, the keys `+` or `=`, `-` and `0`, and Cmd or Ctrl with the mouse wheel or a trackpad pinch, which zoom around the pointer. Zoom SHALL be page state: not saved, and not an undo step. Undo and redo SHALL leave the zoom and the playhead where they were.
 
 #### Scenario: Zoom controls
 - **WHEN** the studio is shown
@@ -200,6 +207,10 @@ The loops list SHALL show each loop's name and the times of its ends. Rows SHALL
 - **WHEN** three markers are selected and create loops is pressed
 - **THEN** the set has a loop for each adjacent pair, and only the loops list is redrawn
 
+#### Scenario: From start in the list
+- **WHEN** START and M2 are selected and create loops is pressed
+- **THEN** the set has the loop START – M2
+
 #### Scenario: Merged in the list
 - **WHEN** two loops are selected and merged
 - **THEN** the list shows the one loop that replaces them
@@ -222,3 +233,14 @@ A drag on the waveform with the playhead tool SHALL select the span dragged and 
 #### Scenario: Fit to the selection
 - **WHEN** fit is pressed with a span selected
 - **THEN** the view is the span with 30 pixels either side, and fit pressed again shows the whole tune
+
+### Requirement: Laying a grid in the studio
+In a toolbar over the markers list, which stays put while the list scrolls and also holds create loops, the player SHALL be able to lay a grid from exactly two picked bar markers, with boxes for bars between the picks, beats per bar, off beats, and a phrase every N bars; beats (with their off beats) and phrases are laid only when ticked, so the grid alone lays bars. **Clear grid** SHALL show while the set has grid markers. Both SHALL answer with the markers list.
+
+#### Scenario: Grid form
+- **WHEN** the studio of a set with markers opens
+- **THEN** the grid form is in the toolbar over the markers list, beside create loops, its lay button greyed out until two bar markers are picked
+
+#### Scenario: Grid laid from the list
+- **WHEN** lay grid is sent with two bar markers
+- **THEN** the answer is the markers list with the grid's markers in it, and clear grid shows

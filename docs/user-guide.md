@@ -300,6 +300,30 @@ it is playing, it plays on from there.
   (100 ms with shift); **Delete** or **Backspace** deletes it. Each is one
   step to undo.
 
+#### Laying a grid
+
+A tune that keeps one tempo needs only two bars marked well. Select two bar
+markers in the list (sections and phrases count as bars), then fill in the
+boxes in the toolbar above it, which stays put while the list scrolls:
+
+- **beats**, so many to a bar (4): tick it to lay beats too; left alone, the
+  grid lays bars only.
+- **bars between**: how many bars apart the two are (1). Two bars far apart,
+  such as M1 and M17 with 16 between, give a steadier tempo.
+- **a phrase every** so many bars (4), counted from the first of the two:
+  tick it to lay phrases too; left alone, none are laid.
+- **off beats**: one halfway between every two beats, with beats ticked.
+
+**Lay grid** fills the whole tune with them, forwards to the end and back to
+the start, in one step to undo. Markers you placed yourself stay. Where the
+grid lands on one, the usual 50 ms rule decides: a grid bar on your beat
+raises it to a bar, keeping its name.
+
+Lay the grid again, with another meter or after fixing a bar, and it first
+takes away the markers the last grid laid. A grid marker you have moved,
+renamed or nudged is yours from then on, and stays. **Clear grid**, shown
+while there is a grid, takes away the grid's untouched markers alone.
+
 ### Loops
 
 A loop is a stretch of the tune between two markers, or between a marker and
@@ -314,7 +338,9 @@ There are three ways to make one, and each is one step to undo:
   near another: the loop runs between them. A click with no marker close by is
   refused, and says so.
 - **From the markers list.** Select markers (shift-click a run) and press
-  **create loops**: you get a loop between each two that are next to each other.
+  **create loops**, in the toolbar above the list: you get a loop between each two that are next to each other.
+  START and END, the list's first and last rows, can be selected too, for a loop
+  from the top of the tune or to its end.
   Pairs that have a loop already are skipped.
 - **From a stretch you drag.** A drag across the waveform loops the player over
   it, as before; **save as loop**, in **controls**, keeps it. Hold **Option**
@@ -359,6 +385,7 @@ The waves start with the whole tune across. To look closer:
 
 - **+** and **−** in **timeline**, or the keys **+** (or **=**) and **-**, zoom
   in and out around the playhead; **fit** or **0** shows the whole tune again.
+  Undo and redo leave the zoom and the playhead where they were.
   With a stretch picked (dragged, or a loop double-clicked), **fit** zooms to
   it first, with a little room either side; press it again for the whole tune.
 - **Cmd** or **Ctrl** with the mouse wheel, or a pinch on a trackpad, zooms

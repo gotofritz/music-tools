@@ -94,6 +94,29 @@
     // The part of the tune in view, in tune seconds. A span of 0 is the whole
     // tune. Page state only: not saved, not an undo step.
     var view = { start: 0, span: 0 };
+    // Undo and redo reload the page. The view and the playhead come back after
+    // it, from this tab's session, so an undo changes nothing cosmetic.
+    var KEPT = "studio-view:" + location.pathname;
+    var kept = null;
+    try {
+      kept = JSON.parse(sessionStorage.getItem(KEPT) || "null");
+      sessionStorage.removeItem(KEPT);
+    } catch (ignored) { kept = null; }
+    var keptAt = kept ? kept.at : 0;
+    window.addEventListener("pagehide", function () {
+      try {
+        sessionStorage.setItem(KEPT, JSON.stringify({ start: view.start, span: view.span, at: position() }));
+      } catch (ignored) { /* private mode: the view starts afresh */ }
+    });
+    function restoreView() {
+      if (!kept || !(length() > 0)) return;
+      view.span = kept.span;
+      view.start = kept.start;
+      view.start = viewStart();
+      kept = null;
+      following = false;
+      moved();
+    }
     var following = true; // turn the page as the playhead runs off the right
     var fineTimer = 0;
     var fineAsk = 0;
@@ -290,6 +313,8 @@
           transport = new Transport(new Context());
           transport.onended = finished;
           transport.load(buffers, at, lanes.map(mixOf));
+          if (keptAt > 0) transport.seek(keptAt);
+          keptAt = 0;
           transport.setVolume(parseFloat(volume.value));
           if (loop.checked) transport.setLoop(span || { start: 0, end: transport.duration() });
         } else {
@@ -537,6 +562,7 @@
           lane.peaks = body.peaks;
           lane.duration = body.duration;
           known = Math.max(known, body.duration + shiftOf(lane));
+          restoreView();
           draw();
         })
         .catch(function () {

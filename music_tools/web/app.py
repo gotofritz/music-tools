@@ -48,7 +48,7 @@ def create_app(db_path: str | Path, *, prerender: bool = False) -> FastAPI:
     finally:
         conn.close()
 
-    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    app.mount("/static", Revalidated(directory=STATIC), name="static")
     app.add_exception_handler(HTTPException, refused)
     app.include_router(practice.router)
     app.include_router(catalogue.router)
@@ -61,6 +61,19 @@ def create_app(db_path: str | Path, *, prerender: bool = False) -> FastAPI:
     app.include_router(undo.router)
     app.middleware("http")(undo_changed)
     return app
+
+
+class Revalidated(StaticFiles):
+    """Static files the browser checks again on every load, by their ETag.
+
+    Without a Cache-Control a browser may keep a script for hours after it
+    changed, and run it against a page that moved on.
+    """
+
+    def file_response(self, *args, **kwargs) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 
 
 async def undo_changed(request: Request, call_next) -> Response:

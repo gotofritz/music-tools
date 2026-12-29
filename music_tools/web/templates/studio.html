@@ -20,6 +20,7 @@
 <div class="studio-work">
   <fieldset class="studio-list">
     <legend>markers</legend>
+    {% include "_markers_toolbar.html" %}
     {% with group_id = group.id %}{% include "_markers_list.html" %}{% endwith %}
   </fieldset>
   <fieldset class="studio-list">

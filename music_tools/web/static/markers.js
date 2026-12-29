@@ -22,16 +22,38 @@
     return box ? Array.prototype.slice.call(box.querySelectorAll(".marker-row")) : [];
   }
 
+  // Every row that can be picked: the markers, and START and END, which only
+  // make loops. A row is kept in `selected` by its id, or by "start" or "end".
+  function pickable() {
+    var box = list();
+    return box ? Array.prototype.slice.call(box.querySelectorAll(".marker-row, .marker-end")) : [];
+  }
+
+  function key(row) { return row.dataset.id || row.dataset.end; }
+
+  function ends() {
+    var chosen = {};
+    if (selected.start) chosen.start = "true";
+    if (selected.end) chosen.end = "true";
+    return chosen;
+  }
+
   function picked() {
     return rows().filter(function (row) { return selected[row.dataset.id]; })
       .map(function (row) { return row.dataset.id; });
   }
 
   function show() {
-    var create = document.querySelector("#markers-list .create-loops");
-    if (create) create.disabled = picked().length < 2;
-    rows().forEach(function (row) {
-      row.classList.toggle("selected", !!selected[row.dataset.id]);
+    var create = document.querySelector(".markers-toolbar .create-loops");
+    if (create) create.disabled = picked().length + Object.keys(ends()).length < 2;
+    var lay = document.querySelector(".markers-toolbar .lay-grid");
+    if (lay) lay.disabled = !(picked().length === 2 && !Object.keys(ends()).length && rows().filter(function (row) {
+      return selected[row.dataset.id] && BARS.indexOf(row.dataset.kind) >= 0;
+    }).length === 2);
+    var wipe = document.querySelector(".markers-toolbar .clear-grid");
+    if (wipe) wipe.hidden = !document.querySelector("#markers-list .marker-row[data-laid]");
+    pickable().forEach(function (row) {
+      row.classList.toggle("selected", !!selected[key(row)]);
       row.querySelectorAll("input").forEach(function (box) {
         if (document.activeElement !== box) box.readOnly = true;
       });
@@ -159,17 +181,17 @@
   function add(taps) { save(taps, taps.map(pending)); }
 
   document.addEventListener("click", function (event) {
-    var row = event.target.closest && event.target.closest(".marker-row");
-    if (!row || !row.dataset.id) return; // not saved yet, or failed
+    var row = event.target.closest && event.target.closest(".marker-row, .marker-end");
+    if (!row || !key(row)) return; // not saved yet, or failed
     var box = event.target.closest("input");
     if (box && !box.readOnly) return; // editing it
-    var id = row.dataset.id;
+    var id = key(row);
     if (event.shiftKey && last) {
-      var all = rows();
-      var from = all.findIndex(function (one) { return one.dataset.id === last; });
+      var all = pickable();
+      var from = all.findIndex(function (one) { return key(one) === last; });
       var to = all.indexOf(row);
       all.slice(Math.min(from, to), Math.max(from, to) + 1)
-        .forEach(function (one) { selected[one.dataset.id] = true; });
+        .forEach(function (one) { if (key(one)) selected[key(one)] = true; });
     } else if (event.metaKey || event.ctrlKey) {
       if (selected[id]) delete selected[id]; else selected[id] = true;
       last = id;
@@ -193,7 +215,7 @@
   document.addEventListener("dblclick", function (event) {
     var box = event.target.closest && event.target.closest(".marker-row input");
     if (!box) {
-      var row = event.target.closest && event.target.closest(".marker-row");
+      var row = event.target.closest && event.target.closest(".marker-row, .marker-end");
       if (row && row.dataset.atMs !== "") {
         document.dispatchEvent(new CustomEvent("marker-seek", { detail: { at: parseInt(row.dataset.atMs, 10) / 1000 } }));
       }
@@ -251,12 +273,38 @@
     if (!button) return;
     var problem = document.getElementById("problem");
     if (problem) problem.textContent = "";
-    attempt("POST", button.dataset.loopsUrl, { id: picked() }, 1)
+    attempt("POST", button.dataset.loopsUrl, Object.assign({ id: picked() }, ends()), 1)
       .then(function (html) {
         htmx.swap("#loops-list", html, { swapStyle: "outerHTML" });
         document.body.dispatchEvent(new Event("undo-changed"));
       })
       .catch(function (failed) { if (problem) problem.textContent = failed.message; });
+  });
+
+  // Lay a grid from the two bar markers picked, or clear the last one: each
+  // answered with the markers list.
+  var BARS = ["section", "phrase", "bar"];
+  function grid(url, params) {
+    var problem = document.getElementById("problem");
+    if (problem) problem.textContent = "";
+    attempt("POST", url, params, 1)
+      .then(function (html) {
+        htmx.swap("#markers-list", html, { swapStyle: "outerHTML" });
+        document.body.dispatchEvent(new Event("undo-changed"));
+      })
+      .catch(function (failed) { if (problem) problem.textContent = failed.message; });
+  }
+  document.addEventListener("submit", function (event) {
+    var form = event.target.closest && event.target.closest(".markers-toolbar");
+    if (!form) return;
+    event.preventDefault();
+    var params = { id: picked() };
+    new FormData(form).forEach(function (value, key) { params[key] = value; });
+    grid(form.dataset.gridUrl, params);
+  });
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest && event.target.closest(".markers-toolbar .clear-grid");
+    if (button) grid(button.form.dataset.clearUrl, {});
   });
 
   function clear() { selected = {}; show(); }

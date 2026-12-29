@@ -3058,3 +3058,11 @@ def test_a_log_line_with_no_exercise_or_no_sound_file_has_no_mark(
 
     assert "studio-mark" not in row_html(page, adhoc)
     assert "studio-mark" not in row_html(page, plain)
+
+
+def test_static_files_are_checked_again_on_every_load(client):
+    """A browser may keep a file with no Cache-Control for hours, and run an old
+    script against a new page: every load asks whether the file changed."""
+    response = client.get("/static/markers.js")
+
+    assert response.headers["cache-control"] == "no-cache"
