@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from music_tools.db import repository as repo
-from music_tools.domain import catalogue, media
+from music_tools.domain import catalogue, drills, media
 from music_tools.domain.models import DaySummary, Exercise, Module, PracticeEntry
 from music_tools.domain.session import (
     current_entry,
@@ -256,4 +256,38 @@ def card_context(conn: sqlite3.Connection, exercise: Exercise) -> dict[str, Any]
             for module in repo.list_modules(conn)
             if module.id != exercise.module_id
         ],
+    }
+
+
+class NotInStudio(LookupError):
+    """No such track set, or a drill that is not one of its own."""
+
+
+def studio_context(
+    conn: sqlite3.Connection, *, group_id: int, drill_id: int | None = None
+) -> dict[str, Any]:
+    """A track set's studio: its exercise, its player card, its drills, the open one."""
+    group = repo.get_media_group(conn, group_id)
+    exercise = repo.get_exercise(conn, group.exercise_id) if group else None
+    if group is None or exercise is None:
+        raise NotInStudio("no track set with that id")
+    script = repo.get_drill(conn, drill_id) if drill_id is not None else None
+    if drill_id is not None and (script is None or script.group_id != group_id):
+        raise NotInStudio("no drill with that id in this track set")
+    card = next(
+        card
+        for card in media.exercise_media(conn, exercise_id=exercise.id)
+        if card.group is not None and card.group.id == group_id
+    )
+    return {
+        "group": group,
+        "exercise": exercise,
+        "card": card,
+        "drills": drills.for_group(conn, group_id=group_id),
+        "script": script,
+        "check": (
+            drills.check(conn, drill_id=script.id, source=script.source)
+            if script is not None
+            else None
+        ),
     }

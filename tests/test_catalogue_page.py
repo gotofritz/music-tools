@@ -681,8 +681,8 @@ def test_catalogue_the_card_links_a_track_set_to_its_studio(
     card = client.get(f"/catalogue?module={songs.id}&exercise={le_freak.id}").text
     bare = client.get(f"/catalogue?module={songs.id}&exercise={espresso.id}").text
 
-    assert f'href="/groups/{source.group_id}/drills"' in card
-    assert "/drills" not in bare
+    assert f'href="/studio/{source.group_id}"' in card
+    assert "/studio" not in bare
 
 
 # --- archive and restore -----------------------------------------------------

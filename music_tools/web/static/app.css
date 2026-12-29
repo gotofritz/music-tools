@@ -971,3 +971,33 @@ details.day > summary {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* The studio: the player and the rendered drill across the top, then the
+   lists in a narrow column on the left and the editor taking the rest. */
+.studio-work {
+  display: grid;
+  grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+  margin-top: 1rem;
+}
+
+.studio-list {
+  margin: 0 0 0.6rem;
+}
+
+.studio-list p {
+  margin: 0.2rem 0;
+}
+
+.drill-render {
+  margin: 0.8rem 0;
+}
+
+.studio-editor h2 {
+  margin-top: 0;
+}
+
+.new-drill input {
+  width: 100%;
+}

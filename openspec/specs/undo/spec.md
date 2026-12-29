@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change undo-journal. Update Purpose after archive.
+Every change the player makes is one step on a stack for the practice day, which can be undone and redone.
 
 ## Requirements
 

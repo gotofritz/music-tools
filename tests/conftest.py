@@ -14,11 +14,17 @@ from datetime import date, datetime, time
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
+from pydub import AudioSegment
+from pydub.generators import Sine
 
 from music_tools.db import repository
 from music_tools.db.connection import open_db
 from music_tools.db.migrate import migrate
+from music_tools.domain import drills, media
 from music_tools.loop import Score, parse_markers
+from music_tools.web.app import create_app
+from music_tools.web.deps import get_now
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -172,3 +178,111 @@ def journaled_rows(conn) -> dict[str, list[tuple]]:
         ]
         for table in JOURNALED
     }
+
+
+# --- a tune with stems and a drill, for the drill and studio pages -----------------
+
+DRILL_NOW = datetime(2026, 12, 27, 1, 0)
+
+
+@pytest.fixture
+def bar_markers():
+    """Write a Transcribe! export with a bar at each time given."""
+    return _bar_markers
+
+
+def _bar_markers(*bars: float) -> str:
+    """A Transcribe! export: a bar marker at each time, four beats in each."""
+    lines = []
+    for at in bars:
+        lines.append(f'0:00:{at:09.6f} Marker (measure): ""')
+        lines.extend(
+            f'0:00:{at + beat * 0.25:09.6f} Marker (beat): ""' for beat in (1, 2, 3)
+        )
+    return "\n".join(lines) + "\n"
+
+
+@pytest.fixture
+def db_path(tmp_path):
+    path = tmp_path / "practice.db"
+    conn = open_db(path)
+    migrate(conn)
+    conn.close()
+    return path
+
+
+@pytest.fixture
+def conn(db_path):
+    conn = open_db(db_path)
+    yield conn
+    conn.close()
+
+
+@pytest.fixture
+def cache_home(tmp_path, monkeypatch):
+    """The render cache lives beside the database: keep it in tmp_path."""
+    monkeypatch.setenv("MUSIC_TOOLS_DB", str(tmp_path / "practice.db"))
+
+
+@pytest.fixture
+def client(db_path):
+    app = create_app(db_path)
+    app.dependency_overrides[get_now] = lambda: DRILL_NOW
+    return TestClient(app)
+
+
+@pytest.fixture
+def roots(tmp_path, monkeypatch):
+    root = tmp_path / "TUNES"
+    (root / "le freak").mkdir(parents=True)
+    monkeypatch.setenv("MUSIC_TOOLS_MEDIA_ROOTS", str(root))
+    return root
+
+
+@pytest.fixture
+def le_freak(conn):
+    songs = repository.create_module(conn, name="SONGS", log_group="REPERTOIRE")
+    return repository.create_exercise(
+        conn, module_id=songs.id, name="le freak", speed="66%", target_bpm=133.0
+    )
+
+
+@pytest.fixture
+def stems(conn, le_freak, roots):
+    """Bass and drums, four seconds each: a group of two."""
+    folder = roots / "le freak"
+    tone = Sine(220).to_audio_segment(duration=4000).apply_gain(-6)
+    tone.export(folder / "bass.wav", format="wav")
+    AudioSegment.silent(duration=4000).export(folder / "drums.wav", format="wav")
+    bass = media.attach(
+        conn,
+        exercise_id=le_freak.id,
+        kind="file",
+        path=str(folder / "bass.wav"),
+        label="bass",
+        now=DRILL_NOW,
+    )
+    media.attach(
+        conn,
+        exercise_id=le_freak.id,
+        kind="file",
+        path=str(folder / "drums.wav"),
+        group_id=bass.group_id,
+        now=DRILL_NOW,
+    )
+    assert bass.group_id is not None
+    return bass.group_id
+
+
+@pytest.fixture
+def marker_file(roots):
+    path = roots / "le freak" / "markers.txt"
+    path.write_text(_bar_markers(0.0, 1.0, 2.0, 3.0))  # four one-second bars
+    return path
+
+
+@pytest.fixture
+def drill(conn, stems, marker_file):
+    return drills.create(
+        conn, group_id=stems, name="verse", marker_path=str(marker_file), now=DRILL_NOW
+    )

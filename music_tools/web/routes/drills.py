@@ -1,9 +1,9 @@
-"""Drills in the page: a group's drills, the editor, and the rendered file.
+"""A drill's writes, its check and its rendered file. The pages are the studio's.
 
 Every action is a real form, so the editor works without JavaScript: save is a POST and
-a redirect, and the rendered drill is a link. `drill_editor.js` adds the two things that
-need it — checking the script as it is typed (`POST /drills/{id}/check`, JSON) and
-rendering into a player on the page.
+a redirect back to the studio, and the rendered drill is a link. `drill_editor.js`
+adds the two things that need it: checking the script as it is typed
+(`POST /drills/{id}/check`, JSON) and rendering into a player on the page.
 """
 
 import sqlite3
@@ -15,7 +15,6 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import (
     FileResponse,
-    HTMLResponse,
     JSONResponse,
     RedirectResponse,
     Response,
@@ -26,29 +25,18 @@ from music_tools.domain import drills
 from music_tools.domain import render as renders
 from music_tools.domain.loopscript import ScriptError
 from music_tools.domain.models import Drill, MediaGroup
-from music_tools.web import views
-from music_tools.web.deps import get_conn, get_now, is_htmx, render
+from music_tools.web.deps import get_conn, get_now, is_htmx
 
 router = APIRouter()
 
 
-@router.get("/groups/{group_id}/drills", response_class=HTMLResponse)
+@router.get("/groups/{group_id}/drills")
 def group_drills(
-    group_id: int,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
-) -> HTMLResponse:
-    """A group's drills, and the form that starts a new one."""
-    group = _group(conn, group_id)
-    return HTMLResponse(
-        render(
-            "drills.html",
-            group=group,
-            exercise=repo.get_exercise(conn, group.exercise_id),
-            drills=drills.for_group(conn, group_id=group_id),
-            **views.chrome(conn, now=now),
-        )
-    )
+    group_id: int, conn: sqlite3.Connection = Depends(get_conn)
+) -> RedirectResponse:
+    """The old page of a set's drills: they are in its studio now."""
+    _group(conn, group_id)
+    return RedirectResponse(f"/studio/{group_id}", status_code=303)
 
 
 @router.post("/groups/{group_id}/drills")
@@ -59,34 +47,21 @@ def create_drill(
     conn: sqlite3.Connection = Depends(get_conn),
     now: datetime = Depends(get_now),
 ) -> Response:
-    """A new drill, then straight into its editor."""
+    """A new drill, then the studio with it open."""
     _group(conn, group_id)
     with _reporting():
         drill = drills.create(
             conn, group_id=group_id, name=name, marker_path=marker_path, now=now
         )
-    return RedirectResponse(f"/drills/{drill.id}", status_code=303)
+    return RedirectResponse(_studio(drill), status_code=303)
 
 
-@router.get("/drills/{drill_id}", response_class=HTMLResponse)
+@router.get("/drills/{drill_id}")
 def editor(
-    drill_id: int,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
-) -> HTMLResponse:
-    """The script, and what it compiles to as saved."""
-    drill = _drill(conn, drill_id)
-    group = _group(conn, drill.group_id)
-    return HTMLResponse(
-        render(
-            "drill.html",
-            script=drill,
-            group=group,
-            exercise=repo.get_exercise(conn, group.exercise_id),
-            check=drills.check(conn, drill_id=drill_id, source=drill.source),
-            **views.chrome(conn, now=now),
-        )
-    )
+    drill_id: int, conn: sqlite3.Connection = Depends(get_conn)
+) -> RedirectResponse:
+    """The old page of one drill: the studio, with it open."""
+    return RedirectResponse(_studio(_drill(conn, drill_id)), status_code=303)
 
 
 @router.post("/drills/{drill_id}")
@@ -99,12 +74,12 @@ def save_drill(
     now: datetime = Depends(get_now),
 ) -> Response:
     """Keep the script, compiling or not. From script, nothing to redraw: 204."""
-    _drill(conn, drill_id)
+    drill = _drill(conn, drill_id)
     with _reporting():
         drills.save(conn, drill_id=drill_id, name=name, source=source, now=now)
     if is_htmx(request):
         return Response(status_code=204)
-    return RedirectResponse(f"/drills/{drill_id}", status_code=303)
+    return RedirectResponse(_studio(drill), status_code=303)
 
 
 @router.post("/drills/{drill_id}/check")
@@ -145,7 +120,11 @@ def delete_drill(
 ) -> RedirectResponse:
     drill = _drill(conn, drill_id)
     drills.delete(conn, drill_id=drill_id, now=now)
-    return RedirectResponse(f"/groups/{drill.group_id}/drills", status_code=303)
+    return RedirectResponse(f"/studio/{drill.group_id}", status_code=303)
+
+
+def _studio(drill: Drill) -> str:
+    return f"/studio/{drill.group_id}?drill={drill.id}"
 
 
 def _group(conn: sqlite3.Connection, group_id: int) -> MediaGroup:

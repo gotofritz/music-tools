@@ -20,7 +20,7 @@ repository.
 Bass practice tooling for one player, on one machine. `practice` is a tracker of
 exercises: a local browser app (FastAPI, Jinja2, HTMX) over one domain, in SQLite.
 It has no command line: `make serve` starts it and `make db-dump` backs it up. The app's pages are today (the session and its log), the catalogue
-(modules, exercises and their cards, in miller columns) and the studio (a track set's drills). Its drills are built from scripts. `rearrange` is older, and is not
+(modules, exercises and their cards, in miller columns) and the studio (a track set's player, its drills and the script editor, `/studio/{group}`). Its drills are built from scripts. `rearrange` is older, and is not
 being developed.
 
 ```
@@ -29,6 +29,7 @@ music_tools/
   web/__main__.py        make serve; db/dump.py is make db-dump
   web/views.py           what a page reads; a write re-reads through it
   web/static/            transport.js the audio, no DOM; mixer.js the player around it
+                         and its keys; both, with drill_editor.js, load on the studio only
   domain/                the rules: session (the day log), catalogue, media, tempo,
                          scheduling, render (the cache, ffmpeg), waveform, undo
   domain/loopscript/     the loop language: tokens, parse, compile to a Timeline

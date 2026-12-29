@@ -1,0 +1,12 @@
+{# The open drill, rendered: a link that downloads it, and the player that
+   drill_editor.js renders it into. Between the player and the lists, so it
+   stays in view while the script is written. #}
+<section id="drill-render" class="drill-render"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% if script %}
+  <a class="render" href="/drills/{{ script.id }}/audio" download="{{ script.name }}.wav">render {{ script.name }}</a>
+  <span class="drill-status muted"></span>
+  <audio controls hidden></audio>
+  {% else %}
+  <p class="muted">The rendered drill plays here.</p>
+  {% endif %}
+</section>

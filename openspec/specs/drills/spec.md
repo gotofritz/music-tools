@@ -11,7 +11,7 @@ A drill SHALL belong to a track set, have a name and a script, and be removed wi
 
 #### Scenario: New drill
 - **WHEN** a drill is created
-- **THEN** it is on its set with an empty script, and its editor opens
+- **THEN** it is on its set with an empty script, and the studio opens with it
 
 #### Scenario: No name
 - **WHEN** the name is blank
@@ -23,7 +23,7 @@ A drill SHALL belong to a track set, have a name and a script, and be removed wi
 
 #### Scenario: Deleted
 - **WHEN** a drill is deleted
-- **THEN** it is gone and the page goes back to the set's drills
+- **THEN** it is gone and the page goes back to the studio
 
 ### Requirement: Markers of a drill
 A drill SHALL read its bars, beats and cues from a Transcribe! export named when it is made, which SHALL exist and be in the allowed folders. The times in it SHALL be the tune's own.

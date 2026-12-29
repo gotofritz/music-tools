@@ -10,7 +10,7 @@ There are two halves, and they are heading towards being one:
   spreadsheet, as a page in your browser.
 - **Drills** build the practice track itself: a passage over and over with
   bits of it — a bar, a beat, a track — taken out. A drill is a short script,
-  written on the drills page.
+  written in the tune's studio.
 
 Part 1 below is keeping track. Part 2 is drills. Read whichever you need.
 
@@ -82,8 +82,8 @@ than closed at a time nobody chose.
 - **Under the finder is what you are practising right now**: what it is, how
   long you have been on it, its name, speed, target BPM and notes — editable
   where they are — and the list of its media (names, order, remove, mix, add
-  to a set, and **+ add**), with a **drills** link when it has a sound file.
-  Nothing plays here for now: the player is coming back on the studio page.
+  to a set, and **+ add**), with a **studio** link when it has a sound file.
+  Nothing plays here: the player is in the studio.
   Under it are the five **stop** buttons — `normal`, `short`, `long`,
   `rotate`, `hold` — and **discard**.
 - **The finder stays** while you practise. Click another exercise in it and a
@@ -238,15 +238,22 @@ with a message rather than quietly read.
 3. Paste it into the first box, name it in the second if you like, and press
    **add**. A path outside the allowed folders, or to a file that is not
    there, is refused with a message in the box.
-4. The player is coming back on the studio page; for now nothing in the app
-   plays the file. It is kept, and so are its rendered speeds.
+4. The card now has an **open in the studio** link: the file plays there.
+
+## The studio
+
+Every sound file is in a track set, and every set has a **studio**: open it
+from the exercise's card in the catalogue, or from the **studio** link on
+today's running card. From the top it has the player, the rendered drill, and
+then three lists on the left (markers, loops and drills) with the script
+editor on the right. Markers and loops are coming; for now their lists say so.
+
+Two keys work anywhere on the page except while you type in a box:
+**space** plays and pauses, and **Enter** goes back to the start.
 
 ### The player
 
-*The player is off today's card until the studio page is built. This is how
-it worked, and how it will work there.*
-
-The card showed the **waveform** with a red playhead. Click anywhere on it to
+The studio shows the **waveform** with a red playhead. Click anywhere on it to
 jump there; drag across it to pick a stretch to **loop**. **play**/**pause**,
 the time, and **loop** (your stretch, or the whole file) sit underneath, then:
 
@@ -258,7 +265,7 @@ the time, and **loop** (your stretch, or the whole file) sit underneath, then:
   60%, 70%, 80%, 90% and the row's own speed are made when the file is
   attached, so those are instant; anything else takes a few seconds the first
   time. Playing carries on from where it was.
-- **volume** — a slider from silent to full, for everything on the card. It
+- **volume** — a slider from silent to full, for everything in the player. It
   is the player's own: not stored, and every load starts at full.
 - **pitch** — up or down by up to 12 semitones, at the same speed. The first
   time you pick one the app renders it, which takes a few seconds; the result is
@@ -291,16 +298,17 @@ soloed ones), its **gain** and its **shift**: how many milliseconds later
 (+) or earlier (−) it plays than the others, for a stem that was bounced a
 little out. The arrow keys nudge it by 1 ms, shift-arrow by 10, and the wave
 moves with it as you hear it. Gain, mute and shift are kept with the track,
-so the mix is the same next time; solo is not. Loading a set takes a moment (the card counts the tracks in), and a set
+so the mix is the same next time; solo is not. Loading a set takes a moment (the player counts the tracks in), and a set
 plays in mono, which is what keeps eight tracks from filling the browser's
-memory. Play a set to the end and the card says how closely the tracks agreed.
+memory. Play a set to the end and the player says how closely the tracks agreed.
 Without JavaScript a set is a stack of separate players, not in sync.
 
 ## Drills, written as scripts
 
-On the running card, an exercise with a sound file has a **drills** link. A drill is a few lines saying what
+A set's drills are listed in its studio. Click one and its script opens in the
+editor beside the list, without leaving the page. A drill is a few lines saying what
 to play and how, written against the tune's bars and tracks, and the page
-checks it as you type. To start one, give it a name and the Transcribe!
+checks it as you type. To start one, open **new drill** under the list and give it a name and the Transcribe!
 marker export for the tune (an absolute path, like an attachment's). Then:
 
 ```
@@ -334,7 +342,7 @@ ranges are ordinary bars and beats inside the passage: `bass: [BAR4]=0`.
 A track is called by its name in the set, or `t1`, `t2`… in order. A track
 the script does not mention plays as the mixer has it. With no `speed` line
 the drill plays at the row's speed. Anything wrong is shown under the text
-with its line and column; **render** saves the script and plays the result,
+with its line and column; **render**, above the lists, saves the script and plays the result there,
 which you can also download. A set of more than four tracks starts with a
 `tracks` line naming the four the drill uses.
 
@@ -409,7 +417,7 @@ recording stops, you keep playing, and the next time it comes back in you
 find out whether you were still in the right place. Nothing is stretched:
 silence is exactly as long as the audio it replaces, so the pulse never moves.
 
-A drill is written as a short **script**. The drills page (Part 1, "Drills,
+A drill is written as a short **script**. The studio (Part 1, "Drills,
 written as scripts") is the easy way in: it checks the script as you type and
 plays the result. This part is the whole language, with a recipe for every
 drill the old `loop` command had.
@@ -539,7 +547,7 @@ anything the named drills never offered.
 
 ## Running it
 
-Write the script on an exercise's **drills** page, under a set that has the
+Write the script in the **studio** of a set that has the
 audio and the marker file. It is checked as you type, and **render** mixes it
 into a `.wav` you can play and download. The markers' times are the audio
 file's own: mark up the whole tune, not a snippet cut from it.
