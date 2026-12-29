@@ -11,16 +11,12 @@ import pytest
 from music_tools.db.connection import open_db
 from music_tools.db.migrate import migrate
 from music_tools.domain import undo
+from tests.conftest import journaled_rows
 
 NOW = datetime(2026, 7, 5, 22, 27)
 
 
-def rows(conn):
-    """Every row of every journaled table, to compare before and after."""
-    return {
-        table: [tuple(row) for row in conn.execute(f"SELECT * FROM {table} ORDER BY id")]
-        for table in undo.JOURNALED
-    }
+rows = journaled_rows
 
 
 def add_module(conn, name, position=1):

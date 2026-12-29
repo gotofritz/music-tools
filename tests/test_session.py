@@ -11,6 +11,7 @@ import pytest
 
 from music_tools.db import repository as repo
 from music_tools.db.connection import transaction
+from music_tools.domain import undo
 from music_tools.domain.scheduling import Algorithm
 from music_tools.domain.session import (
     EntryClosed,
@@ -35,7 +36,7 @@ from music_tools.domain.session import (
     stop_exercise,
     switch_exercise,
 )
-from tests.conftest import SteadyRandom
+from tests.conftest import SteadyRandom, journaled_rows
 
 NOW = datetime(2026, 7, 5, 22, 27)
 #: Jitter dialled out, so the dates a start schedules are assertable.
@@ -721,7 +722,7 @@ def test_a_false_start_is_discarded_rather_than_logged(db, stomp):
         db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG
     )
 
-    discard_entry(db, entry_id=started.entry.id)
+    discard_entry(db, now=NOW, entry_id=started.entry.id)
 
     assert repo.get_entry(db, started.entry.id) is None
     assert day_summary(db, day=date(2026, 7, 5), now=NOW).total_seconds == 0
@@ -735,12 +736,12 @@ def test_a_finished_line_is_not_discarded(db, stomp, steady_rng):
     done(db, started.entry.id, steady_rng)
 
     with pytest.raises(EntryClosed):
-        discard_entry(db, entry_id=started.entry.id)
+        discard_entry(db, now=NOW, entry_id=started.entry.id)
 
 
 def test_discarding_something_that_is_not_there_is_an_error(db):
     with pytest.raises(UnknownEntry):
-        discard_entry(db, entry_id=404)
+        discard_entry(db, now=NOW, entry_id=404)
 
 
 # @openspec practice-log#left-running-overnight
@@ -941,7 +942,9 @@ def logged(db, slap):
 def test_amending_an_entry_rewrites_only_what_was_given(db, logged):
     entry = repo.entries_for_day(db, logged.day_id)[0]
 
-    amended = amend_entry(db, entry_id=entry.id, description="Stomp! (Godsmack)")
+    amended = amend_entry(
+        db, now=NOW, entry_id=entry.id, description="Stomp! (Godsmack)"
+    )
 
     assert amended.description == "Stomp! (Godsmack)"
     assert amended.speed == "80%"  # untouched
@@ -953,7 +956,7 @@ def test_amending_an_entry_rewrites_only_what_was_given(db, logged):
 def test_amending_the_times_moves_the_day_total(db, logged):
     entry = repo.entries_for_day(db, logged.day_id)[0]
 
-    amend_entry(db, entry_id=entry.id, ended_at=NOW + timedelta(minutes=35))
+    amend_entry(db, now=NOW, entry_id=entry.id, ended_at=NOW + timedelta(minutes=35))
 
     summary = day_summary(db, day=NOW.date())
     assert format_duration(summary.total_seconds) == "00:35"
@@ -965,6 +968,7 @@ def test_an_entry_that_crossed_midnight_keeps_its_own_dates(db, logged):
 
     amended = amend_entry(
         db,
+        now=NOW,
         entry_id=entry.id,
         started_at=datetime(2026, 7, 5, 23, 50),
         ended_at=datetime(2026, 7, 6, 0, 20),
@@ -977,19 +981,19 @@ def test_an_entry_that_crossed_midnight_keeps_its_own_dates(db, logged):
 def test_the_running_entry_is_not_amended_here(db, logged):
     """The clock is the clock: `done` and `stop` write it, not the editor."""
     with pytest.raises(EntryRunning):
-        amend_entry(db, entry_id=logged.id, description="whatever I am playing")
+        amend_entry(db, now=NOW, entry_id=logged.id, description="whatever I am playing")
 
 
 def test_amending_something_that_is_not_there_is_an_error(db):
     with pytest.raises(UnknownEntry):
-        amend_entry(db, entry_id=404, description="nothing")
+        amend_entry(db, now=NOW, entry_id=404, description="nothing")
 
 
 # @openspec practice-log#removed
 def test_a_line_can_be_taken_out_of_the_log(db, logged):
     entry = repo.entries_for_day(db, logged.day_id)[0]
 
-    delete_entry(db, entry_id=entry.id)
+    delete_entry(db, now=NOW, entry_id=entry.id)
 
     assert repo.get_entry(db, entry.id) is None
     assert day_summary(db, day=NOW.date()).total_seconds == 0
@@ -999,12 +1003,12 @@ def test_a_line_can_be_taken_out_of_the_log(db, logged):
 def test_the_running_line_is_not_deleted_by_hand(db, logged):
     """The clock again: `stop` drops it, and knows what that means."""
     with pytest.raises(EntryRunning):
-        delete_entry(db, entry_id=logged.id)
+        delete_entry(db, now=NOW, entry_id=logged.id)
 
 
 def test_deleting_something_that_is_not_there_is_an_error(db):
     with pytest.raises(UnknownEntry):
-        delete_entry(db, entry_id=404)
+        delete_entry(db, now=NOW, entry_id=404)
 
 
 # --- switching from one exercise to the next ----------------------------------
@@ -1086,3 +1090,90 @@ def test_switch_exercise_from_a_closed_line_is_refused(db, stomp, pops):
         switch_exercise(
             db, entry_id=404, exercise_id=pops.id, algorithm=None, now=LATER, rng=RNG
         )
+
+
+# --- undo -------------------------------------------------------------------
+
+
+# @openspec undo#stop-undone
+def test_undoing_a_stop_puts_the_line_and_the_schedule_back(db, stomp):
+    start_exercise(db, exercise_id=stomp.id, now=NOW, rng=RNG)
+    before = journaled_rows(db)
+    later = NOW + timedelta(minutes=10)
+    stop_exercise(
+        db, exercise_id=stomp.id, algorithm=Algorithm.NORMAL, now=later, rng=RNG
+    )
+    assert undo.newest(db, now=later).undo == "done Stomp!"
+
+    undo.undo(db, now=later)
+
+    assert journaled_rows(db) == before
+    assert current_entry(db, now=later) is not None
+
+
+# @openspec undo#switch-is-one-step
+def test_a_switch_undoes_in_one_step(db, stomp, songs):
+    freak = repo.create_exercise(db, module_id=songs.id, name="le freak")
+    start_exercise(db, exercise_id=stomp.id, now=NOW, rng=RNG)
+    before = journaled_rows(db)
+    later = NOW + timedelta(minutes=10)
+    running = loaded(current_entry(db, now=later))
+    switch_exercise(
+        db,
+        entry_id=running.id,
+        exercise_id=freak.id,
+        algorithm=Algorithm.SHORT,
+        now=later,
+        rng=RNG,
+    )
+    assert undo.newest(db, now=later).undo == "switch to le freak"
+
+    undo.undo(db, now=later)
+
+    assert journaled_rows(db) == before
+    assert loaded(current_entry(db, now=later)).exercise_id == stomp.id
+
+
+# @openspec undo#log-line-edit-undone
+def test_undoing_a_log_edit_puts_the_old_time_back(db, logged):
+    entry = repo.entries_for_day(db, logged.day_id)[0]
+    before = journaled_rows(db)
+    amend_entry(db, now=NOW, entry_id=entry.id, started_at=NOW - timedelta(hours=1))
+
+    assert undo.undo(db, now=NOW) == "edit Stomp!"
+    assert journaled_rows(db) == before
+
+
+def test_every_session_write_is_a_step(db, stomp, logged):
+    """END, a start, a discard and a removed line each leave one step."""
+    labels = []
+    entry = repo.entries_for_day(db, logged.day_id)[0]
+    delete_entry(db, now=NOW, entry_id=entry.id)
+    labels.append(undo.newest(db, now=NOW).undo)
+    discard_entry(db, now=NOW, entry_id=logged.id)
+    labels.append(undo.newest(db, now=NOW).undo)
+    started = start_exercise(db, exercise_id=stomp.id, now=NOW, rng=RNG)
+    labels.append(undo.newest(db, now=NOW).undo)
+    finish_entry(
+        db, entry_id=started.entry.id, algorithm=Algorithm.HOLD, now=NOW, rng=RNG
+    )
+    labels.append(undo.newest(db, now=NOW).undo)
+    end_day(db, now=NOW)
+    labels.append(undo.newest(db, now=NOW).undo)
+    reopen_day(db, now=NOW)
+    labels.append(undo.newest(db, now=NOW).undo)
+    start_ad_hoc(db, description="warm-up", now=NOW, rng=RNG)
+    labels.append(undo.newest(db, now=NOW).undo)
+    start_day(db, now=NOW + timedelta(days=1))
+    labels.append(undo.newest(db, now=NOW + timedelta(days=1)).undo)
+
+    assert labels == [
+        "remove Stomp!",
+        "discard Practice",
+        "start Stomp!",
+        "done Stomp! (hold)",
+        "END",
+        "reopen the day",
+        "start warm-up",
+        "open the day",
+    ]

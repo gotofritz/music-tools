@@ -28,6 +28,7 @@ def practice_day_for(now: datetime) -> date:
     """Which practice day an instant falls in, at the 4am boundary."""
     return (now - timedelta(hours=END_OF_DAY_HOUR)).date()
 
+
 INTERVALS = (1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 104, 108, 112, 120)
 
 JITTER = 0.05

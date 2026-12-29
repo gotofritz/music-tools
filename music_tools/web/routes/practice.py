@@ -251,7 +251,7 @@ async def discard(
     if entry is None:
         raise HTTPException(status_code=404, detail="no entry with that id")
     try:
-        session.discard_entry(conn, entry_id=entry_id)
+        session.discard_entry(conn, entry_id=entry_id, now=now)
     except session.EntryClosed:
         raise HTTPException(
             status_code=409, detail="that entry is already finished"
@@ -287,6 +287,7 @@ async def amend_entry(
     try:
         amended = session.amend_entry(
             conn,
+            now=now,
             entry_id=entry_id,
             started_at=_at(posted.get("started_at"), entry.started_at),
             ended_at=_at(posted.get("ended_at"), entry.started_at),
@@ -323,7 +324,7 @@ def remove_entry(
     if entry is None:
         raise HTTPException(status_code=404, detail="no entry with that id")
     try:
-        session.delete_entry(conn, entry_id=entry_id)
+        session.delete_entry(conn, entry_id=entry_id, now=now)
     except session.EntryRunning:
         raise HTTPException(
             status_code=409, detail="that entry is the running clock"

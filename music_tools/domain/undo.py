@@ -134,7 +134,9 @@ def _restore(
         if top is None:
             return None
         conn.execute("PRAGMA defer_foreign_keys = ON")
-        current = Step(_open(conn, label=top["label"], kind=record, now=now), top["label"])
+        current = Step(
+            _open(conn, label=top["label"], kind=record, now=now), top["label"]
+        )
         try:
             images = conn.execute(
                 "SELECT tbl, row_id, before FROM undo_row WHERE step_id = ?"
@@ -150,7 +152,9 @@ def _restore(
         return top["label"]
 
 
-def _put_back(conn: sqlite3.Connection, table: str, row_id: int, before: str | None) -> None:
+def _put_back(
+    conn: sqlite3.Connection, table: str, row_id: int, before: str | None
+) -> None:
     if table not in JOURNALED:  # pragma: no cover - only the triggers write tbl
         raise ValueError(f"not a journaled table: {table}")
     if before is None:

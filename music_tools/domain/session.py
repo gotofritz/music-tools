@@ -20,7 +20,9 @@ gaps, nothing re-tiles, and an entry left running from an earlier day is
 discarded rather than closed at an invented moment.
 
 The clock is always an argument. Nothing in this module calls
-`datetime.now()`; the CLI is the only place that does.
+`datetime.now()`; `web/deps.py` is the only place that does.
+
+Every write the player makes is one undo step (`domain/undo.py`).
 """
 
 import random
@@ -29,6 +31,7 @@ from datetime import date, datetime, timedelta
 
 from music_tools.db import repository as repo
 from music_tools.db.connection import transaction
+from music_tools.domain import undo
 from music_tools.domain.models import (
     DaySummary,
     DoneResult,
@@ -75,7 +78,7 @@ def start_day(
     Starting an exercise opens the day it falls in anyway, so this is only for
     a day that wants notes on it before anything is played.
     """
-    with transaction(conn):
+    with undo.step(conn, label="open the day", now=now):
         return _start_day(conn, now=now, notes=notes)
 
 
@@ -88,7 +91,7 @@ def end_day(conn: sqlite3.Connection, *, now: datetime) -> PracticeDay | None:
     with no end in the history. A day with nothing logged has nothing to end,
     so it is `None` and no day is opened.
     """
-    with transaction(conn):
+    with undo.step(conn, label="END", now=now):
         day = repo.get_day(conn, practice_day_for(now))
         if day is None or not repo.entries_for_day(conn, day.id):
             return None
@@ -99,7 +102,7 @@ def end_day(conn: sqlite3.Connection, *, now: datetime) -> PracticeDay | None:
 
 def reopen_day(conn: sqlite3.Connection, *, now: datetime) -> PracticeDay | None:
     """Back to practising today: clear the end, and the log is today's again."""
-    with transaction(conn):
+    with undo.step(conn, label="reopen the day", now=now):
         day = repo.get_day(conn, practice_day_for(now))
         if day is None:
             return None
@@ -137,10 +140,11 @@ def start_exercise(
     becomes this exercise's, keeps the time START was pressed, and runs on. A
     line given a name of its own (`start --ad-hoc warm-up`) is closed instead.
     """
-    with transaction(conn):
+    with undo.step(conn, label="start", now=now) as current:
         exercise = repo.get_exercise(conn, exercise_id)
         if exercise is None:
             raise UnknownExercise(exercise_id)
+        current.label = f"start {exercise.name}"
         running = _running_for(conn, now=now)
         if running is not None and running.exercise_id == exercise_id:
             return StartResult(entry=running, closed=None)
@@ -172,7 +176,7 @@ def switch_exercise(
     `None` discards it, as `discard_entry` does. Then the next one starts now.
     It is one transaction, so a refusal leaves the running line as it was.
     """
-    with transaction(conn):
+    with undo.step(conn, label="switch", now=now) as current:
         entry = repo.get_entry(conn, entry_id)
         if entry is None:
             raise UnknownEntry(entry_id)
@@ -181,6 +185,7 @@ def switch_exercise(
         exercise = repo.get_exercise(conn, exercise_id)
         if exercise is None:
             raise UnknownExercise(exercise_id)
+        current.label = f"switch to {exercise.name}"
         if algorithm is None:
             repo.delete_entry(conn, entry.id)
         else:
@@ -224,7 +229,7 @@ def start_ad_hoc(
     snapshot, so there is nothing to schedule when it finishes. The entry it
     closes is scheduled, though, exactly as `start_exercise` schedules it.
     """
-    with transaction(conn):
+    with undo.step(conn, label=f"start {description}", now=now):
         day = _start_day(conn, now=now)
         closed = _close_running(conn, day_id=day.id, now=now, rng=rng)
         entry = repo.create_entry(
@@ -254,12 +259,13 @@ def finish_entry(
     if one is given — is written now. An ad-hoc entry has no exercise, so
     there is nothing to schedule and the line is simply closed.
     """
-    with transaction(conn):
+    with undo.step(conn, label="done", now=now) as current:
         entry = repo.get_entry(conn, entry_id)
         if entry is None:
             raise UnknownEntry(entry_id)
         if entry.ended_at is not None:
             raise EntryClosed(entry_id)
+        current.label = done_label(entry.description, algorithm)
         return _finish(conn, entry, algorithm=algorithm, now=now, rng=rng, notes=notes)
 
 
@@ -341,6 +347,36 @@ def stop_exercise(
     is honest; inventing one before there is a line to follow on from is not,
     and a day with nothing logged in it yet writes nothing.
     """
+    with undo.step(conn, label="done", now=now) as current:
+        exercise = repo.get_exercise(conn, exercise_id)
+        if exercise is not None:
+            current.label = done_label(exercise.name, algorithm)
+        return _stop(
+            conn,
+            exercise_id=exercise_id,
+            algorithm=algorithm,
+            now=now,
+            rng=rng,
+            notes=notes,
+        )
+
+
+def done_label(name: str | None, algorithm: Algorithm) -> str:
+    """What the undo button says for a stop: `done le freak`, `done x (short)`."""
+    suffix = "" if algorithm is Algorithm.NORMAL else f" ({algorithm})"
+    return f"done {name or DEFAULT_DESCRIPTION}{suffix}"
+
+
+def _stop(
+    conn: sqlite3.Connection,
+    *,
+    exercise_id: int,
+    algorithm: Algorithm,
+    now: datetime,
+    rng: random.Random,
+    notes: str | None,
+) -> DoneResult | None:
+    """The body of `stop_exercise`, inside its step."""
     running = _running_for(conn, now=now)
     if running is not None:
         if running.exercise_id is None:
@@ -478,19 +514,20 @@ def _last_end(conn: sqlite3.Connection, *, day_id: int) -> datetime | None:
     return max(ends) if ends else None
 
 
-def discard_entry(conn: sqlite3.Connection, *, entry_id: int) -> None:
+def discard_entry(conn: sqlite3.Connection, *, entry_id: int, now: datetime) -> None:
     """A false start: the entry goes, and no time is logged against it.
 
     The same rule as the entry left running from an earlier day — time nobody
     attributed is not practice time. A finished line is refused: correcting or
     removing one of those is `amend_entry` and `delete_entry`.
     """
-    with transaction(conn):
+    with undo.step(conn, label="discard", now=now) as current:
         entry = repo.get_entry(conn, entry_id)
         if entry is None:
             raise UnknownEntry(entry_id)
         if entry.ended_at is not None:
             raise EntryClosed(entry_id)
+        current.label = f"discard {entry.description or DEFAULT_DESCRIPTION}"
         repo.delete_entry(conn, entry.id)
 
 
@@ -551,6 +588,7 @@ def amend_entry(
     conn: sqlite3.Connection,
     *,
     entry_id: int,
+    now: datetime,
     started_at: datetime | None = None,
     ended_at: datetime | None = None,
     description: str | None = None,
@@ -571,12 +609,13 @@ def amend_entry(
     Nothing re-tiles: closing a gap in the middle of a session is the caller's
     business, and the day's total is the sum of its entries either way.
     """
-    with transaction(conn):
+    with undo.step(conn, label="edit log line", now=now) as current:
         entry = repo.get_entry(conn, entry_id)
         if entry is None:
             raise UnknownEntry(entry_id)
         if entry.ended_at is None:
             raise EntryRunning(entry_id)
+        current.label = f"edit {entry.description or DEFAULT_DESCRIPTION}"
         fields = {
             "started_at": started_at,
             "ended_at": ended_at,
@@ -589,7 +628,7 @@ def amend_entry(
         return repo.update_entry(conn, entry.id, **given) if given else entry
 
 
-def delete_entry(conn: sqlite3.Connection, *, entry_id: int) -> None:
+def delete_entry(conn: sqlite3.Connection, *, entry_id: int, now: datetime) -> None:
     """Take a line out of the log altogether.
 
     For the block that should never have been written down — a session logged
@@ -598,12 +637,13 @@ def delete_entry(conn: sqlite3.Connection, *, entry_id: int) -> None:
     The entry being practised is refused for the same reason it cannot be
     amended: `discard_entry` is what drops that one.
     """
-    with transaction(conn):
+    with undo.step(conn, label="remove log line", now=now) as current:
         entry = repo.get_entry(conn, entry_id)
         if entry is None:
             raise UnknownEntry(entry_id)
         if entry.ended_at is None:
             raise EntryRunning(entry_id)
+        current.label = f"remove {entry.description or DEFAULT_DESCRIPTION}"
         repo.delete_entry(conn, entry.id)
 
 
