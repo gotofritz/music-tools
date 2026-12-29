@@ -1,6 +1,6 @@
 {# A track set's studio, as wide as the window. From the top: the player, the
-   rendered drill, then two columns: the markers and loops side by side on the
-   left, and the drills box on the right (its pulldown over the script editor).
+   rendered drill, then one grid of three columns: the markers, the loops, and
+   the drills box (its pulldown over the script editor).
    The markers tools are in the player's controls. Loops are coming. #}
 {% extends "base.html" %}
 {% block body_class %} class="wide"{% endblock %}
@@ -17,16 +17,14 @@
 {% include "_player.html" %}
 {% include "_drill_render.html" %}
 <div class="studio-work">
-  <div class="studio-pair">
-    <fieldset class="studio-list">
-      <legend>markers</legend>
-      {% with group_id = group.id %}{% include "_markers_list.html" %}{% endwith %}
-    </fieldset>
-    <fieldset class="studio-list">
-      <legend>loops</legend>
-      <p class="muted">Loops are coming.</p>
-    </fieldset>
-  </div>
+  <fieldset class="studio-list">
+    <legend>markers</legend>
+    {% with group_id = group.id %}{% include "_markers_list.html" %}{% endwith %}
+  </fieldset>
+  <fieldset class="studio-list">
+    <legend>loops</legend>
+    <p class="muted">Loops are coming.</p>
+  </fieldset>
   <fieldset class="studio-drills">
     <legend>drills</legend>
     {% include "_drill_list.html" %}

@@ -19,8 +19,8 @@ way to act on more than one drill at a time.
 - **New drill** is the first entry of the pulldown, so it is in view however long the list: a name box that creates and selects it.
 - **Renaming** moves from the editor's heading into the pulldown: double-click an entry and it
   becomes a box that saves when it changes. The heading goes.
-- **Removed**: the folding drills list on the left and its new-drill form; the markers and
-  loops lists take the left column alone.
+- **Removed**: the folding drills list on the left and its new-drill form; the markers list,
+  the loops list and the drills box are one grid of three columns, the drills a little wider.
 
 ## Capabilities
 

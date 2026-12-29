@@ -244,9 +244,9 @@ Every sound file is in a track set, and every set has a **studio**: open it
 from the exercise's card in the catalogue, or from the **studio** link on
 today's running card, or from the **♪** beside its name in the finder, the
 catalogue and the day log. The page is as wide as the window. From the top it
-has the player, the rendered drill, and then two columns: on the left the
-markers and loops lists side by side, and on the right the **drills** box, with
-the set's drills in a pulldown over the script editor. Loops are coming; for
+has the player, the rendered drill, and then three columns: the markers list,
+the loops list, and the **drills** box, with the set's drills in a pulldown over
+the script editor. Loops are coming; for
 now their list says so.
 
 Two keys work anywhere on the page except while you type in a box:

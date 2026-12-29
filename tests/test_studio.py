@@ -45,11 +45,15 @@ def test_the_studio_has_the_player_render_lists_and_drills_in_order(
     page = client.get(f"/studio/{stems}").text
 
     parts = ['class="player set"', 'class="marker-tools"', 'class="tracks"']
-    parts += ['id="drill-render"', 'class="studio-pair"']
+    parts += ['id="drill-render"', 'class="studio-work"']
     parts += ["<legend>markers</legend>", "<legend>loops</legend>"]
     parts += ['<fieldset class="studio-drills">', 'id="studio-editor"']
     at = [page.index(part) for part in parts]
     assert at == sorted(at)
+    # one grid of three columns: markers, loops, drills, with nothing between
+    work = section(page, 'class="studio-work"', 'id="studio-editor"')
+    assert work.count("<fieldset") == 3
+    assert "<div" not in work.split("<fieldset", 1)[0] + work.split("</fieldset>")[1]
     assert "<h1>le freak" in page
     assert (
         section(page, 'class="tracks"', 'id="drill-render"').count('class="track"') == 2
@@ -87,7 +91,7 @@ def test_only_the_studio_is_as_wide_as_the_window(client, stems):
 # @openspec studio#placeholders
 def test_the_loops_list_is_a_placeholder(client, stems):
     page = client.get(f"/studio/{stems}").text
-    lists = section(page, 'class="studio-pair"', 'class="studio-drills"')
+    lists = section(page, 'class="studio-work"', 'class="studio-drills"')
 
     assert "<legend>loops</legend>" in lists
     assert lists.count("coming") == 1

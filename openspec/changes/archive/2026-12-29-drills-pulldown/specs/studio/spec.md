@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: A studio for each track set
-Every track set SHALL have a studio page, as wide as the window. From top to bottom it SHALL show the exercise's name and the set's, the player with the markers tools in its controls, the rendered drill, and then two columns: on the left the markers and loops lists side by side, and on the right the drills box. A set that is gone SHALL be a 404.
+Every track set SHALL have a studio page, as wide as the window. From top to bottom it SHALL show the exercise's name and the set's, the player with the markers tools in its controls, the rendered drill, and then one grid of three columns: the markers list, the loops list, and the drills box, a little wider than either list. A set that is gone SHALL be a 404.
 
 #### Scenario: Layout
 - **WHEN** the studio of a set with two tracks is opened

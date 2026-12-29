@@ -1037,8 +1037,8 @@ details.day > summary {
 }
 
 /* The studio, as wide as the window: the player and the rendered drill across
-   the top, then the markers and loops side by side on the left and the drills
-   box (the pulldown over the editor) taking the rest. */
+   the top, then one grid: markers, loops and the drills box (the pulldown over
+   the editor), the drills a little wider. */
 body.wide > header,
 body.wide main > * {
   max-width: none;
@@ -1046,9 +1046,9 @@ body.wide main > * {
 
 .studio-work {
   display: grid;
-  grid-template-columns: minmax(22rem, 30rem) minmax(0, 1fr);
-  gap: 1rem;
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 0.6rem;
+  align-items: start;
   margin-top: 1rem;
 }
 
@@ -1058,24 +1058,13 @@ body.wide main > * {
   }
 }
 
-.studio-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.6rem;
-  align-items: start;
-}
-
-.studio-pair .studio-list {
-  margin: 0;
-}
-
-/* The drills box: the pulldown and delete on one row, the editor under them.
-   The menu hangs over the editor until it is closed. */
-.studio-drills {
+.studio-work > fieldset {
   margin: 0;
   min-width: 0;
 }
 
+/* The drills box: the pulldown and delete on one row, the editor under them.
+   The menu hangs over the editor until it is closed. */
 .drill-pulldown {
   position: relative;
 }
@@ -1160,10 +1149,6 @@ fieldset {
 .studio-mark {
   text-decoration: none;
   margin-left: 0.3em;
-}
-
-.studio-list {
-  margin: 0 0 0.6rem;
 }
 
 .studio-list p {
