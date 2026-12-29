@@ -309,8 +309,8 @@ boxes in the toolbar above it, which stays put while the list scrolls:
 - **beats**: how many to a bar (4).
 - **bars between**: how many bars apart the two are (1). Two bars far apart,
   such as M1 and M17 with 16 between, give a steadier tempo.
-- **phrase every**: bars to a phrase, counted from the first of the two (4,
-  or 0 for none).
+- **a phrase every** so many bars (4), counted from the first of the two:
+  tick it to lay phrases too; left alone, none are laid.
 - **off beats**: one halfway between every two beats.
 
 **Lay grid** fills the whole tune with them, forwards to the end and back to

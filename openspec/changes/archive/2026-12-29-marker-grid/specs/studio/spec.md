@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Laying a grid in the studio
-In a toolbar over the markers list, which stays put while the list scrolls and also holds create loops, the player SHALL be able to lay a grid from exactly two picked bar markers, with boxes for beats per bar, bars between the picks, off beats and a phrase every N bars. **Clear grid** SHALL show while the set has grid markers. Both SHALL answer with the markers list.
+In a toolbar over the markers list, which stays put while the list scrolls and also holds create loops, the player SHALL be able to lay a grid from exactly two picked bar markers, with boxes for beats per bar, bars between the picks, off beats, and a phrase every N bars, which is off until ticked. **Clear grid** SHALL show while the set has grid markers. Both SHALL answer with the markers list.
 
 #### Scenario: Grid form
 - **WHEN** the studio of a set with markers opens

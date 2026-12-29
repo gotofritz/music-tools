@@ -10,8 +10,9 @@
   <label>beats <input type="number" name="beats" value="4" min="1" max="16" size="2"></label>
   <label>bars between <input type="number" name="bars" value="1" min="1" size="3"
          title="how many bars apart the two picked markers are: far apart gives a steadier tempo"></label>
-  <label>phrase every <input type="number" name="phrase_every" value="4" min="0" size="2"
-         title="bars to a phrase, counted from the first pick; 0 for none"></label>
+  <label><input type="checkbox" name="phrases" value="true"> a phrase every</label>
+  <label><input type="number" name="phrase_every" value="4" min="1" size="2" aria-label="bars to a phrase"
+         title="bars to a phrase, counted from the first pick"> bars</label>
   <label><input type="checkbox" name="offbeats" value="true"> off beats</label>
   <button type="submit" class="lay-grid" disabled
           title="pick two bar markers in the list, then lay bars, beats and phrases over the tune">lay grid</button>

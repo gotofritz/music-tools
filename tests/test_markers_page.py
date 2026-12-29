@@ -331,6 +331,7 @@ def test_the_grid_form_sits_in_the_toolbar_over_the_markers_list(client, conn, s
         'name="bars" value="1"',
         'name="phrase_every" value="4"',
         'name="offbeats"',
+        'name="phrases" value="true">',
     ):
         assert box in form
     assert 'class="lay-grid" disabled' in form
@@ -384,3 +385,18 @@ def test_the_grid_is_cleared_from_the_list(client, conn, stems):
     assert response.status_code == 200
     assert 'data-laid="true"' not in response.text
     assert len(listed(conn, stems)) == 2
+
+
+# @openspec studio#grid-laid-from-the-list
+def test_phrases_are_laid_only_when_asked_for(client, conn, stems):
+    ids = [str(add(conn, stems, "bar", at).id) for at in (500, 1500)]
+    grid = {"id": ids, "beats": "4", "bars": "1", "phrase_every": "2"}
+
+    client.post(f"/studio/{stems}/markers/grid", data=grid, headers=HTMX)
+    without = [kind for _, kind, _ in listed(conn, stems)].count("phrase")
+    client.post(
+        f"/studio/{stems}/markers/grid", data=grid | {"phrases": "true"}, headers=HTMX
+    )
+
+    assert without == 0
+    assert [kind for _, kind, _ in listed(conn, stems)].count("phrase") == 2
