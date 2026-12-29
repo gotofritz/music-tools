@@ -5,9 +5,9 @@ Tests first in each: a failing test, then the code. Each test names its scenario
 
 ## 1. The model
 
-- [ ] 1.1 Migration `013_loop.sql`, journaled; repository create, list, delete; tests for `loops#made`, `loops#from-the-start`, `loops#order`, `loops#deleted-marker`
-- [ ] 1.2 `domain/loops.py`: make one (refusals), names and spans worked out; tests for `loops#follows-its-markers`, `loops#crossed`, `loops#backwards`, `loops#twice`, `loops#another-set`
-- [ ] 1.3 From a run, merge, delete several, each one step; tests for `loops#from-a-run`, `loops#merged`, `loops#merged-onto-one-that-is-there`, `loops#loops-deleted-together`
+- [x] 1.1 Migration `013_loop.sql`, journaled; repository create, list, delete; tests for `loops#made`, `loops#from-the-start`, `loops#order`, `loops#deleted-marker`
+- [x] 1.2 `domain/loops.py`: make one (refusals), names and spans worked out; tests for `loops#follows-its-markers`, `loops#crossed`, `loops#backwards`, `loops#twice`, `loops#another-set`
+- [x] 1.3 From a run, merge, delete several, each one step; tests for `loops#from-a-run`, `loops#merged`, `loops#merged-onto-one-that-is-there`, `loops#loops-deleted-together`
 
 ## 2. The studio
 
