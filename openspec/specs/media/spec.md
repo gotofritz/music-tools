@@ -2,27 +2,20 @@
 
 ## Purpose
 
-Attaches to an exercise the material it is practised from: sound and video files, YouTube links, scores and notes, with several sound files able to form one track set.
+Attaches to an exercise the sound files it is practised from, with several able to form one track set.
 
 ## Requirements
 
 ### Requirement: Kinds of attachment
-An attachment SHALL be a file (audio or video), a YouTube link, a score or a text, and carry only what its kind needs: a path, a link or the text. Another kind, or a missing value, SHALL be refused.
+An attachment SHALL be a sound file, carried by its path. A video file, a link, a score or a text SHALL be refused, and so SHALL a missing path.
 
 #### Scenario: Each kind
-- **WHEN** a file, a link, a score and a text are attached
-- **THEN** each holds its path, link or text
+- **WHEN** a sound file is attached
+- **THEN** it holds its path
 
 #### Scenario: Unknown or incomplete
-- **WHEN** the kind is unknown, or its value is missing
+- **WHEN** the kind is not a sound file, or its path is missing
 - **THEN** it is refused
-
-### Requirement: One box for every kind
-What is typed in one box SHALL be enough to tell the kind: a web address is a link, a path ending in `.pdf` or `.mscz` a score, any other path a file, and anything else a text.
-
-#### Scenario: Kind worked out
-- **WHEN** a link, a `.pdf` path, a `.wav` path and a sentence are typed
-- **THEN** they are a link, a score, a file and a text
 
 ### Requirement: Allowed folders
 A path SHALL be absolute, exist, and be inside the allowed folders after `..` and links are resolved. They are those in `MUSIC_TOOLS_MEDIA_ROOTS`, or else the home folder and the database's. One pair of quotes around a path SHALL be dropped. The check SHALL run again when a file is served.
@@ -59,7 +52,7 @@ An attachment SHALL refer to its file by path. Removing it SHALL leave the file 
 - **THEN** the file is still on disk
 
 ### Requirement: A file once per exercise
-A file or score SHALL be attached to an exercise only once, however its path is spelled. Another exercise MAY use it.
+A file SHALL be attached to an exercise only once, however its path is spelled. Another exercise MAY use it.
 
 #### Scenario: Same file again
 - **WHEN** a file is attached again, with another spelling of its path or into a set
@@ -74,7 +67,7 @@ A file or score SHALL be attached to an exercise only once, however its path is 
 - **THEN** it can be attached again
 
 ### Requirement: Track sets
-Every file SHALL be in a set, alone at first. A set SHALL hold at most eight files whose lengths differ by no more than 0.25 seconds. Only files SHALL be in one. A set with nothing left in it SHALL be removed.
+Every file SHALL be in a set, alone at first. A set SHALL hold at most eight files whose lengths differ by no more than 0.25 seconds. A set with nothing left in it SHALL be removed.
 
 #### Scenario: Second track
 - **WHEN** a file is added to another's set
@@ -137,13 +130,28 @@ An attachment SHALL be able to point at another value of its own kind, keeping i
 - **WHEN** the new file is outside the folders, missing, already on the exercise or not as long as its set
 - **THEN** the attachment stays as it was
 
-### Requirement: YouTube links
-A YouTube link SHALL be shown as an embedded player with the plain link beside it, and any other link as a link.
+### Requirement: One box for a sound file
+What is typed in the add box SHALL be a path to a sound file. A web address, a sentence, or a path ending in a score's suffix (`.pdf`, `.mscz`) or a video's (`.mp4`, `.m4v`, `.mov`, `.mkv`, `.webm`, `.avi`) SHALL be refused with a message that only sound files are attached.
 
-#### Scenario: Embedded
-- **WHEN** a YouTube link is on the card
-- **THEN** the card has the embedded player and the link
+#### Scenario: Sound file typed
+- **WHEN** a `.wav` path is typed
+- **THEN** it is attached as a sound file
 
-#### Scenario: Another site
-- **WHEN** the link is not YouTube's
-- **THEN** it is shown as a link
+#### Scenario: Something else typed
+- **WHEN** a link, a sentence, a `.pdf` path or a `.mp4` path is typed
+- **THEN** it is refused, and the message says only sound files are attached
+
+### Requirement: Retired kinds are deleted
+Videos, links, scores and texts attached before this change SHALL be deleted from the database once, when it is upgraded, with any set left with no file and that set's drills and markers. The files on disk SHALL be left alone, and every other row SHALL be kept.
+
+#### Scenario: Stored link, score and text
+- **WHEN** the database is upgraded with a link, a score and a text attached
+- **THEN** they are gone, and the exercise and its sound files are as they were
+
+#### Scenario: Stored video
+- **WHEN** the database is upgraded with a video alone in its set, and another in a set with a sound file
+- **THEN** both videos are gone, the first set with its drills and markers, and the second set keeps its sound file
+
+#### Scenario: Files on disk
+- **WHEN** the database is upgraded
+- **THEN** the deleted attachments' files are still on disk

@@ -972,14 +972,64 @@ details.day > summary {
   white-space: nowrap;
 }
 
-/* The studio: the player and the rendered drill across the top, then the
-   lists in a narrow column on the left and the editor taking the rest. */
+/* The studio, as wide as the window: the player and the rendered drill across
+   the top, then the lists on the left (the drills, which fold away, over the
+   markers and loops side by side) and the editor taking the rest. */
+body.wide > header,
+body.wide main > * {
+  max-width: none;
+}
+
 .studio-work {
   display: grid;
-  grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr);
+  grid-template-columns: minmax(22rem, 30rem) minmax(0, 1fr);
   gap: 1rem;
-  align-items: start;
+  align-items: stretch;
   margin-top: 1rem;
+}
+
+@media (max-width: 60rem) {
+  .studio-work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.studio-lists {
+  display: flex;
+  flex-direction: column;
+}
+
+.studio-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  flex: 1;
+}
+
+.studio-pair .studio-list {
+  margin: 0;
+}
+
+/* Drawn like the fieldsets under it, its summary where their legend is. */
+.studio-drills {
+  border: 2px groove ThreeDFace;
+  border-radius: 6px;
+  padding: 0.35em 0.75em 0.6em;
+  margin: 0 0 0.6rem;
+}
+
+.studio-drills > summary {
+  cursor: pointer;
+}
+
+fieldset {
+  border-radius: 6px;
+}
+
+/* The ♪ beside an exercise with a sound file: the way to its studio. */
+.studio-mark {
+  text-decoration: none;
+  margin-left: 0.3em;
 }
 
 .studio-list {

@@ -8,6 +8,7 @@ from music_tools.db.connection import open_db, transaction
 from music_tools.db.migrate import (
     MIGRATIONS_DIR,
     MigrationError,
+    available_migrations,
     latest_version,
     migrate,
 )
@@ -39,6 +40,15 @@ def names(conn, kind):
 
 def user_version(conn):
     return conn.execute("PRAGMA user_version").fetchone()[0]
+
+
+def migrate_to(conn, version):
+    """`migrate`, stopping at `version`, for what a later one would undo."""
+    for number, path in available_migrations():
+        if user_version(conn) < number <= version:
+            conn.executescript(
+                f"BEGIN;{path.read_text()}PRAGMA user_version = {number};COMMIT;"
+            )
 
 
 # @openspec practice-database#new-file
@@ -83,7 +93,7 @@ def test_a_score_attached_before_the_rename_is_carried_over(memory_db):
             " VALUES (1, 'musescore', '/tunes/le-freak.mscz', 0, '2026-08-20T21:00')"
         )
 
-    migrate(memory_db)
+    migrate_to(memory_db, 3)  # 011 deletes every score
 
     kinds = [row[0] for row in memory_db.execute("SELECT kind FROM media_source")]
     assert kinds == ["score"]
@@ -150,6 +160,11 @@ def test_a_loop_script_stored_before_the_rename_is_a_drill(memory_db):
         memory_db.execute(
             "INSERT INTO media_group (exercise_id, position, added_at)"
             " VALUES (1, 0, '2026-12-28T21:00')"
+        )
+        memory_db.execute(
+            "INSERT INTO media_source"
+            " (exercise_id, group_id, kind, path, position, added_at)"
+            " VALUES (1, 1, 'file', '/tunes/x.wav', 0, '2026-12-28T21:00')"
         )
         memory_db.execute(
             "INSERT INTO loop_script"
@@ -272,3 +287,90 @@ def test_an_inner_transaction_commits_only_with_the_outer(db):
         assert db.in_transaction
     assert not db.in_transaction
     assert db.execute("SELECT count(*) FROM module").fetchone()[0] == 1
+
+
+def _at_version_10(conn) -> None:
+    conn.executescript(
+        "BEGIN;"
+        + "".join(
+            path.read_text()
+            for path in sorted(MIGRATIONS_DIR.glob("0*.sql"))
+            if int(path.name[:3]) <= 10
+        )
+        + "PRAGMA user_version = 10;COMMIT;"
+    )
+
+
+@pytest.fixture
+def attached_before_011(memory_db, tmp_path):
+    """Every kind of attachment as it could be stored before sound files only."""
+    _at_version_10(memory_db)
+    at = "'2026-12-28T21:00'"
+    lone_video = tmp_path / "lesson.MP4"
+    lone_video.write_bytes(b"video")
+    with transaction(memory_db):
+        memory_db.execute(
+            "INSERT INTO module (name, slug, log_group, position)"
+            " VALUES ('SONGS', 'songs', 'REPERTOIRE', 0)"
+        )
+        memory_db.execute("INSERT INTO exercise (module_id, name) VALUES (1, 'x')")
+        for group in (1, 2, 3):  # a lone video; a video beside a stem; a wav
+            memory_db.execute(
+                "INSERT INTO media_group (id, exercise_id, position, added_at)"
+                f" VALUES ({group}, 1, {group}, {at})"
+            )
+        memory_db.executescript(
+            "INSERT INTO media_source"
+            " (id, exercise_id, group_id, kind, path, url, body, position, added_at)"
+            " VALUES"
+            f" (1, 1, 1, 'file', '{lone_video}', NULL, NULL, 0, {at}),"
+            f" (2, 1, 2, 'file', '/t/take.mov', NULL, NULL, 0, {at}),"
+            f" (3, 1, 2, 'file', '/t/bass.wav', NULL, NULL, 1, {at}),"
+            f" (4, 1, 3, 'file', '/t/loop.wav', NULL, NULL, 0, {at}),"
+            f" (5, 1, NULL, 'youtube', NULL, 'https://youtu.be/x', NULL, 4, {at}),"
+            f" (6, 1, NULL, 'score', '/t/x.pdf', NULL, NULL, 5, {at}),"
+            f" (7, 1, NULL, 'text', NULL, NULL, 'two octaves', 6, {at});"
+            "INSERT INTO drill"
+            " (group_id, name, source, marker_path, created_at, updated_at)"
+            f" VALUES (1, 'gone', '[BAR1:BAR2]', '/t/m.txt', {at}, {at}),"
+            f" (3, 'kept', '[BAR1:BAR2]', '/t/m.txt', {at}, {at});"
+            "INSERT INTO marker (group_id, kind, at_ms)"
+            " VALUES (1, 'bar', 0), (3, 'bar', 0);"
+            "INSERT INTO undo_step (id, label, day, kind, created_at)"
+            f" VALUES (1, 'attach x', '2026-12-28', 'undo', {at});"
+            "INSERT INTO undo_row (step_id, tbl, row_id, before)"
+            " VALUES (1, 'media_source', 5, NULL);"
+        )
+    return {"lone_video": lone_video}
+
+
+# @openspec media#stored-link-score-and-text
+# @openspec media#stored-video
+def test_migrate_011_deletes_what_is_not_a_sound_file(memory_db, attached_before_011):
+    migrate(memory_db)
+
+    def ids(table):
+        return [
+            row[0] for row in memory_db.execute(f"SELECT id FROM {table} ORDER BY id")
+        ]
+
+    assert ids("media_source") == [3, 4]
+    assert ids("media_group") == [2, 3]
+    assert [row[0] for row in memory_db.execute("SELECT name FROM drill")] == ["kept"]
+    assert [row[0] for row in memory_db.execute("SELECT group_id FROM marker")] == [3]
+    assert ids("exercise") == [1]
+    assert ids("module") == [1]
+
+
+# @openspec media#files-on-disk
+def test_migrate_011_leaves_the_files_alone(memory_db, attached_before_011):
+    migrate(memory_db)
+
+    assert attached_before_011["lone_video"].read_bytes() == b"video"
+
+
+def test_migrate_011_clears_the_undo_journal(memory_db, attached_before_011):
+    migrate(memory_db)
+
+    assert memory_db.execute("SELECT count(*) FROM undo_step").fetchone()[0] == 0
+    assert memory_db.execute("SELECT count(*) FROM undo_row").fetchone()[0] == 0

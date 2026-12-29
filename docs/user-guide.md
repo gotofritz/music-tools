@@ -34,9 +34,8 @@ you ask one module at a time what to play.
   per **log group** (`TECHNIQUE`, `REPERTOIRE`) and a total for the day. The log
   group is a property of the module, which is how a day's practice adds up
   across several of them.
-- A row can also carry its **material**: the audio you play along to, a YouTube
-  link, a score, a note to yourself. Attach it once and it is in front of you
-  every time that row comes up.
+- A row can also carry its **material**: the sound files you play along to.
+  Attach them once and they are in front of you every time that row comes up.
 
 Everything lives in one file: `~/.local/share/music-tools/practice.db`. Set
 `MUSIC_TOOLS_DB` to keep it somewhere else.
@@ -78,7 +77,9 @@ than closed at a time nobody chose.
   The list under them stays empty until the box has at least three letters,
   or a module is chosen, or both. Three letters search every module; a module
   lists its exercises, overdue first; both together list that module's
-  matches. Click an exercise and it starts: the clock starts then.
+  matches. Click an exercise and it starts: the clock starts then. A **♪**
+  beside a name means the exercise has a sound file: click the ♪, not the
+  name, to go to its studio without starting anything.
 - **Under the finder is what you are practising right now**: what it is, how
   long you have been on it, its name, speed, target BPM and notes — editable
   where they are — and the list of its media (names, order, remove, mix, add
@@ -93,7 +94,8 @@ than closed at a time nobody chose.
   or a discard, what you had typed and chosen is still there.
 - **Log** is today, line by line, with the entry that is running now counting
   up. **Totals** underneath is the subtotal per log group and the total for the
-  day.
+  day. A line whose exercise has a sound file has a **♪** after its name,
+  on earlier days too, which goes to the studio.
 - **Earlier** is the twenty days before it, newest first. Each is a date and total with a row of equal cells under it, one per log group — empty ones too, so
   the row lines up from day to day. A coloured bar under each cell is its time on one scale shared by every day on the
   page — 60 minutes is three times as long as 20, on any row — and a group keeps its colour. Click the heading to open the day;
@@ -159,7 +161,8 @@ address, so a reload, the back button or a bookmark opens the same columns.
   exercise of that name refuses it.
 - **Media** are listed on the card with **+ add**, **✎** and **×** (see
   below). The card does not play them: when the exercise has a sound file,
-  **open in the studio** goes to its page.
+  **open in the studio** goes to its page. In the second column, such an
+  exercise has a **♪** at the end of its row, which goes there too.
 - **archive**, on either card, takes it out of every queue after asking first.
   Archiving a module takes its exercises with it. Nothing is lost: the day log
   keeps every block, and the **▽** at the top of a column shows what is
@@ -200,24 +203,19 @@ what it will undo (`undo: done le freak`), so it never surprises you.
 
 ## Attaching the tune to the row
 
-On each exercise's card in the catalogue is a framed list of everything that
-exercise is practised from, one line each: **✎** to edit it, **×** to remove it,
-an icon for its kind (♪ sound, ▶ YouTube, 📄 score, ¶ note) and its label (or
-the file's name when it has none). **✎** opens a small box with what it points
-at and its label: change either and **save** (a new path keeps its place and
-its mix). The last line, **+ add**, opens the same box empty; with nothing
-attached it is the only thing there. What you type in the first box decides
-the kind — four of them:
+On each exercise's card in the catalogue is a framed list of the sound files
+that exercise is practised from, one line each: **✎** to edit it, **×** to
+remove it, a ♪ and its label (or the file's name when it has none). **✎** opens
+a small box with its path and its label: change either and **save** (a new path
+keeps its place and its mix). The last line, **+ add**, opens the same box
+empty; with nothing attached it is the only thing there.
 
-- **audio or video**, by path (anything starting with `/` or `~`). It is played on the card while you practise. A
-  video is there for its sound; nothing shows a picture.
-- **a YouTube URL** (anything starting with `http`), shown as the embedded player with the plain link under it.
-  This is the one thing in the app that needs the network — downloading is
-  another program's job. A tune you want offline is downloaded with that and
-  attached as a file, with the URL kept beside it so you know where it came
-  from.
-- **a score** — a path ending in `.pdf` or `.mscz` — as a link. Nothing is checked but the path: the file is opened where it lies.
-- **text**: anything else — a fingering, a chord chart, a reminder about the bridge.
+Only **sound files** can be attached, by path (anything starting with `/` or
+`~`). A video, a score (`.pdf`, `.mscz`), a web link or a sentence is refused
+with a message in the box. Videos, YouTube links, scores and notes could be
+attached once; the upgrade that took them out deleted any that were stored, and
+left the files themselves where they were. Run `make db-dump` before upgrading
+if you want a copy of them (see [Keeping a copy](#keeping-a-copy)).
 
 Files are **referenced where they are and never copied**, so a path has to be
 absolute and has to point inside the folders the app is allowed to read —
@@ -244,9 +242,13 @@ with a message rather than quietly read.
 
 Every sound file is in a track set, and every set has a **studio**: open it
 from the exercise's card in the catalogue, or from the **studio** link on
-today's running card. From the top it has the player, the rendered drill, and
-then three lists on the left (markers, loops and drills) with the script
-editor on the right. Markers and loops are coming; for now their lists say so.
+today's running card, or from the **♪** beside its name in the finder, the
+catalogue and the day log. The page is as wide as the window. From the top it
+has the player, the rendered drill, and then two columns: on the left the
+**drills**, with the markers and loops lists side by side under them, and on
+the right the script editor. Click **drills** to fold the list away, and again
+to bring it back; it is open each time the page loads. Markers and loops are
+coming; for now their lists say so.
 
 Two keys work anywhere on the page except while you type in a box:
 **space** plays and pauses, and **Enter** goes back to the start.
@@ -271,8 +273,8 @@ the time, and **loop** (your stretch, or the whole file) sit underneath, then:
   time you pick one the app renders it, which takes a few seconds; the result is
   kept and reused. Playing resumes where it was.
 
-Video files play as sound only. If the file has moved since it was attached, the
-player says which path it could not find.
+If the file has moved since it was attached, the player says which path it could
+not find.
 
 **up**, **down** and **remove** order the list and take things off it. Removing
 an attachment never touches the file on disk.
@@ -306,7 +308,9 @@ Without JavaScript a set is a stack of separate players, not in sync.
 ## Drills, written as scripts
 
 A set's drills are listed in its studio. Click one and its script opens in the
-editor beside the list, without leaving the page. A drill is a few lines saying what
+editor beside the list, without leaving the page. Its name is the editor's
+heading: click it to rename the drill, and the list follows; the script you are
+writing is left alone. A drill is a few lines saying what
 to play and how, written against the tune's bars and tracks, and the page
 checks it as you type. To start one, open **new drill** under the list and give it a name and the Transcribe!
 marker export for the tune (an absolute path, like an attachment's). Then:

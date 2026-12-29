@@ -306,6 +306,24 @@ def media_groups_for_exercise(
     return [MediaGroup.model_validate(dict(row)) for row in rows]
 
 
+def studio_groups(
+    conn: sqlite3.Connection, *, exercise_id: int | None = None
+) -> dict[int, int]:
+    """Each exercise with a sound file, to its first track set: its studio."""
+    rows = conn.execute(
+        "SELECT exercise_id, id FROM ("
+        " SELECT g.exercise_id, g.id, ROW_NUMBER() OVER ("
+        "  PARTITION BY g.exercise_id ORDER BY g.position, g.id) AS n"
+        " FROM media_group g"
+        " WHERE EXISTS (SELECT 1 FROM media_source s"
+        "  WHERE s.group_id = g.id AND s.kind = 'file')"
+        " AND (? IS NULL OR g.exercise_id = ?)"
+        ") WHERE n = 1",
+        (exercise_id, exercise_id),
+    ).fetchall()
+    return {row["exercise_id"]: row["id"] for row in rows}
+
+
 def update_media_group(conn: sqlite3.Connection, group_id: int, **fields) -> MediaGroup:
     columns = _check_columns(fields, MEDIA_GROUP_COLUMNS)
     conn.execute(

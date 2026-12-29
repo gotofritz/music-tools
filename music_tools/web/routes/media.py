@@ -61,6 +61,9 @@ def _playable_path(conn: sqlite3.Connection, source_id: int) -> Path:
     source = repo.get_media_source(conn, source_id)
     if source is None or source.path is None:
         raise HTTPException(status_code=404, detail="no media with that id")
+    if not media.is_sound_path(source.path):
+        # a video or a score written before they were refused; never served
+        raise HTTPException(status_code=404, detail="only sound files are played")
     try:
         path = media.resolve_within_roots(source.path)
     except media.OutsideRoots as outside:
@@ -96,7 +99,7 @@ def media_audio(
 ) -> FileResponse:
     """What the player plays: the file's audio, at `speed` and `semitones`.
 
-    A video is extracted, and speed, pitch and a `mono` downmix (what a member
+    Speed, pitch and a `mono` downmix (what a member
     of a set is played as) are one render, all through the cache; a plain
     audio file at full speed, no shift and stereo is served as it sits. Ranges
     come with `FileResponse`, from the cache as from the roots.
@@ -133,38 +136,29 @@ def attach(
     request: Request,
     background: BackgroundTasks,
     exercise_id: int,
-    kind: str | None = Form(None),
+    kind: str = Form("file"),
     value: str | None = Form(None),
     path: str | None = Form(None),
-    url: str | None = Form(None),
-    body: str | None = Form(None),
     label: str | None = Form(None),
     group_id: int | None = Form(None),
     conn: sqlite3.Connection = Depends(get_conn),
     now: datetime = Depends(get_now),
 ) -> Response:
-    """Attach one thing to an exercise: a file, a URL, a score, some text.
+    """Attach a sound file to an exercise.
 
     A file with a `group_id` joins that track set, which is where the two
     checks on a set live; without one it gets a group of its own. Its set is
     then rendered at the common speeds behind the answer (`_prerender`).
 
-    The row's add box sends one `value` and no `kind`: the kind is worked out
-    from what was typed (`media.classify`) and the value goes in its column.
+    The row's add box sends its path as `value`; anything that is not a sound
+    file is refused with a message in the box.
     """
-    if kind is None and value:
-        kind = media.classify(value)
-        path, url, body = media.columns(kind, value)
-    if kind is None:
-        raise HTTPException(status_code=400, detail="type a path, a link or a note")
     with _reporting():
         source = media.attach(
             conn,
             exercise_id=exercise_id,
             kind=kind,
-            path=path or None,
-            url=url or None,
-            body=body or None,
+            path=value or path or None,
             label=label or None,
             group_id=group_id,
             now=now,

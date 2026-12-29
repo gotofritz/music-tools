@@ -254,12 +254,14 @@ def test_running_card_is_under_the_finder_and_plays_nothing(
 
 
 # @openspec today-page#media-edited
-def test_running_card_media_list_redraws_without_players(client, conn, le_freak):
+def test_running_card_media_list_redraws_without_players(
+    client, conn, le_freak, loop_wav
+):
     picked(client, le_freak)
 
     answer = client.post(
         f"/exercises/{le_freak.id}/media",
-        data={"value": "two octaves"},
+        data={"value": str(loop_wav)},
         headers=hx(**{"HX-Target": "now-media-list"}),
     )
 
@@ -421,3 +423,60 @@ def test_finder_is_kept_after_a_stop(client, conn, songs, le_freak):
     )
 
     assert found(answer.text) == ["le freak"]
+
+
+# --- sound files in the finder -------------------------------------------------
+
+
+@pytest.fixture
+def le_freak_wav(conn, le_freak, roots):
+    from pydub import AudioSegment
+
+    path = roots / "loop.wav"
+    AudioSegment.silent(duration=1000).export(path, format="wav")
+    source = media.attach(
+        conn, exercise_id=le_freak.id, kind="file", path=str(path), now=NOW
+    )
+    return source.group_id
+
+
+def finder_row(html: str, name: str) -> str:
+    start = html.index('id="finder-list"')
+    at = html.index(f">{name}<", start)
+    return html[html.rindex("<li", start, at) : html.index("</li>", at)]
+
+
+# @openspec today-page#in-the-finder
+def test_finder_an_exercise_with_a_sound_file_links_to_its_studio(
+    client, le_freak, espresso, le_freak_wav
+):
+    page = client.get(f"/picker?module={le_freak.module_id}", headers=hx()).text
+
+    assert f'class="studio-mark" href="/studio/{le_freak_wav}"' in finder_row(
+        page, "le freak"
+    )
+    assert "studio-mark" not in finder_row(page, "espresso")
+    assert found(page) == ["le freak", "espresso"]
+
+
+# @openspec today-page#mark-is-only-a-link
+def test_finder_the_mark_is_outside_the_start_and_the_switch(
+    client, conn, le_freak, espresso, le_freak_wav
+):
+    idle = finder_row(
+        client.get(f"/picker?module={le_freak.module_id}", headers=hx()).text,
+        "le freak",
+    )
+    picked(client, espresso)
+    busy = finder_row(
+        client.get(f"/picker?module={le_freak.module_id}", headers=hx()).text,
+        "le freak",
+    )
+
+    for row in (idle, busy):
+        mark = row.index("studio-mark")
+        tag = row[row.rindex("<a", 0, mark) : row.index(">", mark)]
+        assert "hx-" not in tag and "data-switch" not in tag
+        assert row[:mark].count("<form") == row[:mark].count("</form>")
+    assert client.get(f"/studio/{le_freak_wav}").status_code == 200
+    assert live(conn).exercise_id == espresso.id

@@ -14,7 +14,7 @@
     <script src="/static/app.js" defer></script>
     {%- block scripts %}{% endblock %}
   </head>
-  <body hx-on::before-request="if (event.detail.requestConfig.verb !== 'get') this.querySelector('#problem').textContent = ''">
+  <body hx-on::before-request="if (event.detail.requestConfig.verb !== 'get') this.querySelector('#problem').textContent = ''"{% block body_class %}{% endblock %}>
     <header>
       <nav>
         <a href="/">today</a>
