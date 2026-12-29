@@ -7,7 +7,7 @@
 
 ## 2. Migration
 
-- [ ] 2.1 Write failing tests for `media#retired-kinds-are-deleted` (a database at migration 010 with a link, a score, a text, a lone video with a drill and markers, and a video in a set with a sound file; after upgrading, only the sound files, their sets and the rest remain, the files are on disk, and the undo journal is empty), then add `db/migrations/011_sound_files_only.sql`; verify with `make test`
+- [x] 2.1 Write failing tests for `media#retired-kinds-are-deleted` (a database at migration 010 with a link, a score, a text, a lone video with a drill and markers, and a video in a set with a sound file; after upgrading, only the sound files, their sets and the rest remain, the files are on disk, and the undo journal is empty), then add `db/migrations/011_sound_files_only.sql`; verify with `make test`
 
 ## 3. Playback: no video
 
