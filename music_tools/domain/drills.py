@@ -62,7 +62,7 @@ class Check:
     duration: float = 0.0
     passes: list[Pass] = field(default_factory=list)
     tracks: list[str] = field(default_factory=list)
-    bars: str | None = None  # 'BAR1–BAR16'
+    names: tuple[str, ...] = ()  # ('M1–M16', 'B1–B64'): each kind the set has
 
 
 @dataclass(frozen=True)
@@ -165,7 +165,7 @@ def check(conn: sqlite3.Connection, *, drill_id: int, source: str) -> Check:
         context = _context(conn, drill)
     except DrillProblem as problem:
         return Check(problem=str(problem), tracks=tracks)
-    result = Check(tracks=tracks, bars=_bar_range(context.score))
+    result = Check(tracks=tracks, names=_names(context.score))
     try:
         timeline = _compile(source, context)
     except ScriptError as error:
@@ -258,9 +258,13 @@ def _track_name(member: MediaSource) -> str:
     return member.label or Path(member.path or "").stem
 
 
-def _bar_range(score: Score) -> str:
-    first = score.numbered_from
-    return f"BAR{first}–BAR{first + len(score.bars) - 1}"
+def _names(score: Score) -> tuple[str, ...]:
+    """The counted names a script can use, one run for each kind the set has."""
+    return tuple(
+        f"{letter}1–{letter}{count}" if count > 1 else f"{letter}1"
+        for letter, count in score.counts.items()
+        if count
+    )
 
 
 def _exercise_speed(exercise: Exercise) -> float:

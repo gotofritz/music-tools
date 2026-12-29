@@ -1,9 +1,10 @@
 """A `Script` against a score and a set's tracks: the `Timeline` it stands for.
 
 Addresses are resolved here, with the new language's own rule: a range runs
-from the start of its first unit to the *end* of its last, so `[BAR2:BAR6]`
-includes bar 6. That is the opposite of the CLI's `[2-6]`, which is why it
-is written with a colon. `START` and `END` are points, at either end.
+from the start of its first unit to the *end* of its last, so `[M2:M6]`
+includes bar 6; `[M2..M6]` stops where bar 6 starts. A name is any the markers
+list gives a marker (`P2`, `M3`, `B9`, a custom name). `START`, `END` and off
+beats are points.
 
 A passage with level lanes under it is split into contiguous clips wherever a
 lane's level changes; only the first of them `opens_pass`. Loop variables
@@ -37,7 +38,7 @@ from music_tools.domain.loopscript.parse import (
     Where,
     parse,
 )
-from music_tools.domain.loopscript.score import Bar, Score
+from music_tools.domain.loopscript.score import Score
 from music_tools.domain.loopscript.timeline import Clip, Timeline
 from music_tools.domain.tempo import parse_tempo
 
@@ -48,8 +49,16 @@ MAX_SCRIPT_TRACKS = 4
 SLOWEST, FASTEST = 0.5, 1.0
 MAX_PITCH = 12
 
-_BAR = re.compile(r"^bar(\d+)$", re.IGNORECASE)
-_BEAT = re.compile(r"^bar(\d+)\.b(\d+)$", re.IGNORECASE)
+_OLD_BAR = re.compile(r"^bar(\d+)(?:\.b(\d+))?$", re.IGNORECASE)
+_BAR_BEAT = re.compile(r"^(.+)\.b(\d+)$", re.IGNORECASE)
+_COUNTED = re.compile(r"^([spmbo])(\d+)$", re.IGNORECASE)
+_KIND_WORDS = {
+    "S": ("section", "sections"),
+    "P": ("phrase", "phrases"),
+    "M": ("bar", "bars"),
+    "B": ("beat", "beats"),
+    "O": ("off beat", "off beats"),
+}
 _PLACE = re.compile(r"^t(\d+)$", re.IGNORECASE)
 _RELATIVE_BEAT = re.compile(r"^b(\d+)$", re.IGNORECASE)
 _BRACES = re.compile(r"\{([^}]*)\}")
@@ -411,7 +420,10 @@ class _Compiler:
                 column=target.start.where.column,
             )
         start = first.start if isinstance(first, _Span) else first.at
-        end = last.end if isinstance(last, _Span) else last.at
+        if isinstance(last, _Point):
+            end = last.at
+        else:
+            end = last.start if target.to_start else last.end
         end = min(end, self.score.duration)
         if end - start <= _EPSILON:
             if not warn:
@@ -426,10 +438,10 @@ class _Compiler:
         return _Span(start, end)
 
     def address(self, address: Address, env: Env) -> _Span | _Point:
-        """One name: a bar or beat is a span, START or END a point.
+        """One name: a marker by any of its names, a bar's beat, START or END.
 
-        A custom name is tried first, so a bar someone called BAR2 is that
-        bar whatever its number.
+        Spans for sections, phrases, bars and beats; points for off beats and
+        the two ends. A custom name wins over a counted one that clashes.
         """
         name = self.substitute(address, env)
         key = name.lower()
@@ -437,37 +449,42 @@ class _Compiler:
             return _Point(0.0)
         if key == "end":
             return _Point(self.score.duration)
-        for bar in self.score.bars:
-            if bar.name.lower() == key:
-                return _Span(bar.start, bar.end)
-        for beat in self.score.beats:
-            if beat.label and beat.label.lower() == key:
-                return _Span(beat.start, beat.end)
-        if match := _BAR.match(key):
-            bar = self.bar(int(match.group(1)), address)
-            return _Span(bar.start, bar.end)
-        if match := _BEAT.match(key):
-            number, beat_number = int(match.group(1)), int(match.group(2))
-            beats = self.bar(number, address).beats
-            if not 1 <= beat_number <= len(beats):
+        if (place := self.score.place(key)) is not None:
+            return _Point(place.start) if place.point else _Span(place.start, place.end)
+        if match := _OLD_BAR.match(key):
+            better = f"M{match.group(1)}" + (
+                f".B{match.group(2)}" if match.group(2) else ""
+            )
+            raise self.missing(
+                address, f"{name} is not a name any more: write {better}"
+            )
+        if (
+            (match := _BAR_BEAT.match(key))
+            and (opens := self.score.place(match.group(1))) is not None
+            and opens.bar is not None
+        ):
+            bar_name = name[: len(match.group(1))]
+            number = int(match.group(2))
+            beats = self.score.bars[opens.bar].beats
+            if not 1 <= number <= len(beats):
                 raise self.missing(
                     address,
-                    f"bar {number} has no beat {beat_number}; it has B1–B{len(beats)}",
+                    f"{bar_name} has no beat {number}; it has B1–B{len(beats)}",
                 )
-            beat = beats[beat_number - 1]
+            beat = beats[number - 1]
             return _Span(beat.start, beat.end)
-        raise self.missing(address, f"no bar, beat or name called {name}")
-
-    def bar(self, number: int, address: Address) -> Bar:
-        first = self.score.numbered_from
-        index = number - first
-        if not 0 <= index < len(self.score.bars):
-            last = first + len(self.score.bars) - 1
+        if match := _COUNTED.match(key):
+            letter = match.group(1).upper()
+            kind = _KIND_WORDS[letter]
+            have = self.score.counts.get(letter, 0)
+            if not have:
+                raise self.missing(address, f"the set has no {kind[1]}")
             raise self.missing(
                 address,
-                f"no bar called BAR{number}; the score has BAR{first}–BAR{last}",
+                f"no {kind[0]} called {letter}{match.group(2)};"
+                f" the set has {letter}1–{letter}{have}",
             )
-        return self.score.bars[index]
+        raise self.missing(address, f"no bar, beat or name called {name}")
 
     def missing(self, address: Address, message: str) -> ScriptError:
         return ScriptError(

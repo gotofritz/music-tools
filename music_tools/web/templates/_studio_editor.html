@@ -30,7 +30,7 @@
     <dl class="drill-names">
       <dt>tracks</dt>
       <dd>{% for track in check.tracks %}<code>{{ track }}</code> or <code>t{{ loop.index }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</dd>
-      {% if check.bars %}<dt>bars</dt><dd><code>{{ check.bars }}</code>, and a beat as <code>BAR2.B3</code></dd>{% endif %}
+      {% if check.names %}<dt>markers</dt><dd>{% for name in check.names %}<code>{{ name }}</code>{{ ", " if not loop.last }}{% endfor %}, a bar's beat as <code>M2.B3</code>, and custom names</dd>{% endif %}
       <dt>names</dt><dd><code>START</code>, <code>END</code>, and the name you gave a marker</dd>
     </dl>
     <details class="drill-help">

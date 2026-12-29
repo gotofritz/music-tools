@@ -15,7 +15,8 @@ _PATTERNS = [
     ("STRING", r'"[^"\n]*"'),
     ("NUMBER", r"[+-]?\d+(?:\.\d+)?(?:%|dB|ms|m|s)?(?![A-Za-z0-9_])"),
     # A name may carry `{…}` arithmetic on loop variables: `B{5-n}`.
-    ("NAME", r"[A-Za-z_](?:[A-Za-z0-9_.]|\{[^}\n]*\})*"),
+    # A dot joins a bar to its beat (`M7.B3`); two dots are a range's `..`.
+    ("NAME", r"[A-Za-z_](?:[A-Za-z0-9_]|\.(?!\.)|\{[^}\n]*\})*"),
     ("PUNCT", r"\.\.|[\[\]:*=,]"),
     ("BRACE", r"\{[^}\n]*\}"),  # a loop bound worked out from an outer loop
     ("SPACE", r"[ \t]+"),

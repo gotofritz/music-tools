@@ -40,7 +40,7 @@ def test_a_drill_is_made_with_a_name_alone(conn, stems, bar_markers):
 
     drill = drills.create(conn, group_id=stems, name="v", now=NOW)
 
-    assert drills.check(conn, drill_id=drill.id, source="[BAR2]").duration == 2.0
+    assert drills.check(conn, drill_id=drill.id, source="[M2]").duration == 2.0
 
 
 def test_an_unknown_group_has_no_drills(conn):
@@ -50,23 +50,23 @@ def test_an_unknown_group_has_no_drills(conn):
 
 # @openspec drills#broken-script
 def test_a_script_is_saved_even_when_it_does_not_compile(conn, drill):
-    saved = drills.save(conn, drill_id=drill.id, source="[BAR19]", now=LATER)
+    saved = drills.save(conn, drill_id=drill.id, source="[M19]", now=LATER)
 
-    assert saved.source == "[BAR19]"
+    assert saved.source == "[M19]"
     assert saved.updated_at == LATER
 
 
 def test_renaming_keeps_the_script(conn, drill):
-    drills.save(conn, drill_id=drill.id, source="[BAR1]", now=LATER)
+    drills.save(conn, drill_id=drill.id, source="[M1]", now=LATER)
 
     renamed = drills.save(conn, drill_id=drill.id, name="chorus", now=LATER)
 
-    assert (renamed.name, renamed.source) == ("chorus", "[BAR1]")
+    assert (renamed.name, renamed.source) == ("chorus", "[M1]")
 
 
 # @openspec drills#valid
 def test_a_check_compiles_against_the_markers_and_the_tracks(conn, drill):
-    result = drills.check(conn, drill_id=drill.id, source="[BAR1:BAR2] * 2 drums=0")
+    result = drills.check(conn, drill_id=drill.id, source="[M1:M2] * 2 drums=0")
 
     assert result.error is None
     assert result.duration == pytest.approx(4.0)
@@ -75,17 +75,17 @@ def test_a_check_compiles_against_the_markers_and_the_tracks(conn, drill):
 
 
 def test_a_check_reports_the_scripts_error(conn, drill):
-    result = drills.check(conn, drill_id=drill.id, source="[BAR19]")
+    result = drills.check(conn, drill_id=drill.id, source="[M19]")
 
     assert result.error is not None
     assert (result.error.line, result.error.column) == (1, 2)
-    assert "BAR19" in result.error.message
+    assert "M19" in result.error.message
 
 
 # @openspec drills#pass-with-levels-in-it
 def test_a_pass_split_by_a_lane_is_still_one_pass(conn, drill):
     result = drills.check(
-        conn, drill_id=drill.id, source="[BAR1:BAR2]\n    bass each bar: [B3:B4]=0"
+        conn, drill_id=drill.id, source="[M1:M2]\n    bass each bar: [B3:B4]=0"
     )
 
     assert [p.opens for p in result.passes] == [True, False, False, False]
@@ -96,7 +96,7 @@ def test_the_editor_counts_passes_not_pieces(client, conn, drill):
     drills.save(
         conn,
         drill_id=drill.id,
-        source="[BAR1:BAR2] * 2\n    drums: [BAR2]=0",
+        source="[M1:M2] * 2\n    drums: [M2]=0",
         now=LATER,
     )
 
@@ -105,7 +105,7 @@ def test_the_editor_counts_passes_not_pieces(client, conn, drill):
 
 # @openspec drills#valid
 def test_a_silent_pass_is_marked_silent(conn, drill):
-    result = drills.check(conn, drill_id=drill.id, source="[BAR1] silent")
+    result = drills.check(conn, drill_id=drill.id, source="[M1] silent")
 
     assert [p.silent for p in result.passes] == [True]
 
@@ -114,7 +114,8 @@ def test_a_silent_pass_is_marked_silent(conn, drill):
 def test_a_check_describes_the_score_for_the_page(conn, drill):
     result = drills.check(conn, drill_id=drill.id, source="")
 
-    assert result.bars == "BAR1–BAR4"
+    assert "M1–M4" in result.names
+    assert all(not name.startswith(("S", "P", "O")) for name in result.names)
 
 
 def bars_of(conn, group_id):
@@ -132,7 +133,7 @@ def test_a_set_with_no_bars_is_a_problem_not_a_crash(conn, stems, drill):
         now=NOW,
     )
 
-    result = drills.check(conn, drill_id=drill.id, source="[BAR1]")
+    result = drills.check(conn, drill_id=drill.id, source="[M1]")
 
     assert result.problem is not None
     assert "mark the bars in the studio" in result.problem
@@ -140,7 +141,7 @@ def test_a_set_with_no_bars_is_a_problem_not_a_crash(conn, stems, drill):
 
 # @openspec drills#speed
 def test_the_render_is_a_wav_at_the_exercises_speed(conn, drill):
-    drills.save(conn, drill_id=drill.id, source="[BAR1:BAR2]", now=LATER)
+    drills.save(conn, drill_id=drill.id, source="[M1:M2]", now=LATER)
 
     path = drills.render(conn, drill_id=drill.id)
 
@@ -150,7 +151,7 @@ def test_the_render_is_a_wav_at_the_exercises_speed(conn, drill):
 
 # @openspec drills#speed
 def test_the_scripts_own_speed_wins(conn, drill):
-    drills.save(conn, drill_id=drill.id, source="speed 100%\n[BAR1:BAR2]", now=LATER)
+    drills.save(conn, drill_id=drill.id, source="speed 100%\n[M1:M2]", now=LATER)
 
     path = drills.render(conn, drill_id=drill.id)
 
@@ -158,7 +159,7 @@ def test_the_scripts_own_speed_wins(conn, drill):
 
 
 def test_rendering_a_script_that_does_not_compile_says_why(conn, drill):
-    drills.save(conn, drill_id=drill.id, source="[BAR19]", now=LATER)
+    drills.save(conn, drill_id=drill.id, source="[M19]", now=LATER)
 
     with pytest.raises(ScriptError):
         drills.render(conn, drill_id=drill.id)
@@ -173,8 +174,8 @@ def test_bar_1_plays_from_its_marker(conn, stems, bar_markers):
         return drills.check(conn, drill_id=drill.id, source=source).duration
 
     # The file is 4 s and bar 1 starts 1 s in: three bars, 3 s, and the intro.
-    assert length("[BAR1:BAR3]") == pytest.approx(3.0)
-    assert length("[START:BAR1]") == pytest.approx(2.0)
+    assert length("[M1:M3]") == pytest.approx(3.0)
+    assert length("[START:M1]") == pytest.approx(2.0)
 
 
 # @openspec drills#follows-the-markers
@@ -183,7 +184,7 @@ def test_a_moved_bar_moves_the_drill(conn, stems, drill):
 
     markers.move(conn, marker_id=second.id, at_ms=1400, now=NOW)
 
-    result = drills.check(conn, drill_id=drill.id, source="[BAR1]")
+    result = drills.check(conn, drill_id=drill.id, source="[M1]")
     assert result.duration == pytest.approx(1.4)
 
 
@@ -257,12 +258,12 @@ def test_a_new_drill_needs_only_a_name(client, conn, stems):
 
 # @openspec drills#what-can-be-named
 def test_the_editor_shows_the_script_and_what_it_can_name(client, conn, stems, drill):
-    drills.save(conn, drill_id=drill.id, source="[BAR1] * 2", now=LATER)
+    drills.save(conn, drill_id=drill.id, source="[M1] * 2", now=LATER)
 
     page = client.get(f"/studio/{stems}?drill={drill.id}").text
 
-    assert "[BAR1] * 2</textarea>" in page
-    assert "BAR1–BAR4" in page
+    assert "[M1] * 2</textarea>" in page
+    assert "M1–M4" in page
     assert "bass" in page and "drums" in page
     assert 'data-check-url="/drills/' in page
     assert f'href="/drills/{drill.id}/audio"' in page
@@ -270,11 +271,11 @@ def test_the_editor_shows_the_script_and_what_it_can_name(client, conn, stems, d
 
 # @openspec drills#broken-script
 def test_the_editor_shows_a_saved_scripts_error(client, conn, stems, drill):
-    drills.save(conn, drill_id=drill.id, source="[BAR19]", now=LATER)
+    drills.save(conn, drill_id=drill.id, source="[M19]", now=LATER)
 
     page = client.get(f"/studio/{stems}?drill={drill.id}").text
 
-    assert "line 1, column 2: no bar called BAR19" in page
+    assert "line 1, column 2: no bar called M19" in page
 
 
 def test_the_old_loop_pages_are_gone(client, drill, stems):
@@ -285,7 +286,7 @@ def test_the_old_loop_pages_are_gone(client, drill, stems):
 def test_saving_from_the_editor_goes_back_to_the_studio(client, conn, stems, drill):
     response = client.post(
         f"/drills/{drill.id}",
-        data={"name": "verse 2", "source": "[BAR2]"},
+        data={"name": "verse 2", "source": "[M2]"},
         follow_redirects=False,
     )
 
@@ -293,12 +294,12 @@ def test_saving_from_the_editor_goes_back_to_the_studio(client, conn, stems, dri
     assert response.headers["location"] == f"/studio/{stems}?drill={drill.id}"
     saved = repo.get_drill(conn, drill.id)
     assert saved is not None
-    assert (saved.name, saved.source) == ("verse 2", "[BAR2]")
+    assert (saved.name, saved.source) == ("verse 2", "[M2]")
 
 
 def test_saving_from_script_is_a_204(client, conn, drill):
     response = client.post(
-        f"/drills/{drill.id}", data={"source": "[BAR2]"}, headers={"HX-Request": "true"}
+        f"/drills/{drill.id}", data={"source": "[M2]"}, headers={"HX-Request": "true"}
     )
 
     assert response.status_code == 204
@@ -306,22 +307,22 @@ def test_saving_from_script_is_a_204(client, conn, drill):
 
 # @openspec drills#valid
 def test_the_check_answers_in_json(client, drill):
-    good = client.post(f"/drills/{drill.id}/check", data={"source": "[BAR1] * 3"})
-    bad = client.post(f"/drills/{drill.id}/check", data={"source": "[BAR1] bass=150"})
+    good = client.post(f"/drills/{drill.id}/check", data={"source": "[M1] * 3"})
+    bad = client.post(f"/drills/{drill.id}/check", data={"source": "[M1] bass=150"})
 
     assert good.json()["error"] is None
     assert good.json()["duration"] == pytest.approx(3.0)
     assert len(good.json()["passes"]) == 3
     assert bad.json()["error"] == {
         "line": 1,
-        "column": 13,
+        "column": 11,
         "message": "a level runs from 0 to 100, not 150",
-        "text": "line 1, column 13: a level runs from 0 to 100, not 150",
+        "text": "line 1, column 11: a level runs from 0 to 100, not 150",
     }
 
 
 def test_the_audio_is_the_rendered_drill(client, conn, drill):
-    drills.save(conn, drill_id=drill.id, source="speed 100%\n[BAR1]", now=LATER)
+    drills.save(conn, drill_id=drill.id, source="speed 100%\n[M1]", now=LATER)
 
     response = client.get(f"/drills/{drill.id}/audio")
 
@@ -331,17 +332,17 @@ def test_the_audio_is_the_rendered_drill(client, conn, drill):
 
 # @openspec drills#cannot-be-rendered
 def test_audio_for_a_script_that_does_not_compile_is_a_422(client, conn, drill):
-    drills.save(conn, drill_id=drill.id, source="[BAR19]", now=LATER)
+    drills.save(conn, drill_id=drill.id, source="[M19]", now=LATER)
 
     response = client.get(f"/drills/{drill.id}/audio")
 
     assert response.status_code == 422
-    assert "BAR19" in response.text
+    assert "M19" in response.text
 
 
 # @openspec drills#cannot-be-rendered
 def test_audio_with_the_bars_gone_is_a_409(client, conn, stems, drill):
-    drills.save(conn, drill_id=drill.id, source="[BAR1]", now=LATER)
+    drills.save(conn, drill_id=drill.id, source="[M1]", now=LATER)
     markers.delete_many(
         conn,
         group_id=stems,

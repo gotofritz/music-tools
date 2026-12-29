@@ -216,7 +216,7 @@ def test_a_script_renders_end_to_end(bass, click, cache):
     marks = [Marker(id=0, group_id=1, kind="bar", at_ms=bar * 1000) for bar in range(4)]
     score = Score.of(marks, 4.0)  # four one-second bars
     line = compile_script(
-        "repeat 2:\n    [BAR1:BAR2] click=0\n    [BAR1:BAR2] bass=0\n",
+        "repeat 2:\n    [M1:M2] click=0\n    [M1:M2] bass=0\n",
         score=score,
         tracks=("bass", "click"),
     )
