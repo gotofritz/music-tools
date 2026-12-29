@@ -11,7 +11,7 @@ There is no way to zoom in.
   `=`), `-` and `0`; and Cmd/Ctrl + mouse wheel, or a trackpad pinch, which zooms around the
   pointer.
 - **Pan** when zoomed in: the wheel or a sideways trackpad swipe over the lanes, and an
-  **overview strip** under the axis showing the whole tune with the visible part as a box that
+  **overview strip** over the axis showing the whole tune with the visible part as a box that
   can be dragged or clicked.
 - **Everything shares one view**: every lane, the time axis (with finer ticks as it zooms), the
   markers, the loop span and the playhead. Clicks, drags, placing and tapping use the time

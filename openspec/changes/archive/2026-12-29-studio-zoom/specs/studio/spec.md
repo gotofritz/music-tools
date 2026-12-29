@@ -19,4 +19,4 @@ When zoomed in, the wheel or a sideways swipe over the lanes SHALL move the view
 
 #### Scenario: Overview strip
 - **WHEN** the studio is shown
-- **THEN** the player has an overview strip under the time axis
+- **THEN** the player has an overview strip over the time axis, as wide as it

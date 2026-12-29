@@ -28,7 +28,7 @@ music_tools/
   web/routes/            thin: parse input, call the domain, render
   web/__main__.py        make serve; db/dump.py is make db-dump
   web/views.py           what a page reads; a write re-reads through it
-  web/static/            transport.js the audio, no DOM; mixer.js the player around it,
+  web/static/            transport.js the audio, no DOM; mixer.js the player around it, its zoom,
                          its keys and the markers on it; markers.js the markers list and
                          every marker write; all load on the studio only
   domain/                the rules: session (the day log), catalogue, media, tempo,

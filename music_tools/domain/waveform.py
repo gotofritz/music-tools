@@ -19,7 +19,7 @@ Peak = tuple[float, float]
 
 # How far past the decoded end a part may run: a header's length and the
 # decoded frames can differ by a few milliseconds.
-SLACK_S = 0.01
+SLACK_S = 0.05
 
 
 class BadPart(ValueError):

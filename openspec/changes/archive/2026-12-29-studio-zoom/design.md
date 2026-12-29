@@ -27,7 +27,7 @@ the whole file. The page has no tests for its JavaScript; the routes and the dom
   Cmd/Ctrl + wheel and pinch; `preventDefault` stops the page itself zooming.
 - **Pan** with `deltaX` (a sideways swipe) or `deltaY` without a modifier, only when zoomed
   in, so scrolling the page over an unzoomed player still scrolls the page.
-- **The overview strip** is a canvas under the axis: the whole tune's coarse peaks of the first
+- **The overview strip** is a canvas over the axis: the whole tune's coarse peaks of the first
   lane, a box for the view. Click centres the view there; dragging the box moves it.
 - **Peaks of a part**: `peaks(path, buckets, start, end)` reduces only the frames from start to
   end; the cache key includes both, so each zoomed part is computed once. The client asks for

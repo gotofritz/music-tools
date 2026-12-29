@@ -375,3 +375,36 @@ def test_a_blank_name_from_the_heading_is_refused(client, conn, stems, drill):
 
     assert answer.status_code == 400
     assert drills.get(conn, drill.id).name == "verse"
+
+
+# Zoom
+
+
+# @openspec studio#zoom-controls
+def test_the_timeline_offers_zoom_buttons_with_their_keys(client, stems):
+    page = client.get(f"/studio/{stems}").text
+    controls = section(page, 'class="player-controls"', 'class="tracks"')
+    timeline = section(controls, 'class="zoom"', "</fieldset>")
+
+    assert "<legend>timeline</legend>" in timeline
+    for kind, keys in [("out", "-"), ("in", "+ ="), ("fit", "0")]:
+        button = section(timeline, f'class="zoom-{kind}"', "</button>")
+        assert f'aria-keyshortcuts="{keys}"' in button
+        assert "title=" in button
+
+
+# @openspec studio#zoomed-axis
+def test_the_axis_and_lanes_are_drawn_by_one_player(client, stems):
+    page = client.get(f"/studio/{stems}").text
+    player = section(page, 'class="player set"', 'id="drill-render"')
+
+    assert player.count('class="axis"') == 1
+    assert player.count('class="wave"') == 2
+
+
+# @openspec studio#overview-strip
+def test_the_overview_strip_is_over_the_axis(client, stems):
+    page = client.get(f"/studio/{stems}").text
+    timeline = section(page, 'class="timeline"', 'class="track"')
+
+    assert timeline.index('class="overview"') < timeline.index('class="axis"')
