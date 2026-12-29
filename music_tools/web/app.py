@@ -16,7 +16,14 @@ from starlette.exceptions import HTTPException
 from music_tools.db.connection import open_db
 from music_tools.db.migrate import migrate
 from music_tools.web.deps import STATIC, is_htmx, render
-from music_tools.web.routes import catalogue, drills, exercises, media, practice
+from music_tools.web.routes import (
+    catalogue,
+    drills,
+    exercises,
+    media,
+    practice,
+    undo,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +52,25 @@ def create_app(db_path: str | Path, *, prerender: bool = False) -> FastAPI:
     app.include_router(exercises.router)
     app.include_router(media.router)
     app.include_router(drills.router)
+    app.include_router(undo.router)
+    app.middleware("http")(undo_changed)
     return app
+
+
+async def undo_changed(request: Request, call_next) -> Response:
+    """Tell the page to redraw the undo buttons after any write that succeeded.
+
+    Every write is an undo step, so any successful POST, PATCH or DELETE may
+    have changed what the buttons say. Undo and redo reload the page instead.
+    """
+    response = await call_next(request)
+    if (
+        request.method not in ("GET", "HEAD")
+        and response.status_code < 400
+        and request.url.path not in ("/undo", "/redo")
+    ):
+        response.headers["HX-Trigger"] = "undo-changed"
+    return response
 
 
 def refused(request: Request, exc: Exception) -> Response:

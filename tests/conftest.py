@@ -160,3 +160,15 @@ def sample_day(db):
             log_group=log_group,
         )
     return day
+
+
+def journaled_rows(conn) -> dict[str, list[tuple]]:
+    """Every row of every table the undo journal covers, to compare whole states."""
+    from music_tools.domain.undo import JOURNALED
+
+    return {
+        table: [
+            tuple(row) for row in conn.execute(f"SELECT * FROM {table} ORDER BY id")
+        ]
+        for table in JOURNALED
+    }

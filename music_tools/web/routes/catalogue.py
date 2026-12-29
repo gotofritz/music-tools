@@ -90,7 +90,7 @@ def add_module(
     """A new module, last in the column."""
     with _refusals():
         module = catalogue.add_module(
-            conn, name=name.strip(), log_group=log_group.strip()
+            conn, name=name.strip(), log_group=log_group.strip(), now=now
         )
     if not is_htmx(request):
         return _see(f"/catalogue?module={module.id}")
@@ -120,6 +120,7 @@ def edit_module(
             name=name.strip(),
             log_group=log_group.strip(),
             position=position,
+            now=now,
         )
     url = f"/catalogue?module={module_id}"
     if not is_htmx(request):
@@ -148,9 +149,10 @@ def restore_module(
     request: Request,
     module_id: int,
     conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
 ) -> Response:
     with _refusals():
-        catalogue.restore_module(conn, module_id)
+        catalogue.restore_module(conn, module_id, now=now)
     return _reload(request, f"/catalogue?module={module_id}")
 
 
@@ -160,10 +162,11 @@ def delete_module(
     module_id: int,
     force: bool = Form(False),
     conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
 ) -> Response:
     """Delete a module; `force` takes its exercises, unless the log has one."""
     with _refusals():
-        catalogue.delete_module(conn, module_id, force=force)
+        catalogue.delete_module(conn, module_id, force=force, now=now)
     return _reload(request, "/catalogue")
 
 
@@ -186,6 +189,7 @@ def add_exercise(
             module_id=module_id,
             name=name.strip(),
             next_due=practice_day_for(now),
+            now=now,
         )
     url = f"/catalogue?module={module_id}&exercise={exercise.id}"
     if not is_htmx(request):
@@ -215,7 +219,7 @@ async def edit_exercise(
     form = await request.form()
     fields = _fields(**{key: str(form[key]) for key in EDITABLE if key in form})
     with _refusals():
-        exercise = catalogue.update_exercise(conn, exercise_id, **fields)
+        exercise = catalogue.update_exercise(conn, exercise_id, now=now, **fields)
     if request.headers.get("HX-Target") == NOW_EXERCISE:
         return fragment_or_redirect(
             request, render("_now_exercise.html", exercise=exercise)
@@ -247,7 +251,7 @@ def move_exercise(
     """
     with _refusals():
         before = catalogue.exercise(conn, exercise_id)
-        catalogue.move_exercises(conn, [exercise_id], module_id=module_id)
+        catalogue.move_exercises(conn, [exercise_id], module_id=module_id, now=now)
     url = f"/catalogue?module={before.module_id}"
     if not is_htmx(request):
         return _see(url)
@@ -275,9 +279,10 @@ def restore_exercise(
     request: Request,
     exercise_id: int,
     conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
 ) -> Response:
     with _refusals():
-        exercise = catalogue.restore_exercise(conn, exercise_id)
+        exercise = catalogue.restore_exercise(conn, exercise_id, now=now)
     return _reload(
         request, f"/catalogue?module={exercise.module_id}&exercise={exercise.id}"
     )
@@ -288,11 +293,12 @@ def delete_exercise(
     request: Request,
     exercise_id: int,
     conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
 ) -> Response:
     """Delete an exercise and its media; its files stay where they are."""
     with _refusals():
         exercise = catalogue.exercise(conn, exercise_id)
-        catalogue.delete_exercise(conn, exercise_id)
+        catalogue.delete_exercise(conn, exercise_id, now=now)
     return _reload(request, f"/catalogue?module={exercise.module_id}")
 
 

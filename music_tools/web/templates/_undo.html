@@ -1,0 +1,16 @@
+{# The undo and redo buttons. Loaded after the page, and redrawn whenever a
+   write succeeds; app.js presses them on Cmd+Z and Cmd+Shift+Z. #}
+<div id="undo" class="undo" hx-get="/undo" hx-trigger="undo-changed from:body" hx-swap="outerHTML">
+  <form method="post" action="/undo" hx-post="/undo">
+    <button type="submit" data-undo aria-keyshortcuts="Meta+Z Control+Z"
+            {% if not newest.undo %}disabled{% endif %}>
+      {{ "undo: " ~ newest.undo if newest.undo else "undo" }}
+    </button>
+  </form>
+  <form method="post" action="/redo" hx-post="/redo">
+    <button type="submit" data-redo aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z"
+            {% if not newest.redo %}disabled{% endif %}>
+      {{ "redo: " ~ newest.redo if newest.redo else "redo" }}
+    </button>
+  </form>
+</div>

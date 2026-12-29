@@ -290,7 +290,7 @@ def test_a_drill_goes_with_its_group(conn, stems, drill):
 
 # @openspec drills#deleted
 def test_a_drill_can_be_deleted(conn, stems, drill):
-    drills.delete(conn, drill_id=drill.id)
+    drills.delete(conn, now=NOW, drill_id=drill.id)
 
     assert drills.for_group(conn, group_id=stems) == []
 

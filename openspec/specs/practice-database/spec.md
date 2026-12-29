@@ -49,3 +49,10 @@ A change that fails SHALL leave the database as it was, and rows that others ref
 #### Scenario: Dumped
 - **WHEN** the database is dumped to a file
 - **THEN** the file holds the tables and the rows
+
+### Requirement: Undo journal
+The database SHALL hold the journal of the current practice day's undo steps beside the practice history. The journal SHALL NOT be practice history: steps of earlier days SHALL be deleted, and the backup MAY include it.
+
+#### Scenario: Pruned
+- **WHEN** a step is recorded on a new practice day
+- **THEN** the journal holds no step of an earlier day

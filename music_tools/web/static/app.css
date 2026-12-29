@@ -959,3 +959,15 @@ details.day > summary {
 .finder-list li.overdue .pick {
   color: #b00;
 }
+
+.undo {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.undo button {
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

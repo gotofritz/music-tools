@@ -244,3 +244,31 @@ def test_a_transaction_rolls_back_on_an_exception(db):
             raise RuntimeError("boom")
 
     assert db.execute("SELECT count(*) FROM module").fetchone()[0] == 0
+
+
+def _add_module(conn, name):
+    conn.execute(
+        "INSERT INTO module (name, slug, log_group, position) VALUES (?,?,?,?)",
+        (name, name.lower(), "TECHNIQUE", 1),
+    )
+
+
+def test_a_transaction_nests_and_an_inner_failure_rolls_back_the_whole(db):
+    with pytest.raises(RuntimeError):
+        with transaction(db):
+            _add_module(db, "SLAP")
+            with transaction(db):
+                _add_module(db, "SONGS")
+                raise RuntimeError("boom")
+
+    assert db.execute("SELECT count(*) FROM module").fetchone()[0] == 0
+    assert not db.in_transaction
+
+
+def test_an_inner_transaction_commits_only_with_the_outer(db):
+    with transaction(db):
+        with transaction(db):
+            _add_module(db, "SLAP")
+        assert db.in_transaction
+    assert not db.in_transaction
+    assert db.execute("SELECT count(*) FROM module").fetchone()[0] == 1

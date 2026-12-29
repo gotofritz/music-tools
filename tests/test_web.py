@@ -10,7 +10,7 @@ The clock and the rng are dependencies, overridden through
 
 import re
 import sqlite3
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 import pytest
@@ -24,7 +24,7 @@ from music_tools.web import deps
 from music_tools.web.app import create_app
 from music_tools.web.deps import get_now, get_rng
 from music_tools.web.views import PAGE_OF_DAYS
-from tests.conftest import SteadyRandom
+from tests.conftest import SteadyRandom, journaled_rows
 
 NOW = datetime(2026, 7, 5, 22, 47)
 TODAY = date(2026, 7, 5)
@@ -2589,7 +2589,7 @@ def test_a_lone_file_has_no_shift(client, conn, le_freak, loop_wav):
 
 
 def test_the_strip_saves_a_shift_and_leaves_the_rest(client, conn, le_freak, stems):
-    media.describe(conn, source_id=stems[0].id, gain=0.5)
+    media.describe(conn, now=NOW, source_id=stems[0].id, gain=0.5)
 
     response = client.patch(
         f"/media/{stems[0].id}",
@@ -2604,7 +2604,7 @@ def test_the_strip_saves_a_shift_and_leaves_the_rest(client, conn, le_freak, ste
 
 
 def test_the_attachment_list_leaves_a_shift_alone(client, conn, le_freak, stems):
-    media.describe(conn, source_id=stems[0].id, offset_ms=25)
+    media.describe(conn, now=NOW, source_id=stems[0].id, offset_ms=25)
 
     client.patch(
         f"/media/{stems[0].id}",
@@ -2838,7 +2838,7 @@ def test_editing_from_the_row_sets_path_and_label_and_keeps_the_mute(
     source = media.attach(
         conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
     )
-    media.describe(conn, source_id=source.id, muted=True)
+    media.describe(conn, now=NOW, source_id=source.id, muted=True)
 
     response = client.post(
         f"/media/{source.id}/edit",
@@ -2872,3 +2872,116 @@ def test_an_edit_outside_the_roots_is_a_message_and_keeps_the_label(
     assert "outside the configured roots" in response.text
     saved = repo.get_media_source(conn, source.id)
     assert saved is not None and saved.label is None
+
+
+# --- undo and redo ----------------------------------------------------------
+
+
+def _undo_button(page: str) -> str:
+    found = re.search(r"<button[^>]*data-undo[^>]*>", page)
+    assert found is not None
+    return found.group(0)
+
+
+def _stop_le_freak(client, conn, le_freak):
+    session.start_exercise(
+        conn,
+        exercise_id=le_freak.id,
+        now=NOW - timedelta(minutes=10),
+        rng=SteadyRandom(),
+    )
+    entry = session.current_entry(conn, now=NOW)
+    assert entry is not None
+    response = client.post(f"/entries/{entry.id}/done", data={"algorithm": "normal"})
+    assert response.status_code < 400
+
+
+# @openspec undo#named
+def test_the_undo_button_names_the_newest_step(client, conn, le_freak):
+    _stop_le_freak(client, conn, le_freak)
+
+    page = client.get("/undo").text
+
+    assert "undo: done le freak" in page
+    assert "disabled" not in _undo_button(page)
+
+
+# @openspec undo#nothing-to-undo
+def test_with_nothing_to_undo_the_button_is_disabled_and_a_post_refused(client):
+    page = client.get("/undo").text
+    assert "disabled" in _undo_button(page)
+
+    response = client.post("/undo", headers={"HX-Request": "true"})
+
+    assert response.status_code == 409
+    assert "nothing to undo" in response.text
+    assert client.post("/redo").status_code == 409
+
+
+# @openspec undo#refreshed-after-a-write
+def test_every_successful_write_tells_the_page_to_redraw_the_button(
+    client, conn, le_freak
+):
+    session.start_exercise(conn, exercise_id=le_freak.id, now=NOW, rng=SteadyRandom())
+    entry = session.current_entry(conn, now=NOW)
+    assert entry is not None
+
+    htmx = {"HX-Request": "true"}
+    done = client.post(
+        f"/entries/{entry.id}/done", data={"algorithm": "normal"}, headers=htmx
+    )
+    read = client.get("/", headers=htmx)
+    refused = client.post(
+        "/entries/999/done", data={"algorithm": "normal"}, headers=htmx
+    )
+
+    assert done.headers.get("HX-Trigger") == "undo-changed"
+    assert "HX-Trigger" not in read.headers
+    assert "HX-Trigger" not in refused.headers
+
+
+# @openspec undo#keyboard
+def test_the_buttons_declare_their_shortcuts_and_load_on_every_page(client):
+    page = client.get("/undo").text
+
+    assert 'aria-keyshortcuts="Meta+Z Control+Z"' in page
+    for path in ("/", "/catalogue"):
+        assert 'hx-get="/undo"' in client.get(path).text
+
+
+def test_undo_reloads_the_page_and_puts_the_rows_back(client, conn, le_freak):
+    before = journaled_rows(conn)
+    session.start_exercise(conn, exercise_id=le_freak.id, now=NOW, rng=SteadyRandom())
+
+    response = client.post("/undo", headers={"HX-Request": "true"})
+
+    assert response.status_code == 200
+    assert response.headers["HX-Refresh"] == "true"
+    assert journaled_rows(conn) == before
+
+
+def test_undo_without_htmx_goes_back_where_it_came_from(client, conn, le_freak):
+    session.start_exercise(conn, exercise_id=le_freak.id, now=NOW, rng=SteadyRandom())
+
+    response = client.post(
+        "/undo",
+        headers={"Referer": "http://testserver/catalogue"},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/catalogue"
+
+
+# @openspec undo#redo-named
+def test_the_redo_button_names_the_undone_step(client, conn, le_freak):
+    _stop_le_freak(client, conn, le_freak)
+    client.post("/undo", headers={"HX-Request": "true"})
+
+    page = client.get("/undo").text
+
+    assert "redo: done le freak" in page
+    assert 'aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z"' in page
+    response = client.post("/redo", headers={"HX-Request": "true"})
+    assert response.headers["HX-Refresh"] == "true"
+    assert "undo: done le freak" in client.get("/undo").text

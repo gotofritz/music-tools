@@ -17,7 +17,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from music_tools.db import repository as repo
 from music_tools.domain import session
-from music_tools.domain.scheduling import Algorithm
+from music_tools.domain.scheduling import END_OF_DAY_HOUR, Algorithm
 from music_tools.domain.session import practice_day_for
 from music_tools.web import views
 from music_tools.web.deps import (
@@ -251,7 +251,7 @@ async def discard(
     if entry is None:
         raise HTTPException(status_code=404, detail="no entry with that id")
     try:
-        session.discard_entry(conn, entry_id=entry_id)
+        session.discard_entry(conn, entry_id=entry_id, now=now)
     except session.EntryClosed:
         raise HTTPException(
             status_code=409, detail="that entry is already finished"
@@ -287,6 +287,7 @@ async def amend_entry(
     try:
         amended = session.amend_entry(
             conn,
+            now=now,
             entry_id=entry_id,
             started_at=_at(posted.get("started_at"), entry.started_at),
             ended_at=_at(posted.get("ended_at"), entry.started_at),
@@ -323,7 +324,7 @@ def remove_entry(
     if entry is None:
         raise HTTPException(status_code=404, detail="no entry with that id")
     try:
-        session.delete_entry(conn, entry_id=entry_id)
+        session.delete_entry(conn, entry_id=entry_id, now=now)
     except session.EntryRunning:
         raise HTTPException(
             status_code=409, detail="that entry is the running clock"
@@ -401,7 +402,7 @@ def _at(written: str | None, anchor: datetime | None) -> datetime | None:
     except ValueError:
         raise ValueError(f"cannot read the time {written!r}") from None
     day = practice_day_for(anchor)
-    if at.hour < session.END_OF_DAY_HOUR:
+    if at.hour < END_OF_DAY_HOUR:
         day += timedelta(days=1)
     return datetime.combine(day, at)
 

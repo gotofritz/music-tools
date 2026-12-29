@@ -44,7 +44,21 @@ def open_db(path: str | Path, *, check_same_thread: bool = True) -> sqlite3.Conn
 
 @contextmanager
 def transaction(conn: sqlite3.Connection) -> Generator[sqlite3.Connection]:
-    """Run a block as one transaction, rolling back if it raises."""
+    """Run a block as one transaction, rolling back if it raises.
+
+    Nested inside another it is a savepoint, so an undo step can hold a
+    domain write that opens its own: only the outermost one commits.
+    """
+    if conn.in_transaction:
+        conn.execute("SAVEPOINT nested")
+        try:
+            yield conn
+        except Exception:
+            conn.execute("ROLLBACK TO nested")
+            conn.execute("RELEASE nested")
+            raise
+        conn.execute("RELEASE nested")
+        return
     conn.execute("BEGIN")
     try:
         yield conn

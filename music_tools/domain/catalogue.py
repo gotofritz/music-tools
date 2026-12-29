@@ -23,7 +23,7 @@ from datetime import date, datetime
 from pydantic import BaseModel
 
 from music_tools.db import repository as repo
-from music_tools.db.connection import transaction
+from music_tools.domain import undo
 from music_tools.domain.models import Exercise, Module
 
 
@@ -68,12 +68,15 @@ def module_overview(
 # --- modules ----------------------------------------------------------------
 
 
-def add_module(conn: sqlite3.Connection, *, name: str, log_group: str) -> Module:
+def add_module(
+    conn: sqlite3.Connection, *, name: str, log_group: str, now: datetime
+) -> Module:
     """Add a module at the end of the list, refusing a name already in use."""
-    clash = repo.find_module(conn, name)
-    if clash is not None:
-        raise InUse(f"there is already a module called {clash.name}")
-    return repo.create_module(conn, name=name, log_group=log_group)
+    with undo.step(conn, label=f"add module {name}", now=now):
+        clash = repo.find_module(conn, name)
+        if clash is not None:
+            raise InUse(f"there is already a module called {clash.name}")
+        return repo.create_module(conn, name=name, log_group=log_group)
 
 
 def edit_module(
@@ -83,54 +86,44 @@ def edit_module(
     name: str,
     log_group: str,
     position: int,
+    now: datetime,
 ) -> Module:
     """Save a module's card: all of it, or nothing if the name is taken."""
-    module = _module(conn, module_id)
-    clash = repo.find_module(conn, name)
-    if clash is not None and clash.id != module.id:
-        raise InUse(f"there is already a module called {clash.name}")
-    return repo.update_module(
-        conn,
-        module.id,
-        name=name,
-        slug=repo.slugify(name),
-        log_group=log_group,
-        position=position,
-    )
-
-
-def rename_module(conn: sqlite3.Connection, module_id: int, name: str) -> Module:
-    """Rename a module, moving its slug with it."""
-    module = _module(conn, module_id)
-    clash = repo.find_module(conn, name)
-    if clash is not None and clash.id != module.id:
-        raise InUse(f"there is already a module called {clash.name}")
-    return repo.update_module(conn, module.id, name=name, slug=repo.slugify(name))
-
-
-def update_module(conn: sqlite3.Connection, module_id: int, **fields) -> Module:
-    """Retag or reorder a module. Use `rename_module` for the name."""
-    module = _module(conn, module_id)
-    if "name" in fields:
-        raise ValueError("use rename_module, which moves the slug too")
-    return repo.update_module(conn, module.id, **fields)
+    with undo.step(conn, label=f"edit module {name}", now=now):
+        module = _module(conn, module_id)
+        clash = repo.find_module(conn, name)
+        if clash is not None and clash.id != module.id:
+            raise InUse(f"there is already a module called {clash.name}")
+        return repo.update_module(
+            conn,
+            module.id,
+            name=name,
+            slug=repo.slugify(name),
+            log_group=log_group,
+            position=position,
+        )
 
 
 def archive_module(
     conn: sqlite3.Connection, module_id: int, *, now: datetime
 ) -> Module:
     """Take a module, and so its whole queue, out of circulation. Reversible."""
-    return repo.update_module(conn, _module(conn, module_id).id, archived_at=now)
+    module = _module(conn, module_id)
+    with undo.step(conn, label=f"archive module {module.name}", now=now):
+        return repo.update_module(conn, module.id, archived_at=now)
 
 
-def restore_module(conn: sqlite3.Connection, module_id: int) -> Module:
+def restore_module(
+    conn: sqlite3.Connection, module_id: int, *, now: datetime
+) -> Module:
     """Put an archived module, and its queue, back."""
     module = _module(conn, module_id, include_archived=True)
-    return repo.update_module(conn, module.id, archived_at=None)
+    with undo.step(conn, label=f"restore module {module.name}", now=now):
+        return repo.update_module(conn, module.id, archived_at=None)
 
 
 def delete_module(
-    conn: sqlite3.Connection, module_id: int, *, force: bool = False
+    conn: sqlite3.Connection, module_id: int, *, now: datetime, force: bool = False
 ) -> None:
     """Delete a module. Empty ones go quietly; `force` takes the rows with it.
 
@@ -152,7 +145,7 @@ def delete_module(
             f"{module.name} has rows in the day log ({logged[0].name});"
             " archive it rather than deleting the history"
         )
-    with transaction(conn):
+    with undo.step(conn, label=f"delete module {module.name}", now=now):
         for row in rows:
             repo.delete_exercise(conn, row.id)
         repo.delete_module(conn, module.id)
@@ -162,16 +155,19 @@ def delete_module(
 
 
 def add_exercise(
-    conn: sqlite3.Connection, *, module_id: int, name: str, **fields
+    conn: sqlite3.Connection, *, module_id: int, name: str, now: datetime, **fields
 ) -> Exercise:
     """Add a row to a module, refusing a name the module already uses."""
     module = _module(conn, module_id)
     if repo.find_exercises(conn, name, module_id=module.id):
         raise InUse(f"there is already a row called {name} here")
-    return repo.create_exercise(conn, module_id=module.id, name=name, **fields)
+    with undo.step(conn, label=f"add {name}", now=now):
+        return repo.create_exercise(conn, module_id=module.id, name=name, **fields)
 
 
-def update_exercise(conn: sqlite3.Connection, exercise_id: int, **fields) -> Exercise:
+def update_exercise(
+    conn: sqlite3.Connection, exercise_id: int, *, now: datetime, **fields
+) -> Exercise:
     """Edit a row. The day log is a snapshot and does not follow."""
     exercise = _exercise(conn, exercise_id)
     name = fields.get("name")
@@ -179,11 +175,16 @@ def update_exercise(conn: sqlite3.Connection, exercise_id: int, **fields) -> Exe
         clash = repo.find_exercises(conn, name, module_id=exercise.module_id)
         if clash:
             raise InUse(f"there is already a row called {clash[0].name} here")
-    return repo.update_exercise(conn, exercise.id, **fields)
+    with undo.step(conn, label=f"edit {exercise.name}", now=now):
+        return repo.update_exercise(conn, exercise.id, **fields)
 
 
 def move_exercises(
-    conn: sqlite3.Connection, exercise_ids: Sequence[int], *, module_id: int
+    conn: sqlite3.Connection,
+    exercise_ids: Sequence[int],
+    *,
+    module_id: int,
+    now: datetime,
 ) -> list[Exercise]:
     """Move rows to another module, keeping their schedule and their history.
 
@@ -201,7 +202,8 @@ def move_exercises(
     rows = [_exercise(conn, exercise_id) for exercise_id in exercise_ids]
     moving = [row for row in rows if row.module_id != target.id]
     _refuse_name_clash(conn, moving, target)
-    with transaction(conn):
+    what = moving[0].name if len(moving) == 1 else f"{len(moving)} rows"
+    with undo.step(conn, label=f"move {what} to {target.name}", now=now):
         moved = {
             row.id: repo.update_exercise(conn, row.id, module_id=target.id)
             for row in moving
@@ -225,18 +227,25 @@ def archive_exercise(
     conn: sqlite3.Connection, exercise_id: int, *, now: datetime
 ) -> Exercise:
     """Take a row out of the queue, keeping the log it appears in readable."""
-    return repo.update_exercise(conn, _exercise(conn, exercise_id).id, archived_at=now)
+    exercise = _exercise(conn, exercise_id)
+    with undo.step(conn, label=f"archive {exercise.name}", now=now):
+        return repo.update_exercise(conn, exercise.id, archived_at=now)
 
 
-def restore_exercise(conn: sqlite3.Connection, exercise_id: int) -> Exercise:
+def restore_exercise(
+    conn: sqlite3.Connection, exercise_id: int, *, now: datetime
+) -> Exercise:
     """Put an archived row back, if its name is still free."""
     exercise = _exercise(conn, exercise_id, include_archived=True)
     if repo.find_exercises(conn, exercise.name, module_id=exercise.module_id):
         raise InUse(f"a live row is already called {exercise.name}")
-    return repo.update_exercise(conn, exercise.id, archived_at=None)
+    with undo.step(conn, label=f"restore {exercise.name}", now=now):
+        return repo.update_exercise(conn, exercise.id, archived_at=None)
 
 
-def delete_exercise(conn: sqlite3.Connection, exercise_id: int) -> None:
+def delete_exercise(
+    conn: sqlite3.Connection, exercise_id: int, *, now: datetime
+) -> None:
     """Delete a row. Refused once the day log points at it."""
     exercise = _exercise(conn, exercise_id, include_archived=True)
     if repo.count_entries_for_exercise(conn, exercise.id):
@@ -244,7 +253,8 @@ def delete_exercise(conn: sqlite3.Connection, exercise_id: int) -> None:
             f"{exercise.name} is in the day log; archive it rather than"
             " deleting the history"
         )
-    repo.delete_exercise(conn, exercise.id)
+    with undo.step(conn, label=f"delete {exercise.name}", now=now):
+        repo.delete_exercise(conn, exercise.id)
 
 
 def exercise(conn: sqlite3.Connection, exercise_id: int) -> Exercise:

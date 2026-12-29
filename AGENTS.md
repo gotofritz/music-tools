@@ -30,7 +30,7 @@ music_tools/
   web/views.py           what a page reads; a write re-reads through it
   web/static/            transport.js the audio, no DOM; mixer.js the player around it
   domain/                the rules: session (the day log), catalogue, media, tempo,
-                         scheduling, render (the cache, ffmpeg), waveform
+                         scheduling, render (the cache, ffmpeg), waveform, undo
   domain/loopscript/     the loop language: tokens, parse, compile to a Timeline
   domain/drills.py       stored drills; drill_render.py mixes a Timeline into a wav
   loop.py                Transcribe! markers read into a Score
@@ -45,7 +45,11 @@ Easy to break, and not obvious from any one file:
 - **The clock and the random generator are injected.** Only `web/deps.py` makes
   them. No test reads the wall clock: `dependency_overrides` pins it.
 - **The domain composes writes**, one transaction for each operation. `db/repository.py`
-  never opens one, and never decides anything.
+  never opens one, and never decides anything. `transaction()` nests, as a savepoint.
+- **Every write the player makes is an undo step**: the domain wraps it in `undo.step`
+  with a label, and triggers journal the rows it touches. A route never writes to
+  `repo` itself. `test_undo.py` fails on a public write without a step. A new table the
+  player edits goes in `undo.JOURNALED`.
 - **The domain raises plain exceptions.** Routes turn them into status codes. Only
   `loop.py` raises click's own, which `domain/drills.py` translates.
 - **The database is the only record of the practice history.** Never lose a row of it.

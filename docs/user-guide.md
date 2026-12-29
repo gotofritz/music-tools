@@ -107,7 +107,7 @@ than closed at a time nobody chose.
   **Esc** puts back what was there and saves nothing. There is no edit mode and
   no save button. Use it for the clock you left running through supper, or a
   name typed in a hurry.
-- **remove**, at the end of a line, takes that line out of the log for good —
+- **remove**, at the end of a line, takes that line out of the log —
   for the block that should not be there at all, rather than one that needs
   correcting. It asks first, and the day's totals are worked out again
   without it.
@@ -177,6 +177,26 @@ log is corrected on its own, line by line, in the pages above.
 One thing editing the log will not do: a line stays on the day it happened on,
 so a session logged against the wrong evening cannot be dragged to another one.
 Remove it and write it again on the right day instead.
+
+## Undoing a change
+
+Every page has **undo** and **redo** at the top right. Undo takes back the last
+thing you changed, whichever page you changed it on: a stop, a switch, END, a
+log line you edited or removed, an exercise or module you added, edited, moved,
+archived or deleted, a file you attached, a drill you saved. The button says
+what it will undo (`undo: done le freak`), so it never surprises you.
+
+- A change that touched several things is one step: a switch undoes the stop
+  and the start together, and deleting an exercise brings back its files with
+  it.
+- **Redo** makes an undone step again. Change anything else and there is
+  nothing left to redo.
+- **Cmd+Z** presses undo and **Cmd+Shift+Z** redo (Ctrl on other systems),
+  unless you are typing in a box, which has an undo of its own.
+- Undo reaches back to the start of the practice day, at 4am, and no further:
+  yesterday's log stays as you left it.
+- Opening and closing days in the log, choosing columns in the catalogue and
+  rendering a drill change nothing, so there is nothing to undo.
 
 ## Attaching the tune to the row
 
