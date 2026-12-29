@@ -103,6 +103,7 @@ def lay_grid(
     bars: int = Form(1),
     phrase_every: int = Form(4),
     phrases: bool = Form(False),
+    with_beats: bool = Form(False),
     offbeats: bool = Form(False),
     conn: sqlite3.Connection = Depends(get_conn),
     now: datetime = Depends(get_now),
@@ -114,8 +115,8 @@ def lay_grid(
             group_id=group_id,
             marker_ids=id,
             bars=bars,
-            beats=beats,
-            offbeats=offbeats,
+            beats=beats if with_beats else 1,  # one to a bar: the bar itself
+            offbeats=offbeats and with_beats,
             phrase_every=phrase_every if phrases else 0,
             now=now,
         )

@@ -1328,3 +1328,10 @@ fieldset {
   align-items: center;
 }
 .markers-toolbar input[type="number"] { width: 3.5em; }
+
+/* START and END: plain text, lined up with the boxes of the rows between. */
+.marker-end td.name,
+.marker-end td.time {
+  padding-left: calc(1px + 2px);
+  color: GrayText;
+}

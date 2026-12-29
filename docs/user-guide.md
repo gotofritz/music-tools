@@ -306,12 +306,13 @@ A tune that keeps one tempo needs only two bars marked well. Select two bar
 markers in the list (sections and phrases count as bars), then fill in the
 boxes in the toolbar above it, which stays put while the list scrolls:
 
-- **beats**: how many to a bar (4).
+- **beats**, so many to a bar (4): tick it to lay beats too; left alone, the
+  grid lays bars only.
 - **bars between**: how many bars apart the two are (1). Two bars far apart,
   such as M1 and M17 with 16 between, give a steadier tempo.
 - **a phrase every** so many bars (4), counted from the first of the two:
   tick it to lay phrases too; left alone, none are laid.
-- **off beats**: one halfway between every two beats.
+- **off beats**: one halfway between every two beats, with beats ticked.
 
 **Lay grid** fills the whole tune with them, forwards to the end and back to
 the start, in one step to undo. Markers you placed yourself stay. Where the

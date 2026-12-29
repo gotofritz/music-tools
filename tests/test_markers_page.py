@@ -335,6 +335,7 @@ def test_the_grid_form_sits_in_the_toolbar_over_the_markers_list(client, conn, s
         'name="phrase_every" value="4"',
         'name="offbeats"',
         'name="phrases" value="true">',
+        'name="with_beats" value="true">',
     ):
         assert box in form
     assert 'class="lay-grid" disabled' in form
@@ -347,7 +348,13 @@ def test_a_grid_laid_answers_with_the_markers_list(client, conn, stems):
 
     response = client.post(
         f"/studio/{stems}/markers/grid",
-        data={"id": ids, "beats": "4", "bars": "1", "phrase_every": "0"},
+        data={
+            "id": ids,
+            "with_beats": "true",
+            "beats": "4",
+            "bars": "1",
+            "phrase_every": "0",
+        },
         headers=HTMX,
     )
 
@@ -425,3 +432,14 @@ def test_the_list_starts_with_start_and_ends_with_end(client, conn, stems):
         f"/studio/{stems}/markers", data={"kind": "beat", "at_ms": "900"}, headers=HTMX
     )
     assert answer.text.count('class="marker-end"') == 2
+
+
+# @openspec studio#grid-laid-from-the-list
+def test_beats_and_off_beats_are_laid_only_when_asked_for(client, conn, stems):
+    ids = [str(add(conn, stems, "bar", at).id) for at in (500, 1500)]
+    grid = {"id": ids, "beats": "4", "bars": "1", "offbeats": "true"}
+
+    client.post(f"/studio/{stems}/markers/grid", data=grid, headers=HTMX)
+
+    assert {kind for _, kind, _ in listed(conn, stems)} == {"bar"}
+    assert [at for _, _, at in listed(conn, stems)] == [500, 1500, 2500, 3500]
