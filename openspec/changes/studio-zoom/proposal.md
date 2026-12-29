@@ -7,7 +7,7 @@ There is no way to zoom in.
 ## What Changes
 
 - **Zoom the lanes** in and out, from the whole tune down to two seconds across the lane:
-  **+** and **−** buttons and a **fit** button in the player's controls; the keys `+` (or
+  **+** and **−** buttons and a **fit** button in a **timeline** fieldset beside the player's other controls; the keys `+` (or
   `=`), `-` and `0`; and Cmd/Ctrl + mouse wheel, or a trackpad pinch, which zooms around the
   pointer.
 - **Pan** when zoomed in: the wheel or a sideways trackpad swipe over the lanes, and an
