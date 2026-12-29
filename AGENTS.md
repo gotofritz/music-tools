@@ -101,8 +101,5 @@ def test_the_snapshot_does_not_follow_a_rename(...):
   measured.
 - `pydantic` for models. `click` is only for `rearrange`, and `loop.py`'s exceptions.
 - A PR that changes what the player sees or does updates `docs/user-guide.md`.
-- frip manages `mk/`, `infra/` except `main.tf` and `imports.tf`, and the workflows
-  `audit-python.yml`, `pr-title.yml` and `terraform.yml`: don't edit them here. This
-  repository's own make targets go in `Makefile`.
 - The repository's settings are in `infra/main.tf` (Terraform): change them there, not on
   GitHub. A PR that touches it gets a plan, and the merge to `main` applies it.
