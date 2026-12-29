@@ -34,6 +34,7 @@ music_tools/
                          scheduling, render (the cache, ffmpeg), waveform, undo
   domain/loopscript/     the loop language: tokens, parse, compile to a Timeline
   domain/drills.py       stored drills; drill_render.py mixes a Timeline into a wav
+  domain/markers.py      a track set's markers; marker_names.py, pure, what they are called
   loop.py                Transcribe! markers read into a Score
   db/repository.py       SQL in, models out
   db/migrations/         numbered .sql, applied in order
@@ -42,7 +43,8 @@ music_tools/
 
 Easy to break, and not obvious from any one file:
 
-- **`domain/tempo.py` and `domain/scheduling.py` are pure**: no I/O, clock or `random`.
+- **`domain/tempo.py`, `domain/scheduling.py` and `domain/marker_names.py` are pure**: no
+  I/O, clock or `random`.
 - **The clock and the random generator are injected.** Only `web/deps.py` makes
   them. No test reads the wall clock: `dependency_overrides` pins it.
 - **The domain composes writes**, one transaction for each operation. `db/repository.py`
@@ -55,6 +57,7 @@ Easy to break, and not obvious from any one file:
   `loop.py` raises click's own, which `domain/drills.py` translates.
 - **The database is the only record of the practice history.** Never lose a row of it.
 - **Migrations are append-only.** Never change what one does; add one.
+- **A marker's counted names (M3, B9) are worked out, never stored**; only a custom name is.
 - **A log line is a snapshot** of its exercise. Durations and totals are computed, never
   stored.
 - **Media files are referenced by path, never copied**, and only inside the allowed roots,

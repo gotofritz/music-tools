@@ -87,6 +87,16 @@ class MediaSource(BaseModel):
     added_at: datetime
 
 
+class Marker(BaseModel):
+    """A point in a track set. Its counted names are worked out, not kept."""
+
+    id: int
+    group_id: int
+    kind: str  # section, phrase, bar, beat or offbeat
+    at_ms: int
+    name: str | None = None  # a custom name, which sticks through renumbering
+
+
 class Drill(BaseModel):
     """A practice drill, written as a script over one group's markers and tracks.
 

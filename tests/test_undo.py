@@ -276,7 +276,7 @@ def _writers(module) -> dict[str, bool]:
     }
 
 
-@pytest.mark.parametrize("name", ["session", "catalogue", "media", "drills"])
+@pytest.mark.parametrize("name", ["session", "catalogue", "media", "drills", "markers"])
 def test_every_public_write_holds_an_undo_step(name):
     import importlib
 

@@ -35,6 +35,7 @@ JOURNALED = (
     "media_group",
     "media_source",
     "drill",
+    "marker",
 )
 
 
