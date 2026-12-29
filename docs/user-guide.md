@@ -300,6 +300,29 @@ it is playing, it plays on from there.
   (100 ms with shift); **Delete** or **Backspace** deletes it. Each is one
   step to undo.
 
+#### Laying a grid
+
+A tune that keeps one tempo needs only two bars marked well. Select two bar
+markers in the list (sections and phrases count as bars), then fill in the
+boxes under it:
+
+- **beats**: how many to a bar (4).
+- **bars between**: how many bars apart the two are (1). Two bars far apart,
+  such as M1 and M17 with 16 between, give a steadier tempo.
+- **phrase every**: bars to a phrase, counted from the first of the two (4,
+  or 0 for none).
+- **off beats**: one halfway between every two beats.
+
+**Lay grid** fills the whole tune with them, forwards to the end and back to
+the start, in one step to undo. Markers you placed yourself stay. Where the
+grid lands on one, the usual 50 ms rule decides: a grid bar on your beat
+raises it to a bar, keeping its name.
+
+Lay the grid again, with another meter or after fixing a bar, and it first
+takes away the markers the last grid laid. A grid marker you have moved,
+renamed or nudged is yours from then on, and stays. **Clear grid**, shown
+while there is a grid, takes away the grid's untouched markers alone.
+
 ### Loops
 
 A loop is a stretch of the tune between two markers, or between a marker and

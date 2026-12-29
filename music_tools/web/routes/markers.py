@@ -94,6 +94,44 @@ def delete_markers(
     return _list(conn, group_id)
 
 
+@router.post("/studio/{group_id}/markers/grid", response_class=HTMLResponse)
+def lay_grid(
+    group_id: int,
+    id: list[int] = Form(default=[]),  # noqa: A002 - the form field's name
+    beats: int = Form(4),
+    bars: int = Form(1),
+    phrase_every: int = Form(4),
+    offbeats: bool = Form(False),
+    conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
+) -> HTMLResponse:
+    _group(conn, group_id)
+    with _reporting():
+        markers.lay_grid(
+            conn,
+            group_id=group_id,
+            marker_ids=id,
+            bars=bars,
+            beats=beats,
+            offbeats=offbeats,
+            phrase_every=phrase_every,
+            now=now,
+        )
+    return _list(conn, group_id)
+
+
+@router.post("/studio/{group_id}/markers/grid/clear", response_class=HTMLResponse)
+def clear_grid(
+    group_id: int,
+    conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
+) -> HTMLResponse:
+    _group(conn, group_id)
+    with _reporting():
+        markers.clear_grid(conn, group_id=group_id, now=now)
+    return _list(conn, group_id)
+
+
 def _group(conn: sqlite3.Connection, group_id: int) -> None:
     if repo.get_media_group(conn, group_id) is None:
         raise HTTPException(status_code=404, detail="no track set with that id")

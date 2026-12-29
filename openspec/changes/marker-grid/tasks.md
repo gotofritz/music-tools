@@ -11,9 +11,9 @@ Tests first in each: a failing test, then the code. Each test names its scenario
 
 ## 2. The studio
 
-- [ ] 2.1 Routes for lay and clear, answering with the markers list; the form under the list
-- [ ] 2.2 `markers.js`: lay grid enabled with two bar markers picked, sending their ids
-- [ ] 2.3 User guide
+- [x] 2.1 Routes for lay and clear, answering with the markers list; the form under the list
+- [x] 2.2 `markers.js`: lay grid enabled with two bar markers picked, sending their ids
+- [x] 2.3 User guide
 
 ## 3. Done
 

@@ -30,6 +30,12 @@
   function show() {
     var create = document.querySelector("#markers-list .create-loops");
     if (create) create.disabled = picked().length < 2;
+    var lay = document.querySelector(".marker-grid .lay-grid");
+    if (lay) lay.disabled = !(picked().length === 2 && rows().filter(function (row) {
+      return selected[row.dataset.id] && BARS.indexOf(row.dataset.kind) >= 0;
+    }).length === 2);
+    var wipe = document.querySelector(".marker-grid .clear-grid");
+    if (wipe) wipe.hidden = !document.querySelector("#markers-list .marker-row[data-laid]");
     rows().forEach(function (row) {
       row.classList.toggle("selected", !!selected[row.dataset.id]);
       row.querySelectorAll("input").forEach(function (box) {
@@ -257,6 +263,32 @@
         document.body.dispatchEvent(new Event("undo-changed"));
       })
       .catch(function (failed) { if (problem) problem.textContent = failed.message; });
+  });
+
+  // Lay a grid from the two bar markers picked, or clear the last one: each
+  // answered with the markers list.
+  var BARS = ["section", "phrase", "bar"];
+  function grid(url, params) {
+    var problem = document.getElementById("problem");
+    if (problem) problem.textContent = "";
+    attempt("POST", url, params, 1)
+      .then(function (html) {
+        htmx.swap("#markers-list", html, { swapStyle: "outerHTML" });
+        document.body.dispatchEvent(new Event("undo-changed"));
+      })
+      .catch(function (failed) { if (problem) problem.textContent = failed.message; });
+  }
+  document.addEventListener("submit", function (event) {
+    var form = event.target.closest && event.target.closest(".marker-grid");
+    if (!form) return;
+    event.preventDefault();
+    var params = { id: picked() };
+    new FormData(form).forEach(function (value, key) { params[key] = value; });
+    grid(form.dataset.gridUrl, params);
+  });
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest && event.target.closest(".marker-grid .clear-grid");
+    if (button) grid(button.form.dataset.clearUrl, {});
   });
 
   function clear() { selected = {}; show(); }

@@ -313,3 +313,74 @@ def test_another_sets_markers_are_refused(client, conn, stems, phrase):
 
     assert response.status_code == 400
     assert len(listed(conn, stems)) == 5
+
+
+# The grid
+
+
+# @openspec studio#grid-form
+def test_the_grid_form_sits_under_the_markers_list(client, conn, stems):
+    page = client.get(f"/studio/{stems}").text
+
+    form = page[page.index('class="marker-grid"') :]
+    form = form[: form.index("</form>")]
+    assert page.index('id="markers-list"') < page.index('class="marker-grid"')
+    assert f'data-grid-url="/studio/{stems}/markers/grid"' in form
+    for box in (
+        'name="beats" value="4"',
+        'name="bars" value="1"',
+        'name="phrase_every" value="4"',
+        'name="offbeats"',
+    ):
+        assert box in form
+    assert 'class="lay-grid" disabled' in form
+    assert f'data-clear-url="/studio/{stems}/markers/grid/clear"' in form
+
+
+# @openspec studio#grid-laid-from-the-list
+def test_a_grid_laid_answers_with_the_markers_list(client, conn, stems):
+    ids = [str(add(conn, stems, "bar", at).id) for at in (500, 1500)]
+
+    response = client.post(
+        f"/studio/{stems}/markers/grid",
+        data={"id": ids, "beats": "4", "bars": "1", "phrase_every": "0"},
+        headers=HTMX,
+    )
+
+    assert response.status_code == 200
+    assert 'id="markers-list"' in response.text
+    assert response.text.count('data-laid="true"') == 14  # 16 beats, less the picks
+    assert [kind for _, kind, _ in listed(conn, stems)].count("bar") == 4
+
+
+def test_a_grid_refused_says_why(client, conn, stems):
+    one = str(add(conn, stems, "bar", 500).id)
+
+    response = client.post(
+        f"/studio/{stems}/markers/grid",
+        data={"id": [one], "beats": "4", "bars": "1", "phrase_every": "4"},
+        headers=HTMX,
+    )
+
+    assert response.status_code == 400
+    assert "two bar markers" in response.text
+
+
+def test_the_grid_is_cleared_from_the_list(client, conn, stems):
+    ids = [add(conn, stems, "bar", at).id for at in (500, 1500)]
+    markers.lay_grid(
+        conn,
+        group_id=stems,
+        marker_ids=ids,
+        bars=1,
+        beats=4,
+        offbeats=True,
+        phrase_every=0,
+        now=NOW,
+    )
+
+    response = client.post(f"/studio/{stems}/markers/grid/clear", headers=HTMX)
+
+    assert response.status_code == 200
+    assert 'data-laid="true"' not in response.text
+    assert len(listed(conn, stems)) == 2

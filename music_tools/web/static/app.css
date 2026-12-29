@@ -1321,3 +1321,13 @@ fieldset {
 .drill-note p { margin: 0 0 0.25rem; }
 .drill-note ul { margin: 0 0 0.4rem; padding-left: 1.2rem; }
 .drill-noted { color: #c9a227; font-size: 0.75em; }
+
+/* The grid form under the markers list. */
+.marker-grid {
+  margin: 0.5rem 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.6rem;
+  align-items: center;
+}
+.marker-grid input[type="number"] { width: 3.5em; }

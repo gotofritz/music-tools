@@ -143,8 +143,10 @@ def lay_grid(
     follows the moment rule, so a marker placed by hand stays as it is, or is
     raised in place.
     """
+    if len(set(marker_ids)) != 2:
+        raise BadMarker("pick two bar markers to lay a grid from")
     picked = _of_group(conn, group_id=group_id, marker_ids=marker_ids)
-    if len(picked) != 2 or any(rank(m.kind) < rank("bar") for m in picked):
+    if any(rank(m.kind) < rank("bar") for m in picked):
         raise BadMarker("pick two bar markers to lay a grid from")
     length = tune_ms(conn, group_id=group_id)
     if length is None:

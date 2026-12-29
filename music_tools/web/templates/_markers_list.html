@@ -14,7 +14,7 @@
     <tbody>
     {% for named in markers %}
     {% set marker = named.marker %}
-    <tr class="marker-row marker-{{ marker.kind }}" data-id="{{ marker.id }}"
+    <tr class="marker-row marker-{{ marker.kind }}" data-id="{{ marker.id }}"{% if marker.laid %} data-laid="true"{% endif %}
         data-at-ms="{{ marker.at_ms }}" data-kind="{{ marker.kind }}" data-name="{{ named.name }}"
         title="{{ named.aliases | join(", ") }}">
       <td><input type="text" name="name" value="{{ named.name }}" aria-label="name"
