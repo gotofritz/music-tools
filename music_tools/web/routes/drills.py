@@ -55,6 +55,20 @@ def create_drill(
     return RedirectResponse(_studio(drill), status_code=303)
 
 
+@router.post("/groups/{group_id}/drills/delete")
+def delete_drills(
+    group_id: int,
+    id: list[int] = Form([]),  # noqa: A002 - the form field's name
+    conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
+) -> RedirectResponse:
+    """The drills picked in the studio's pulldown, then the studio with none open."""
+    _group(conn, group_id)
+    with _reporting():
+        drills.delete_many(conn, group_id=group_id, drill_ids=id, now=now)
+    return RedirectResponse(f"/studio/{group_id}", status_code=303)
+
+
 @router.get("/drills/{drill_id}")
 def editor(
     drill_id: int, conn: sqlite3.Connection = Depends(get_conn)
@@ -169,3 +183,5 @@ def _reporting() -> Generator[None]:
         yield
     except drills.BadDrill as wrong:
         raise HTTPException(status_code=400, detail=str(wrong)) from None
+    except drills.UnknownDrill:
+        raise HTTPException(status_code=404, detail="no such drill here") from None

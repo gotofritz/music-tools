@@ -50,14 +50,14 @@ A click on an entry SHALL select that drill alone, Cmd-click (Ctrl-click elsewhe
 ### Requirement: Renamed in the pulldown
 Double-clicking an entry SHALL make it a box that saves the drill's new name when it changes, leaving any script being written as it is.
 
-#### Scenario: Renamed
+#### Scenario: Drill renamed
 - **WHEN** an entry is double-clicked and a new name typed
 - **THEN** the drill has that name, the pulldown shows it, and the open script is left alone
 
 ### Requirement: Deleting selected drills
 The delete button SHALL be disabled with nothing selected, and SHALL delete every selected drill as one undo step.
 
-#### Scenario: Deleted together
+#### Scenario: Drills deleted together
 - **WHEN** two drills are selected and deleted
 - **THEN** both are gone, one undo brings both back, and the page goes back to the studio with none selected
 
