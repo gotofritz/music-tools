@@ -246,8 +246,8 @@ today's running card, or from the **♪** beside its name in the finder, the
 catalogue and the day log. The page is as wide as the window. From the top it
 has the marker tools, the player, the rendered drill, and then two columns: on the left the
 **drills**, with the markers and loops lists side by side under them, and on
-the right the script editor. Click **drills** to fold the list away, and again
-to bring it back; it is open each time the page loads. Loops are coming; for
+the right the script editor. The drills list is folded away when the page
+loads: click **drills** to open it, and again to fold it. Loops are coming; for
 now their list says so.
 
 Two keys work anywhere on the page except while you type in a box:
@@ -270,6 +270,10 @@ playhead, **s** section, **p** phrase, **m** bar, **b** beat, **o** off beat.
 - **While it is stopped**, the key picks the tool, and a click on the
   waveform places that marker. With the playhead, a click seeks as before.
 - **Drag a marker's line** with the playhead tool to move it.
+
+A marker you place or tap is in the list straight away, in grey italics until
+it is saved, which takes a moment. If saving fails it is tried again; if it
+fails twice the row turns red and says why, until you reload the page.
 
 Two markers are never within 50 ms of each other. A lower kind dropped on a
 higher one does nothing (a beat on a bar); a higher one raises the marker

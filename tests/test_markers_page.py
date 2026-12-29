@@ -91,6 +91,21 @@ def test_each_marker_is_on_the_page_for_the_canvas(client, conn, stems):
     assert 'data-name="intro"' in line
 
 
+# @openspec studio#not-yet-saved
+@pytest.mark.parametrize("how_many", [0, 1])
+def test_the_list_has_a_row_to_fill_in_before_a_save(client, conn, stems, how_many):
+    if how_many:
+        add(conn, stems, "bar", 0)
+
+    page = client.get(f"/studio/{stems}").text
+    box = section(page, 'id="markers-list"', "</fieldset>")
+    blank = section(box, '<template id="marker-pending">', "</template>")
+
+    assert "<tbody>" in box
+    assert 'class="marker-row pending"' in blank
+    assert "not saved yet" in blank
+
+
 # Adding
 
 

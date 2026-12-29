@@ -7,15 +7,11 @@ One page for each track set: its player, the rendered drill, the markers, loops 
 ## Requirements
 
 ### Requirement: A studio for each track set
-Every track set SHALL have a studio page, as wide as the window. From top to bottom it SHALL show the exercise's name and the set's, the markers tools, the player, the rendered drill, and then two columns: on the left the drills list, and under it the markers and loops lists side by side, together as wide as the drills list; on the right the script editor, as tall as the left column. The drills list SHALL have a toggle that hides it and shows it again. A set that is gone SHALL be a 404.
+Every track set SHALL have a studio page, as wide as the window. From top to bottom it SHALL show the exercise's name and the set's, the markers tools, the player, the rendered drill, and then two columns: on the left the drills list, and under it the markers and loops lists side by side, together as wide as the drills list; on the right the script editor, as tall as the left column. A set that is gone SHALL be a 404.
 
 #### Scenario: Layout
 - **WHEN** the studio of a set with two tracks is opened
 - **THEN** it has the markers tools, the player with two lanes and the rendered drill area, then the drills list above the markers and loops lists, with the editor to their right
-
-#### Scenario: Drills hidden
-- **WHEN** the drills list's toggle is pressed
-- **THEN** the list is hidden, the markers and loops lists move up beside the editor, and pressing it again shows the list
 
 #### Scenario: Placeholders
 - **WHEN** the studio is opened
@@ -28,6 +24,13 @@ Every track set SHALL have a studio page, as wide as the window. From top to bot
 #### Scenario: Old addresses
 - **WHEN** a set's drills page, or a drill's page, is asked for
 - **THEN** it redirects to the studio, with that drill open
+
+### Requirement: Drills fold away
+The drills list SHALL have a toggle that hides it and shows it again, and SHALL be hidden when the page loads.
+
+#### Scenario: Drills hidden
+- **WHEN** the studio is opened
+- **THEN** the drills list is hidden, the markers and loops lists sit beside the editor, and pressing the toggle shows the list and pressing it again hides it
 
 ### Requirement: Drills in the studio
 The drills list SHALL list the set's drills, with a form for a new one. Opening a drill SHALL put it in the editor without leaving the page, and the address SHALL name it. The open drill's name SHALL be the editor's heading, and the only place to rename it: clicked, it SHALL become a box that saves when it changes, and the list SHALL follow. With no drill open the editor SHALL say to pick or make one.
@@ -76,6 +79,13 @@ Markers tapped during playback SHALL be sent together, and a batch SHALL be one 
 #### Scenario: A tap on a marker
 - **WHEN** a beat is tapped 20 ms from a bar
 - **THEN** the bar stays as it is
+
+### Requirement: Shown at once
+A marker placed or tapped SHALL be in the list and on the canvas at once, marked as not yet saved, and SHALL take its name when the save comes back. A save that fails SHALL be tried once more; if that fails too, the row SHALL be marked as failed with the reason, and SHALL stay until the page is reloaded.
+
+#### Scenario: Not yet saved
+- **WHEN** the studio is shown, with or without markers
+- **THEN** the list has a table to add rows to, and an empty row, marked as not yet saved, for the page to fill in
 
 ### Requirement: Markers on the canvas
 Every marker SHALL be drawn across every lane at its time, with its name on the time axis. Dragging a marker with the playhead tool SHALL move it.

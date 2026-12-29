@@ -70,11 +70,11 @@ def test_only_the_studio_is_as_wide_as_the_window(client, stems):
 
 
 # @openspec studio#drills-hidden
-def test_the_drills_list_is_a_toggle_open_on_load(client, stems, drill):
+def test_the_drills_list_is_a_toggle_folded_on_load(client, stems, drill):
     page = client.get(f"/studio/{stems}").text
     lists = section(page, 'class="studio-lists"', 'id="studio-editor"')
 
-    assert '<details class="studio-drills" open>' in lists
+    assert '<details class="studio-drills">' in lists
     assert lists.index("verse") > lists.index("<summary>drills</summary>")
     assert lists.index("verse") < lists.index('class="studio-pair"')
 

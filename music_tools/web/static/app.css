@@ -1107,3 +1107,18 @@ fieldset {
 .marker-phrase td:first-child {
   font-weight: bold;
 }
+
+/* A marker shown before its save came back, and one whose save failed. */
+.marker-row.pending {
+  font-style: italic;
+  color: var(--muted);
+}
+
+.marker-row.failed {
+  color: #b00020;
+  background: rgba(176, 0, 32, 0.08);
+}
+
+.marker-row.failed .kind {
+  color: #b00020;
+}

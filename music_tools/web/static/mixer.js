@@ -344,7 +344,7 @@
         var total = length();
         if (!(total > 0)) return null;
         return marks.find(function (mark) {
-          return Math.abs(box.left + (mark.at / total) * box.width - event.clientX) <= 4;
+          return mark.id && Math.abs(box.left + (mark.at / total) * box.width - event.clientX) <= 4;
         }) || null;
       }
       canvas.addEventListener("mousedown", function (event) {
@@ -393,14 +393,8 @@
       });
     });
 
-    function addUrl() {
-      var box = document.getElementById("markers-list");
-      return box && box.dataset.addUrl;
-    }
-
     function place(kind, seconds) {
-      if (!addUrl()) return;
-      window.studioMarkers.send("POST", addUrl(), { kind: kind, at_ms: String(Math.round(seconds * 1000)) });
+      window.studioMarkers.add([{ kind: kind, at_ms: Math.round(seconds * 1000) }]);
     }
 
     // Taps while playing: queued, less the tapping delay, and sent a second
@@ -417,21 +411,22 @@
     function flush() {
       clearTimeout(tapTimer);
       tapTimer = 0;
-      if (!taps.length || !addUrl()) return;
+      if (!taps.length) return;
       var batch = taps;
       taps = [];
-      window.studioMarkers.send("POST", addUrl(), {
-        kind: batch.map(function (tap) { return tap.kind; }),
-        at_ms: batch.map(function (tap) { return String(tap.at_ms); })
-      });
+      window.studioMarkers.save(
+        batch.map(function (tap) { return { kind: tap.kind, at_ms: tap.at_ms }; }),
+        batch.map(function (tap) { return tap.row; })
+      );
     }
     window.addEventListener("pagehide", flush);
     player.tap = function (kind) {
       if (!transport || !transport.playing) return false;
       var delay = (delayBox && parseInt(delayBox.value, 10)) || 0;
       var at = Math.max(0, Math.round(position() * 1000) - delay);
-      taps.push({ kind: kind, at_ms: at });
-      marks.push({ id: "tap" + taps.length, at: at / 1000, kind: kind, name: "" });
+      var tap = { kind: kind, at_ms: at };
+      tap.row = window.studioMarkers.pending(tap); // listed and drawn now, saved with the batch
+      taps.push(tap);
       if (!tapTimer) tapTimer = setTimeout(flush, 1000);
       return true;
     };

@@ -2,7 +2,8 @@
 // delete them, and edit a name or a time in place. Also the one way every
 // marker write is sent, from here or from the canvas (mixer.js): a POST or a
 // PATCH whose answer is the list, swapped in, or a refusal, shown in the
-// page's problem slot.
+// page's problem slot. A marker placed or tapped shows at once, before the
+// save comes back.
 //
 // The boxes are read-only until double-clicked, so a click selects the row
 // and the arrow keys nudge rather than move a caret. The selection is page
@@ -40,41 +41,128 @@
     document.dispatchEvent(new Event("markers-changed"));
   }
 
-  // params: an object whose values are strings or arrays of strings.
-  function send(method, url, params) {
+  function encode(params) {
     var body = new URLSearchParams();
     Object.keys(params).forEach(function (key) {
       [].concat(params[key]).forEach(function (value) { body.append(key, value); });
     });
-    var problem = document.getElementById("problem");
-    if (problem) problem.textContent = "";
-    return fetch(url, { method: method, body: body, headers: { "HX-Request": "true" } })
+    return body;
+  }
+
+  // A refusal's words, from the fragment the server answers with.
+  function words(html) {
+    var box = document.createElement("div");
+    box.innerHTML = html;
+    return (box.textContent || "").trim() || "That did not go in.";
+  }
+
+  // Put a fresh list in, keeping any failed rows (they stay until a reload).
+  function replace(html) {
+    var old = list();
+    if (!old) return;
+    var failed = Array.prototype.slice.call(old.querySelectorAll(".marker-row.failed"));
+    var holder = document.createElement("div");
+    holder.innerHTML = html;
+    var fresh = holder.firstElementChild;
+    old.replaceWith(fresh);
+    failed.forEach(insert);
+    if (window.htmx) htmx.process(fresh); // its boxes' hx-patch
+    show();
+  }
+
+  // A row into the list's table, in time order.
+  function insert(row) {
+    var box = list();
+    if (!box) return;
+    var body = box.querySelector("tbody");
+    var at = parseInt(row.dataset.atMs, 10);
+    var after = Array.prototype.find.call(body.children, function (one) {
+      return parseInt(one.dataset.atMs, 10) > at;
+    });
+    body.insertBefore(row, after || null);
+    var empty = box.querySelector(".empty");
+    if (empty) empty.hidden = true;
+  }
+
+  function clock(ms) {
+    var minutes = Math.floor(ms / 60000);
+    var rest = ms % 60000;
+    var seconds = Math.floor(rest / 1000);
+    var milli = rest % 1000;
+    return minutes + ":" + (seconds < 10 ? "0" : "") + seconds + "." + ("00" + milli).slice(-3);
+  }
+
+  // One request, tried once more if it fails. Resolves with the answer's
+  // HTML, or rejects with the reason.
+  function attempt(method, url, params, tries) {
+    return fetch(url, { method: method, body: encode(params), headers: { "HX-Request": "true" } })
       .then(function (response) {
         return response.text().then(function (html) {
-          if (!response.ok) {
-            var box = document.createElement("div");
-            box.innerHTML = html;
-            if (problem) problem.textContent = (box.textContent || "").trim() || "That did not go in.";
-            return;
-          }
-          var old = list();
-          if (old) {
-            var holder = document.createElement("div");
-            holder.innerHTML = html;
-            var fresh = holder.firstElementChild;
-            old.replaceWith(fresh);
-            if (window.htmx) htmx.process(fresh); // its boxes' hx-patch
-            show();
-          }
-          changed();
+          if (!response.ok) throw new Error(words(html));
+          return html;
         });
       })
-      .catch(function () { if (problem) problem.textContent = "The markers could not be saved."; });
+      .catch(function (failed) {
+        if (tries > 1) return attempt(method, url, params, tries - 1);
+        // A fetch that never got an answer says only "Failed to fetch".
+        throw failed instanceof TypeError ? new Error("the app did not answer: is it still running?") : failed;
+      });
   }
+
+  // A marker write. The answer is the list; a refusal goes in the problem slot.
+  function send(method, url, params) {
+    var problem = document.getElementById("problem");
+    if (problem) problem.textContent = "";
+    return attempt(method, url, params, 1)
+      .then(function (html) { replace(html); changed(); })
+      .catch(function (failed) {
+        if (problem) problem.textContent = failed.message || "The markers could not be saved.";
+      });
+  }
+
+  // A marker placed or tapped, in the list (and so on the canvas) at once,
+  // marked as not saved yet.
+  function pending(tap) {
+    var template = document.getElementById("marker-pending");
+    if (!template || !list()) return null;
+    var row = template.content.firstElementChild.cloneNode(true);
+    row.dataset.atMs = String(tap.at_ms);
+    row.dataset.kind = tap.kind;
+    row.querySelector(".time").textContent = clock(tap.at_ms);
+    row.querySelector(".kind").textContent = tap.kind;
+    insert(row);
+    document.dispatchEvent(new Event("markers-changed"));
+    return row;
+  }
+
+  // Save markers already shown as pending, tried twice. If both fail, their
+  // rows say why, in red.
+  function save(taps, rows) {
+    var box = list();
+    if (!box || !taps.length) return;
+    attempt("POST", box.dataset.addUrl, {
+      kind: taps.map(function (tap) { return tap.kind; }),
+      at_ms: taps.map(function (tap) { return String(tap.at_ms); })
+    }, 2)
+      .then(function (html) { replace(html); changed(); })
+      .catch(function (failed) {
+        rows.forEach(function (row) {
+          if (!row) return;
+          row.classList.remove("pending");
+          row.classList.add("failed");
+          row.title = failed.message;
+          row.querySelector(".name").textContent = "not saved";
+          row.querySelector(".kind").textContent = failed.message;
+        });
+        document.dispatchEvent(new Event("markers-changed"));
+      });
+  }
+
+  function add(taps) { save(taps, taps.map(pending)); }
 
   document.addEventListener("click", function (event) {
     var row = event.target.closest && event.target.closest(".marker-row");
-    if (!row) return;
+    if (!row || !row.dataset.id) return; // not saved yet, or failed
     var box = event.target.closest("input");
     if (box && !box.readOnly) return; // editing it
     var id = row.dataset.id;
@@ -148,5 +236,5 @@
   });
   show();
 
-  window.studioMarkers = { send: send, list: list };
+  window.studioMarkers = { send: send, add: add, pending: pending, save: save, list: list };
 })();
