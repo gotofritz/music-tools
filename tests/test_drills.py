@@ -1,6 +1,6 @@
 """Stored drills, and the pages that edit and render them.
 
-A drill reads its markers from a Transcribe! `.txt` beside the audio, named on it.
+A drill reads its bars and beats from its set's markers, each time it is used.
 """
 
 from datetime import datetime
@@ -9,7 +9,7 @@ import pytest
 from pydub import AudioSegment
 
 from music_tools.db import repository as repo
-from music_tools.domain import drills
+from music_tools.domain import drills, markers
 from music_tools.domain.loopscript import ScriptError
 
 NOW = datetime(2026, 12, 27, 1, 0)
@@ -23,42 +23,29 @@ pytestmark = pytest.mark.usefixtures("cache_home")
 
 
 # @openspec drills#new-drill
-def test_a_drill_belongs_to_a_group_and_starts_empty(conn, stems, drill, marker_file):
+def test_a_drill_belongs_to_a_group_and_starts_empty(conn, stems, drill):
     assert (drill.group_id, drill.name, drill.source) == (stems, "verse", "")
-    assert drill.marker_path == str(marker_file)
     assert [found.id for found in drills.for_group(conn, group_id=stems)] == [drill.id]
 
 
 # @openspec drills#no-name
-def test_a_drill_needs_a_name(conn, stems, marker_file):
+def test_a_drill_needs_a_name(conn, stems):
     with pytest.raises(drills.BadDrill, match="name"):
-        drills.create(
-            conn, group_id=stems, name="  ", marker_path=str(marker_file), now=NOW
-        )
+        drills.create(conn, group_id=stems, name="  ", now=NOW)
 
 
-# @openspec drills#file-refused
-def test_the_marker_file_is_held_to_the_roots(conn, stems, tmp_path, bar_markers):
-    outside = tmp_path / "elsewhere.txt"
-    outside.write_text(bar_markers(0.0))
+# @openspec drills#new-drill-name-only
+def test_a_drill_is_made_with_a_name_alone(conn, stems, bar_markers):
+    bar_markers(stems, 0.0, 2.0)
 
-    with pytest.raises(drills.BadDrill):
-        drills.create(conn, group_id=stems, name="v", marker_path=str(outside), now=NOW)
+    drill = drills.create(conn, group_id=stems, name="v", now=NOW)
 
-
-# @openspec drills#file-refused
-def test_the_marker_file_must_be_there(conn, stems, roots):
-    gone = roots / "le freak" / "gone.txt"
-
-    with pytest.raises(drills.BadDrill, match="not there"):
-        drills.create(conn, group_id=stems, name="v", marker_path=str(gone), now=NOW)
+    assert drills.check(conn, drill_id=drill.id, source="[BAR2]").duration == 2.0
 
 
-def test_an_unknown_group_has_no_drills(conn, marker_file):
+def test_an_unknown_group_has_no_drills(conn):
     with pytest.raises(drills.UnknownDrill):
-        drills.create(
-            conn, group_id=404, name="v", marker_path=str(marker_file), now=NOW
-        )
+        drills.create(conn, group_id=404, name="v", now=NOW)
 
 
 # @openspec drills#broken-script
@@ -128,17 +115,27 @@ def test_a_check_describes_the_score_for_the_page(conn, drill):
     result = drills.check(conn, drill_id=drill.id, source="")
 
     assert result.bars == "BAR1–BAR4"
-    assert result.cues == []
+
+
+def bars_of(conn, group_id):
+    named = markers.for_group(conn, group_id=group_id)
+    return [one.marker for one in named if one.marker.kind == "bar"]
 
 
 # @openspec drills#markers-gone
-def test_a_missing_marker_file_is_a_problem_not_a_crash(conn, drill, marker_file):
-    marker_file.unlink()
+# @openspec markers#no-bars
+def test_a_set_with_no_bars_is_a_problem_not_a_crash(conn, stems, drill):
+    markers.delete_many(
+        conn,
+        group_id=stems,
+        marker_ids=[one.id for one in bars_of(conn, stems)],
+        now=NOW,
+    )
 
     result = drills.check(conn, drill_id=drill.id, source="[BAR1]")
 
     assert result.problem is not None
-    assert "markers.txt" in result.problem
+    assert "mark the bars in the studio" in result.problem
 
 
 # @openspec drills#speed
@@ -168,17 +165,26 @@ def test_rendering_a_script_that_does_not_compile_says_why(conn, drill):
 
 
 # @openspec drills#tune-with-an-intro
-def test_score_time_starts_at_the_first_marker(conn, stems, roots, bar_markers):
-    late = roots / "le freak" / "late.txt"
-    late.write_text(bar_markers(1.0, 2.0, 3.0))
-    drill = drills.create(
-        conn, group_id=stems, name="late", marker_path=str(late), now=NOW
-    )
+def test_bar_1_plays_from_its_marker(conn, stems, bar_markers):
+    bar_markers(stems, 1.0, 2.0, 3.0)
+    drill = drills.create(conn, group_id=stems, name="late", now=NOW)
 
-    result = drills.check(conn, drill_id=drill.id, source="[BAR1:BAR3]")
+    def length(source):
+        return drills.check(conn, drill_id=drill.id, source=source).duration
 
-    # The file is 4 s and the score starts 1 s in: three bars, 3 s.
-    assert result.duration == pytest.approx(3.0)
+    # The file is 4 s and bar 1 starts 1 s in: three bars, 3 s, and the intro.
+    assert length("[BAR1:BAR3]") == pytest.approx(3.0)
+    assert length("[START:BAR1]") == pytest.approx(2.0)
+
+
+# @openspec drills#follows-the-markers
+def test_a_moved_bar_moves_the_drill(conn, stems, drill):
+    second = bars_of(conn, stems)[1]
+
+    markers.move(conn, marker_id=second.id, at_ms=1400, now=NOW)
+
+    result = drills.check(conn, drill_id=drill.id, source="[BAR1]")
+    assert result.duration == pytest.approx(1.4)
 
 
 # @openspec drills#set-removed
@@ -208,15 +214,14 @@ def test_the_running_card_links_to_its_studio(client, conn, le_freak, stems):
     assert ">studio</a>" in page
 
 
-# @openspec drills#file-refused
-def test_a_refused_marker_file_is_a_message(client, stems, roots):
+# @openspec drills#new-drill-name-only
+def test_a_new_drill_needs_only_a_name(client, conn, stems):
     response = client.post(
-        f"/groups/{stems}/drills",
-        data={"name": "verse", "marker_path": str(roots / "nope.txt")},
+        f"/groups/{stems}/drills", data={"name": "verse"}, follow_redirects=False
     )
 
-    assert response.status_code == 400
-    assert "not there" in response.text
+    assert response.status_code == 303
+    assert [one.name for one in drills.for_group(conn, group_id=stems)] == ["verse"]
 
 
 # @openspec drills#what-can-be-named
@@ -304,14 +309,19 @@ def test_audio_for_a_script_that_does_not_compile_is_a_422(client, conn, drill):
 
 
 # @openspec drills#cannot-be-rendered
-def test_audio_with_the_markers_gone_is_a_409(client, conn, drill, marker_file):
+def test_audio_with_the_bars_gone_is_a_409(client, conn, stems, drill):
     drills.save(conn, drill_id=drill.id, source="[BAR1]", now=LATER)
-    marker_file.unlink()
+    markers.delete_many(
+        conn,
+        group_id=stems,
+        marker_ids=[one.id for one in bars_of(conn, stems)],
+        now=NOW,
+    )
 
     response = client.get(f"/drills/{drill.id}/audio")
 
     assert response.status_code == 409
-    assert "markers.txt" in response.text
+    assert "mark the bars" in response.text
 
 
 # @openspec drills#deleted

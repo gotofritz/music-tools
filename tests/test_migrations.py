@@ -175,10 +175,8 @@ def test_a_loop_script_stored_before_the_rename_is_a_drill(memory_db):
 
     migrate(memory_db)
 
-    row = memory_db.execute(
-        "SELECT id, group_id, name, source, marker_path FROM drill"
-    ).fetchone()
-    assert tuple(row) == (4, 1, "verse", "[BAR1:BAR4]", "/tunes/x.txt")
+    row = memory_db.execute("SELECT id, group_id, name, source FROM drill").fetchone()
+    assert tuple(row) == (4, 1, "verse", "[BAR1:BAR4]")
     assert "loop_script" not in names(memory_db, "table")
     assert "drill_group" in names(memory_db, "index")
 
@@ -289,16 +287,20 @@ def test_an_inner_transaction_commits_only_with_the_outer(db):
     assert db.execute("SELECT count(*) FROM module").fetchone()[0] == 1
 
 
-def _at_version_10(conn) -> None:
+def _at_version(conn, version: int) -> None:
     conn.executescript(
         "BEGIN;"
         + "".join(
             path.read_text()
             for path in sorted(MIGRATIONS_DIR.glob("0*.sql"))
-            if int(path.name[:3]) <= 10
+            if int(path.name[:3]) <= version
         )
-        + "PRAGMA user_version = 10;COMMIT;"
+        + f"PRAGMA user_version = {version};COMMIT;"
     )
+
+
+def _at_version_10(conn) -> None:
+    _at_version(conn, 10)
 
 
 @pytest.fixture
@@ -374,3 +376,38 @@ def test_migrate_011_clears_the_undo_journal(memory_db, attached_before_011):
 
     assert memory_db.execute("SELECT count(*) FROM undo_step").fetchone()[0] == 0
     assert memory_db.execute("SELECT count(*) FROM undo_row").fetchone()[0] == 0
+
+
+# @openspec drills#new-drill-name-only
+def test_migrate_012_keeps_the_drills_and_drops_their_marker_files(memory_db):
+    _at_version(memory_db, 11)
+    at = "'2026-12-29T19:00'"
+    memory_db.executescript(
+        "INSERT INTO module (name, slug, log_group, position)"
+        " VALUES ('SONGS', 'songs', 'REPERTOIRE', 0);"
+        "INSERT INTO exercise (module_id, name) VALUES (1, 'x');"
+        "INSERT INTO media_group (id, exercise_id, position, added_at)"
+        f" VALUES (1, 1, 0, {at});"
+        "INSERT INTO drill"
+        " (id, group_id, name, source, marker_path, created_at, updated_at)"
+        f" VALUES (3, 1, 'verse', '[BAR1:BAR2]', '/t/m.txt', {at}, {at});"
+        "INSERT INTO undo_step (id, label, day, kind, created_at)"
+        f" VALUES (1, 'rename', '2026-12-29', 'undo', {at});"
+        "INSERT INTO undo_row (step_id, tbl, row_id, before) VALUES"
+        " (1, 'drill', 3,"
+        " json_object('id', 3, 'name', 'v', 'marker_path', '/t/m.txt'));"
+    )
+
+    migrate(memory_db)
+
+    row = memory_db.execute("SELECT * FROM drill").fetchone()
+    assert dict(row) == {
+        "id": 3,
+        "group_id": 1,
+        "name": "verse",
+        "source": "[BAR1:BAR2]",
+        "created_at": "2026-12-29T19:00",
+        "updated_at": "2026-12-29T19:00",
+    }
+    before = memory_db.execute("SELECT before FROM undo_row").fetchone()[0]
+    assert "marker_path" not in before

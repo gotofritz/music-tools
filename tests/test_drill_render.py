@@ -13,7 +13,8 @@ from pydub.generators import Sine
 
 from music_tools.domain.drill_render import Member, render_timeline
 from music_tools.domain.loopscript import Clip, Timeline, compile_script
-from music_tools.loop import Score
+from music_tools.domain.loopscript.score import Score
+from music_tools.domain.models import Marker
 
 RATE = 44100
 
@@ -155,16 +156,6 @@ def test_a_track_shifted_earlier_than_its_file_starts_is_silent_there(click, cac
     assert loud(out[60:140])  # the blip, brought forward to 0.05 s
 
 
-# @openspec drills#tune-with-an-intro
-def test_score_time_starts_at_the_origin_in_the_file(bass, cache):
-    # The score's first marker sits 1.0 s into the file: score 0.0 is file 1.0.
-    line = timeline(Clip(0.0, 1.0, (None,)))
-
-    _, out = render(line, [Member(bass)], cache, origin=1.0)
-
-    assert quiet(out[50:950])
-
-
 def test_a_clip_past_the_end_of_the_file_is_padded_with_silence(bass, cache):
     line = timeline(Clip(3.0, 5.0, (None,)))
 
@@ -222,8 +213,8 @@ def test_an_empty_timeline_is_nothing_to_render(bass, cache):
 
 # @openspec drills#passes-in-order
 def test_a_script_renders_end_to_end(bass, click, cache):
-    marks = [(float(bar), "measure", "") for bar in range(4)]
-    score = Score.build(marks, 4.0)  # four one-second bars
+    marks = [Marker(id=0, group_id=1, kind="bar", at_ms=bar * 1000) for bar in range(4)]
+    score = Score.of(marks, 4.0)  # four one-second bars
     line = compile_script(
         "repeat 2:\n    [BAR1:BAR2] click=0\n    [BAR1:BAR2] bass=0\n",
         score=score,

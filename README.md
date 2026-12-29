@@ -171,10 +171,9 @@ music_tools/db/         connection, migrations, repository (SQL in, models out)
 music_tools/domain/     tempo, scheduling, session, catalogue, media, models
 music_tools/web/        the browser app: app.py, deps.py (the only clock and rng),
                         routes/, templates/, __main__.py (make serve)
-music_tools/loop.py     Transcribe! markers read into a Score
-music_tools/domain/loopscript/  the loop script language: tokens, parse, compile
+music_tools/domain/loopscript/  the loop script language: tokens, parse, score, compile
 music_tools/main.py     rearrange, plus config.py, generator.py, markers.py
-tests/                  conftest.py, fixtures, one suite per module
+tests/                  conftest.py, one suite per module
 AGENTS.md               architecture and the rules that are easy to break
 openspec/specs/         what the app does, one folder for each area
 openspec/changes/       what is proposed and not built yet

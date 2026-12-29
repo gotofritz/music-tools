@@ -24,10 +24,7 @@
         <summary>new drill</summary>
         <form action="/groups/{{ group.id }}/drills" method="post">
           <label>name <input type="text" name="name" required placeholder="verse, the turnaround"></label>
-          <label>markers <input type="text" name="marker_path" required
-            placeholder="the Transcribe! .txt export, as an absolute path"></label>
-          <p class="muted">The marker file names the bars, beats and cues a script can use,
-            with the same timestamps as the audio. It must be inside {{ media_roots() | map("string") | join(" or ") }}.</p>
+          <p class="muted">A drill plays the bars and beats you mark: mark them first with the marker tools.</p>
           <button type="submit">create</button>
         </form>
       </details>

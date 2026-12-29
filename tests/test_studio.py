@@ -274,7 +274,10 @@ def test_the_drills_list_links_each_drill_and_offers_a_new_one(client, stems, dr
     assert f'href="/studio/{stems}?drill={drill.id}"' in lists
     assert ">verse</a>" in lists
     assert f'action="/groups/{stems}/drills"' in lists
-    assert 'name="marker_path"' in lists
+    assert 'name="name"' in section(
+        lists, f'action="/groups/{stems}/drills"', "</form>"
+    )
+    assert 'name="marker_path"' not in lists
 
 
 # @openspec studio#none-open
@@ -320,10 +323,10 @@ def test_the_whole_studio_with_a_drill_open(client, conn, stems, drill):
 
 # @openspec studio#new-drill-in-the-studio
 # @openspec drills#new-drill
-def test_a_new_drill_opens_in_the_studio(client, conn, stems, marker_file):
+def test_a_new_drill_opens_in_the_studio(client, conn, stems):
     response = client.post(
         f"/groups/{stems}/drills",
-        data={"name": "verse", "marker_path": str(marker_file)},
+        data={"name": "verse"},
         follow_redirects=False,
     )
 

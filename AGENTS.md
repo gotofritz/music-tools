@@ -33,10 +33,10 @@ music_tools/
                          every marker write; all load on the studio only
   domain/                the rules: session (the day log), catalogue, media, tempo,
                          scheduling, render (the cache, ffmpeg), waveform, undo
-  domain/loopscript/     the loop language: tokens, parse, compile to a Timeline
+  domain/loopscript/     the loop language: tokens, parse, the score (a set's markers as
+                         bars of beats), compile to a Timeline
   domain/drills.py       stored drills; drill_render.py mixes a Timeline into a wav
   domain/markers.py      a track set's markers; marker_names.py, pure, what they are called
-  loop.py                Transcribe! markers read into a Score
   db/repository.py       SQL in, models out
   db/migrations/         numbered .sql, applied in order
   main.py, config.py, generator.py, markers.py    rearrange
@@ -54,8 +54,7 @@ Easy to break, and not obvious from any one file:
   with a label, and triggers journal the rows it touches. A route never writes to
   `repo` itself. `test_undo.py` fails on a public write without a step. A new table the
   player edits goes in `undo.JOURNALED`.
-- **The domain raises plain exceptions.** Routes turn them into status codes. Only
-  `loop.py` raises click's own, which `domain/drills.py` translates.
+- **The domain raises plain exceptions.** Routes turn them into status codes.
 - **The database is the only record of the practice history.** Never lose a row of it.
 - **Migrations are append-only.** Never change what one does; add one.
 - **A marker's counted names (M3, B9) are worked out, never stored**; only a custom name is.
@@ -104,7 +103,7 @@ def test_the_snapshot_does_not_follow_a_rename(...):
 
 - Coverage must be at least 95% (`make test-cov`, part of `make qa`). `rearrange` is not
   measured.
-- `pydantic` for models. `click` is only for `rearrange`, and `loop.py`'s exceptions.
+- `pydantic` for models. `click` is only for `rearrange`.
 - A PR that changes what the player sees or does updates `docs/user-guide.md`.
 - The repository's settings are in `infra/main.tf` (Terraform): change them there, not on
   GitHub. A PR that touches it gets a plan, and the merge to `main` applies it.

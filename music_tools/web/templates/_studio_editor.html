@@ -31,8 +31,7 @@
       <dt>tracks</dt>
       <dd>{% for track in check.tracks %}<code>{{ track }}</code> or <code>t{{ loop.index }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</dd>
       {% if check.bars %}<dt>bars</dt><dd><code>{{ check.bars }}</code>, and a beat as <code>BAR2.B3</code></dd>{% endif %}
-      {% if check.cues %}<dt>cues</dt><dd>{% for cue in check.cues %}<code>{{ cue }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
-      <dt>markers</dt><dd class="muted">{{ script.marker_path }}</dd>
+      <dt>names</dt><dd><code>START</code>, <code>END</code>, and the name you gave a marker</dd>
     </dl>
     <details class="drill-help">
       <summary>how to write one</summary>

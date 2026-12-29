@@ -108,7 +108,6 @@ class Drill(BaseModel):
     group_id: int
     name: str
     source: str = ""
-    marker_path: str  # the Transcribe! export its markers come from
     created_at: datetime
     updated_at: datetime
 

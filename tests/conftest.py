@@ -1,17 +1,12 @@
 """Shared fixtures.
 
-The marker fixtures are hand-written text, small enough to read in a diff.
-Each is offset well into an imaginary recording, because Transcribe! writes
-the timestamps of the original track and `Score.build` has to shift them back.
-
-The practice-app fixtures are the other half: an in-memory database, and the
-seeded `random.Random` that every scheduling call takes, because nothing in
+The practice-app fixtures: an in-memory database, and the seeded
+`random.Random` that every scheduling call takes, because nothing in
 `domain/` is allowed to reach for the module-level `random`.
 """
 
 import random
 from datetime import date, datetime, time
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -21,65 +16,9 @@ from pydub.generators import Sine
 from music_tools.db import repository
 from music_tools.db.connection import open_db
 from music_tools.db.migrate import migrate
-from music_tools.domain import drills, media
-from music_tools.loop import Score, parse_markers
+from music_tools.domain import drills, markers, media
 from music_tools.web.app import create_app
 from music_tools.web.deps import get_now
-
-FIXTURES = Path(__file__).parent / "fixtures"
-
-# Every fixture is written on a half-second beat, so the durations below are
-# the ones that make the last bar end exactly where the audio does.
-DURATIONS = {
-    "d51": 8.0,
-    "d51x": 8.0,
-    "jackson5": 9.0,
-    "pickup": 7.0,
-    "endmarker": 6.0,
-    # a second past the bare 93 marker, which is a barline, not the end
-    "twoway": 7.0,
-    # half a second past the bare A21, and M7 is half a second past that
-    "pastend": 4.5,
-}
-
-
-@pytest.fixture
-def fixture_path():
-    """Locate a marker fixture by its stem."""
-
-    def locate(name: str) -> Path:
-        return FIXTURES / f"{name}.txt"
-
-    return locate
-
-
-@pytest.fixture
-def build_score(fixture_path):
-    """Read a marker fixture into a Score, at its natural snippet duration."""
-
-    def build(name: str, duration: float | None = None) -> Score:
-        entries = parse_markers(fixture_path(name))
-        return Score.build(entries, DURATIONS[name] if duration is None else duration)
-
-    return build
-
-
-@pytest.fixture
-def write_markers(tmp_path):
-    """Write marker lines to a file, for the one-off shapes with no fixture."""
-
-    def write(lines: str) -> Path:
-        path = tmp_path / "markers.txt"
-        path.write_text(lines.strip() + "\n")
-        return path
-
-    return write
-
-
-@pytest.fixture
-def d51(build_score):
-    """The score every pattern test is written against."""
-    return build_score("d51")
 
 
 @pytest.fixture
@@ -186,20 +125,19 @@ DRILL_NOW = datetime(2026, 12, 27, 1, 0)
 
 
 @pytest.fixture
-def bar_markers():
-    """Write a Transcribe! export with a bar at each time given."""
-    return _bar_markers
+def bar_markers(conn):
+    """Mark bars on a set: a bar at each time given, in seconds, four beats in each."""
 
+    def mark(group_id: int, *bars: float) -> None:
+        taps = []
+        for at in bars:
+            taps.append(("bar", round(at * 1000)))
+            taps.extend(
+                ("beat", round((at + beat * 0.25) * 1000)) for beat in (1, 2, 3)
+            )
+        markers.add_many(conn, group_id=group_id, taps=taps, now=DRILL_NOW)
 
-def _bar_markers(*bars: float) -> str:
-    """A Transcribe! export: a bar marker at each time, four beats in each."""
-    lines = []
-    for at in bars:
-        lines.append(f'0:00:{at:09.6f} Marker (measure): ""')
-        lines.extend(
-            f'0:00:{at + beat * 0.25:09.6f} Marker (beat): ""' for beat in (1, 2, 3)
-        )
-    return "\n".join(lines) + "\n"
+    return mark
 
 
 @pytest.fixture
@@ -275,14 +213,7 @@ def stems(conn, le_freak, roots):
 
 
 @pytest.fixture
-def marker_file(roots):
-    path = roots / "le freak" / "markers.txt"
-    path.write_text(_bar_markers(0.0, 1.0, 2.0, 3.0))  # four one-second bars
-    return path
-
-
-@pytest.fixture
-def drill(conn, stems, marker_file):
-    return drills.create(
-        conn, group_id=stems, name="verse", marker_path=str(marker_file), now=DRILL_NOW
-    )
+def drill(conn, stems, bar_markers):
+    """A drill on the stems, which are marked with four one-second bars."""
+    bar_markers(stems, 0.0, 1.0, 2.0, 3.0)
+    return drills.create(conn, group_id=stems, name="verse", now=DRILL_NOW)

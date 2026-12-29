@@ -69,7 +69,7 @@ MEDIA_SOURCE_COLUMNS = (
     "added_at",
 )
 
-DRILL_COLUMNS = ("name", "source", "marker_path", "updated_at")
+DRILL_COLUMNS = ("name", "source", "updated_at")
 
 MARKER_COLUMNS = ("kind", "at_ms", "name")
 
@@ -445,19 +445,16 @@ def create_drill(
     *,
     group_id: int,
     name: str,
-    marker_path: str,
     created_at: datetime,
     source: str = "",
 ) -> Drill:
     cursor = conn.execute(
-        "INSERT INTO drill"
-        " (group_id, name, source, marker_path, created_at, updated_at)"
-        " VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO drill (group_id, name, source, created_at, updated_at)"
+        " VALUES (?, ?, ?, ?, ?)",
         (
             group_id,
             name,
             source,
-            marker_path,
             created_at.isoformat(),
             created_at.isoformat(),
         ),

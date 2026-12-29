@@ -1,6 +1,6 @@
 """The loop script language: text in, a timeline of clips out.
 
-No database and no audio: a score is built straight from marker entries, and a timeline
+No database and no audio: a score is built straight from marker rows, and a timeline
 is plain data.
 """
 
@@ -14,27 +14,34 @@ from music_tools.domain.loopscript import (
     compile_script,
     parse,
 )
-from music_tools.loop import Score
+from music_tools.domain.loopscript.score import Score
+from music_tools.domain.models import Marker
 
 BEAT = 0.5  # seconds; four beats to a bar, so a bar is 2 s
 BARS = 8
 
 
-def entries() -> list[tuple[float, str, str]]:
-    """Eight bars of four beats from 10 s in, bar 3 called VERSE, two cues."""
-    out: list[tuple[float, str, str]] = []
+def mark(kind: str, at: float, name: str | None = None) -> Marker:
+    return Marker(id=0, group_id=1, kind=kind, at_ms=round(at * 1000), name=name)
+
+
+def markers(*, names: dict[float, str] | None = None) -> list[Marker]:
+    """Eight bars of four beats, bar 3 called VERSE; `names` names more by time."""
+    names = {4.0: "VERSE", **(names or {})}
+    out: list[Marker] = []
     for bar in range(BARS):
-        at = 10.0 + bar * 4 * BEAT
-        out.append((at, "measure", "VERSE" if bar == 2 else ""))
-        out.extend((at + beat * BEAT, "beat", "") for beat in range(1, 4))
-    out.append((15.25, "textblock", "UP1"))
-    out.append((16.0, "textblock", "UP2"))
-    return sorted(out)
+        at = bar * 4 * BEAT
+        out.append(mark("bar", at, names.get(at)))
+        out.extend(
+            mark("beat", at + beat * BEAT, names.get(at + beat * BEAT))
+            for beat in range(1, 4)
+        )
+    return out
 
 
 @pytest.fixture
 def score() -> Score:
-    return Score.build(entries(), BARS * 4 * BEAT)
+    return Score.of(markers(), BARS * 4 * BEAT)
 
 
 @pytest.fixture
@@ -82,19 +89,26 @@ def test_a_bar_can_be_called_by_its_label_in_any_case(run):
     assert spans(run("[VERSE]")) == spans(run("[verse]")) == [(4.0, 6.0)]
 
 
-# @openspec loop-scripts#cues
-def test_a_cue_is_a_point_and_names_itself_at_either_end(run):
-    assert spans(run("[START:UP1]")) == [(0.0, 5.25)]
-    assert spans(run("[UP1:UP2]")) == [(5.25, 6.0)]
+def test_start_and_end_are_points_at_the_ends_of_the_tune(run):
     assert spans(run("[BAR7:END]")) == [(12.0, 16.0)]
+    assert spans(run("[START:BAR1]")) == [(0.0, 2.0)]
+
+
+# @openspec loop-scripts#intro
+def test_start_reaches_back_past_the_first_bar_to_an_intro():
+    late = [mark("bar", 2.0), mark("bar", 4.0)]
+    timeline = compile_script(
+        "[START:BAR1]", score=Score.of(late, 6.0), tracks=("bass",)
+    )
+
+    assert spans(timeline) == [(0.0, 4.0)]
 
 
 # @openspec loop-scripts#labels
 def test_a_quoted_label_may_hold_spaces(score):
-    spaced = sorted([*entries(), (17.0, "textblock", "big hit")])
     timeline = compile_script(
         '["big hit":END]',
-        score=Score.build(spaced, BARS * 4 * BEAT),
+        score=Score.of(markers(names={7.0: "big hit"}), BARS * 4 * BEAT),
         tracks=("bass",),
     )
 
@@ -278,7 +292,7 @@ def test_an_unknown_beat(run):
 # @openspec loop-scripts#unknown-bar
 def test_an_unknown_name(run):
     assert error(run, "[CHORUS]") == (
-        "line 1, column 2: no bar, beat or cue called CHORUS"
+        "line 1, column 2: no bar, beat or name called CHORUS"
     )
 
 
@@ -289,10 +303,10 @@ def test_an_unknown_track_names_the_tracks_there_are(run):
     )
 
 
-# @openspec loop-scripts#cue-alone
-def test_a_cue_alone_is_a_point_not_a_range(run):
-    assert error(run, "[UP1]") == (
-        "line 1, column 2: UP1 is a point, not a span; give it an end, like [UP1:END]"
+def test_start_alone_is_a_point_not_a_range(run):
+    assert error(run, "[START]") == (
+        "line 1, column 2: START is a point, not a span;"
+        " give it an end, like [START:END]"
     )
 
 
@@ -422,7 +436,7 @@ def test_the_parse_needs_no_score():
         ("[BAR1] bass", "line 1, column 12: expected '=' after bass"),
         ("[BAR1] 3", "line 1, column 8: unexpected '3'"),
         ("[BAR1] mute 3", "line 1, column 13: expected a track's name"),
-        ("[]", "line 1, column 2: expected a bar, beat or cue"),
+        ("[]", "line 1, column 2: expected a bar, beat or name"),
         ("* 3", "line 1, column 1: unexpected '*'"),
         ("let = [BAR1]", "line 1, column 5: expected a name after let"),
         ("let v [BAR1]", "line 1, column 7: expected '=' after let v"),
@@ -476,22 +490,19 @@ def test_an_empty_script_is_an_empty_timeline(run):
 
 # @openspec loop-scripts#past-the-end
 def test_a_range_past_the_end_stops_at_the_end(score):
-    late = sorted([*entries(), (40.0, "textblock", "LATER")])
     timeline = compile_script(
-        "[BAR8:LATER]", score=Score.build(late, BARS * 4 * BEAT), tracks=("bass",)
+        "[BAR7:BAR8]", score=Score.of(markers(), 15.0), tracks=("bass",)
     )
 
-    assert spans(timeline) == [(14.0, 16.0)]
+    assert spans(timeline) == [(12.0, 15.0)]
 
 
 # @openspec loop-scripts#labels
 def test_a_beat_label_names_that_beat(score):
-    labelled = [
-        (at, kind, "and" if (kind, at) == ("beat", 12.5) else label)
-        for at, kind, label in entries()
-    ]
     timeline = compile_script(
-        "[AND]", score=Score.build(labelled, BARS * 4 * BEAT), tracks=("bass",)
+        "[AND]",
+        score=Score.of(markers(names={2.5: "and"}), BARS * 4 * BEAT),
+        tracks=("bass",),
     )
 
     assert spans(timeline) == [(2.5, 3.0)]

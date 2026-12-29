@@ -2,40 +2,9 @@
 
 ## Purpose
 
-Defines the small language a practice loop is written in: which bars, beats and cues play, in what order, how often, and how loud each track is meanwhile.
+Defines the small language a practice loop is written in: which bars and beats play, in what order, how often, and how loud each track is meanwhile.
 
 ## Requirements
-
-### Requirement: Ranges
-A range `[x:y]` SHALL run from the start of `x` to the end of `y`, and `[x]` be `x` alone. Each SHALL be a bar (`BAR2`), a beat (`BAR2.B3`), a label in any case, quoted if it has spaces, or `START` or `END`. A cue SHALL be a point at either end, and not a range alone. A range past the end of the score SHALL stop there.
-
-#### Scenario: Bars
-- **WHEN** the script says `[BAR2:BAR6]`
-- **THEN** it plays from the start of bar 2 to the end of bar 6
-
-#### Scenario: Beats
-- **WHEN** the script says `[BAR2.B2:BAR2.B3]`
-- **THEN** it plays those two beats
-
-#### Scenario: Labels
-- **WHEN** a range names a bar or a beat by its label, in any case or in quotes
-- **THEN** it plays that bar or beat
-
-#### Scenario: Cues
-- **WHEN** a range ends at a cue
-- **THEN** it stops at that point
-
-#### Scenario: Cue alone
-- **WHEN** the script says `[UP1]` and `UP1` is a cue
-- **THEN** the error says it is a point and needs an end
-
-#### Scenario: Past the end
-- **WHEN** a range ends after the score
-- **THEN** it stops at the end of the score
-
-#### Scenario: Ends before it starts
-- **WHEN** the script says `[BAR6:BAR2]`
-- **THEN** it plays nothing and there is a warning with its line
 
 ### Requirement: Sequence and repeats
 Lines SHALL play from top to bottom. `* 8` SHALL repeat a range, and `repeat 8:` the lines indented under it, eight times. A time, as in `* 2m` or `* 90s`, SHALL repeat whole passes until it is filled. Blocks SHALL nest. `let name = [x:y]` SHALL name a range. `#` SHALL start a comment.
@@ -163,9 +132,29 @@ Every mistake in a script SHALL be reported with its line, its column and what w
 - **WHEN** a colon, a bracket, an indent, a count or a level is wrong or missing
 - **THEN** the message says where and what was expected
 
-### Requirement: Old drills
-Every pattern and drill of the retired `loop` command SHALL be writable as a script that plays the same spans.
+### Requirement: Ranges of bars, beats and names
+A range `[x:y]` SHALL run from the start of `x` to the end of `y`, and `[x]` be `x` alone. Each SHALL be a bar (`BAR2`), a beat (`BAR2.B3`), a marker's custom name in any case, quoted if it has spaces, or `START` or `END`, which are points. A range past the end of the score SHALL stop there.
 
-#### Scenario: Same spans
-- **WHEN** each recorded drill is run as a script
-- **THEN** it plays what the old command played
+#### Scenario: Bars
+- **WHEN** the script says `[BAR2:BAR6]`
+- **THEN** it plays from the start of bar 2 to the end of bar 6
+
+#### Scenario: Beats
+- **WHEN** the script says `[BAR2.B2:BAR2.B3]`
+- **THEN** it plays those two beats
+
+#### Scenario: Labels
+- **WHEN** a range names a bar or a beat by its custom name, in any case or in quotes
+- **THEN** it plays that bar or beat
+
+#### Scenario: Intro
+- **WHEN** the script says `[START:BAR1]` and bar 1 starts two seconds in
+- **THEN** it plays from 0 to the end of bar 1
+
+#### Scenario: Past the end
+- **WHEN** a range ends after the score
+- **THEN** it stops at the end of the score
+
+#### Scenario: Ends before it starts
+- **WHEN** the script says `[BAR6:BAR2]`
+- **THEN** it plays nothing and there is a warning with its line
