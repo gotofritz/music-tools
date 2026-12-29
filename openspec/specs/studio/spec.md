@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change studio. Update Purpose after archive.
+One page for each track set: its player, the rendered drill, the markers, loops and drills lists, and the script editor.
 
 ## Requirements
 
