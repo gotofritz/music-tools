@@ -244,7 +244,7 @@ Every sound file is in a track set, and every set has a **studio**: open it
 from the exercise's card in the catalogue, or from the **studio** link on
 today's running card, or from the **♪** beside its name in the finder, the
 catalogue and the day log. The page is as wide as the window. From the top it
-has the marker tools, the player, the rendered drill, and then two columns: on the left the
+has the player, the rendered drill, and then two columns: on the left the
 **drills**, with the markers and loops lists side by side under them, and on
 the right the script editor. The drills list is folded away when the page
 loads: click **drills** to open it, and again to fold it. Loops are coming; for
@@ -260,8 +260,10 @@ or **off beat**. They belong to the track set, so every track shares them.
 Drills do not read them yet: a drill still reads its Transcribe! file. That
 comes next.
 
-Pick a tool in **marker tools**, by its button or its key: **Esc** for the
-playhead, **s** section, **p** phrase, **m** bar, **b** beat, **o** off beat.
+Pick a tool in **marker tools**, in the player's controls, by its button or
+its key: **Esc** for the playhead (the button with the red pin), **S**
+section, **P** phrase, **M** bar, **B** beat, **O** off beat. Each button shows
+its key; hover over it for its name.
 
 - **While it plays**, a tool's key drops that marker where the playhead is.
   Tap along: the taps go in about a second at a time, and each batch is one
@@ -298,9 +300,12 @@ The **markers** list has a row for each, with its name, time and kind.
 
 ### The player
 
-The studio shows the **waveform** with a red playhead. Click anywhere on it to
-jump there; drag across it to pick a stretch to **loop**. **play**/**pause**,
-the time, and **loop** (your stretch, or the whole file) sit underneath, then:
+The studio shows the **waveform** with a red playhead, its pin on the time
+axis. Click anywhere on it to jump there; drag across it to pick a stretch to
+**loop**. Every control sits above the waves, in boxes: **controls** has
+**play**/**pause** and **loop** (your stretch, or the whole file), **marker
+tools** the markers, and **adjust** the three below. The time played and the
+tune's length are to the left of the time axis.
 
 - **speed** — a slider from 50% to 100% of the row's target BPM. It plays the
   file slower **without changing its pitch**, and writes the new speed back to
@@ -337,8 +342,8 @@ different take is a mistake worth catching early.
 
 A set plays as one tune: one player with a lane per track, every track locked
 to the same clock. The waveforms are stacked with nothing between them; to
-the left of each are the track's name (hover over it to see a long one in
-full), **M** (mute), **S** (solo — with any track soloed you hear only the
+the left of each, in a box headed with the track's name (hover over it to see
+a long one in full), are **M** (mute), **S** (solo — with any track soloed you hear only the
 soloed ones), its **gain** and its **shift**: how many milliseconds later
 (+) or earlier (−) it plays than the others, for a stem that was bounced a
 little out. The arrow keys nudge it by 1 ms, shift-arrow by 10, and the wave

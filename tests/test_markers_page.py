@@ -38,16 +38,19 @@ def test_the_tools_are_offered_with_their_keys(client, stems):
     page = client.get(f"/studio/{stems}").text
     tools = section(page, 'class="marker-tools"', "</fieldset>")
 
-    for tool, key in [
-        ("playhead", "Escape"),
-        ("section", "s"),
-        ("phrase", "p"),
-        ("bar", "m"),
-        ("beat", "b"),
-        ("offbeat", "o"),
+    for tool, key, tip in [
+        ("playhead", "Escape", "playhead (ESC)"),
+        ("section", "s", "section (S)"),
+        ("phrase", "p", "phrase (P)"),
+        ("bar", "m", "bar (M)"),
+        ("beat", "b", "beat (B)"),
+        ("offbeat", "o", "off beat (O)"),
     ]:
-        assert f'data-tool="{tool}"' in tools
-        assert f'aria-keyshortcuts="{key}"' in tools
+        button = section(tools, f'data-tool="{tool}"', "</button>")
+        assert f'aria-keyshortcuts="{key}"' in button
+        assert f'title="{tip}"' in button
+        shown = button[button.index(">") + 1 :].strip()
+        assert shown.startswith("<svg") if tool == "playhead" else shown == key.upper()
     assert tools.count('aria-pressed="true"') == 1
     assert 'aria-pressed="true"' in section(tools, 'data-tool="playhead"', ">")
     assert 'name="tap_delay"' in tools

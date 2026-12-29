@@ -44,7 +44,8 @@ def test_the_studio_has_the_player_render_lists_and_editor_in_order(
 ):
     page = client.get(f"/studio/{stems}").text
 
-    parts = ['class="marker-tools"', 'class="player set"', 'id="drill-render"']
+    parts = ['class="player set"', 'class="marker-tools"', 'class="tracks"']
+    parts += ['id="drill-render"']
     parts += ['class="studio-lists"']
     parts += ["<summary>drills</summary>", "<legend>markers</legend>"]
     parts += ["<legend>loops</legend>", 'id="studio-editor"']
@@ -54,11 +55,28 @@ def test_the_studio_has_the_player_render_lists_and_editor_in_order(
     assert 'class="studio-pair"' in lists  # markers and loops, side by side
     assert "<h1>le freak" in page
     assert (
-        section(page, 'class="player set"', 'class="player-controls"').count(
-            'class="track"'
-        )
-        == 2
+        section(page, 'class="tracks"', 'id="drill-render"').count('class="track"') == 2
     )
+
+
+# @openspec studio#controls-above-the-lanes
+def test_the_players_controls_are_fieldsets_above_the_lanes(client, stems):
+    page = client.get(f"/studio/{stems}").text
+    controls = section(page, 'class="player-controls"', 'class="tracks"')
+
+    transport = section(controls, 'class="transport"', "</fieldset>")
+    assert "<legend>controls</legend>" in transport
+    assert 'class="play"' in transport and 'class="loop"' in transport
+    adjust = section(controls, 'class="adjust"', "</fieldset>")
+    assert "<legend>adjust</legend>" in adjust
+    for part in ['class="speed"', 'class="volume"', 'class="pitch"']:
+        assert part in adjust
+    assert 'class="marker-tools"' in controls
+    timeline = section(page, 'class="timeline"', "</div>")
+    assert timeline.index('class="clock"') < timeline.index('class="axis"')
+    assert page.count('<fieldset class="side">') == 2
+    assert '<legend class="track-name" title="bass">bass</legend>' in page
+    assert "played as one" not in page
 
 
 def test_only_the_studio_is_as_wide_as_the_window(client, stems):

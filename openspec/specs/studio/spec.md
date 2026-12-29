@@ -7,11 +7,11 @@ One page for each track set: its player, the rendered drill, the markers, loops 
 ## Requirements
 
 ### Requirement: A studio for each track set
-Every track set SHALL have a studio page, as wide as the window. From top to bottom it SHALL show the exercise's name and the set's, the markers tools, the player, the rendered drill, and then two columns: on the left the drills list, and under it the markers and loops lists side by side, together as wide as the drills list; on the right the script editor, as tall as the left column. A set that is gone SHALL be a 404.
+Every track set SHALL have a studio page, as wide as the window. From top to bottom it SHALL show the exercise's name and the set's, the player with the markers tools in its controls, the rendered drill, and then two columns: on the left the drills list, and under it the markers and loops lists side by side, together as wide as the drills list; on the right the script editor, as tall as the left column. A set that is gone SHALL be a 404.
 
 #### Scenario: Layout
 - **WHEN** the studio of a set with two tracks is opened
-- **THEN** it has the markers tools, the player with two lanes and the rendered drill area, then the drills list above the markers and loops lists, with the editor to their right
+- **THEN** it has the player with the markers tools in its controls and two lanes, the rendered drill area, then the drills list above the markers and loops lists, with the editor to their right
 
 #### Scenario: Placeholders
 - **WHEN** the studio is opened
@@ -58,12 +58,19 @@ Space SHALL stop and continue the player, and Enter SHALL jump to the start. Esc
 - **WHEN** the studio is shown
 - **THEN** the player declares the shortcuts `Space` and `Enter`, and each tool its own key
 
+### Requirement: Player controls
+Every control of the player SHALL sit above the lanes, in fieldsets: controls (play and loop), adjust (speed, volume and pitch) and the marker tools. The time played and the total SHALL sit left of the time axis. In a set each lane's strip SHALL be a fieldset named after its track. The playhead SHALL have a head on the time axis.
+
+#### Scenario: Controls above the lanes
+- **WHEN** the studio of a set is opened
+- **THEN** the controls, adjust and marker tools fieldsets come before the lanes, the time is left of the axis, and each lane's strip is a fieldset with its track's name
+
 ### Requirement: Markers tools
-The studio SHALL have a fieldset of tools: playhead, section, phrase, bar, beat and off beat, with the playhead picked first, and a tapping delay in milliseconds that is taken off every tap. With a marker tool picked, a click on the waveform SHALL place that marker where it was clicked; with the playhead, it SHALL seek.
+The player's controls SHALL have a fieldset of tools: playhead, section, phrase, bar, beat and off beat, each a short label (the playhead an icon, the others their key) with its name and key as a tooltip, with the playhead picked first, and a tapping delay in milliseconds that is taken off every tap. With a marker tool picked, a click on the waveform SHALL place that marker where it was clicked; with the playhead, it SHALL seek.
 
 #### Scenario: Tools
 - **WHEN** the studio is opened
-- **THEN** it offers the six tools with their keys, the playhead picked, and the tapping delay
+- **THEN** it offers the six tools with their keys and tooltips, the playhead picked, and the tapping delay
 
 #### Scenario: Placed
 - **WHEN** a bar is placed at 2.5 s

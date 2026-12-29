@@ -188,7 +188,7 @@
       lanes.forEach(function (lane) {
         drawLane(lane.querySelector("canvas.wave"), lane.peaks, at, total, lane);
       });
-      if (axis) drawAxis(total);
+      if (axis) drawAxis(total, at);
       if (time) time.textContent = clock(at) + " / " + clock(Math.round(total));
     }
 
@@ -233,7 +233,7 @@
       }
     }
 
-    function drawAxis(total) {
+    function drawAxis(total, at) {
       var ratio = window.devicePixelRatio || 1;
       var width = axis.clientWidth;
       var height = axis.clientHeight || 18;
@@ -268,6 +268,23 @@
           right = x + 2 + w + 4;
         }
       });
+      drawHead(ctx, Math.round((at / total) * width) + 1, height, style);
+    }
+
+    // The playhead's head on the axis: a pin pointing down at its line.
+    function drawHead(ctx, x, height, style) {
+      ctx.fillStyle = style.getPropertyValue("--playhead") || "#d33";
+      ctx.beginPath();
+      ctx.moveTo(x - 6, 0);
+      ctx.lineTo(x + 6, 0);
+      ctx.lineTo(x + 6, 10);
+      ctx.lineTo(x, 16);
+      ctx.lineTo(x - 6, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillRect(x - 1, 16, 2, height - 16);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
+      ctx.fillRect(x - 1, 3, 2, 6);
     }
 
     // The markers as drawn: the dragged one where the mouse has it.

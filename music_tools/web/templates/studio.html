@@ -1,7 +1,7 @@
 {# A track set's studio, as wide as the window. From the top: the player, the
    rendered drill, then two columns. On the left the drills, which fold away,
    and under them the markers and loops side by side; on the right the script
-   editor. The markers tools sit above the player. Loops are coming. #}
+   editor. The markers tools are in the player's controls. Loops are coming. #}
 {% extends "base.html" %}
 {% block body_class %} class="wide"{% endblock %}
 {% block title %}studio — {{ exercise.name }}{% endblock %}
@@ -13,7 +13,6 @@
 {% endblock %}
 {% block main %}
 <h1>{{ exercise.name }}{% if group.label %} <span class="muted">{{ group.label }}</span>{% endif %}</h1>
-{% include "_marker_tools.html" %}
 {% include "_player.html" %}
 {% include "_drill_render.html" %}
 <div class="studio-work">
