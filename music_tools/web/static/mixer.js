@@ -645,7 +645,27 @@
     }
     button("in", function () { zoomBy(1 / STEP); });
     button("out", function () { zoomBy(STEP); });
-    button("fit", function () { view.span = 0; view.start = 0; moved(); });
+    // Fit: the selection, 30 px clear of each edge, if there is one and it
+    // is not what is in view already; else the whole tune.
+    var PAD = 30;
+    function fit() {
+      var wave = lanes[0] && lanes[0].querySelector("canvas.wave");
+      var width = wave ? wave.clientWidth : 0;
+      var wanted = span && width > 2 * PAD
+        ? Math.max(MIN_SPAN, (span.end - span.start) * width / (width - 2 * PAD)) : 0;
+      var start = (span ? (span.start + span.end) / 2 : 0) - wanted / 2;
+      var clamped = Math.max(0, Math.min(length() - wanted, start));
+      var there = Math.abs(viewSpan() - wanted) < 1e-3 && Math.abs(viewStart() - clamped) < 1e-3;
+      if (wanted && wanted < length() && !there) {
+        view.span = wanted;
+        view.start = start;
+      } else {
+        view.span = 0;
+        view.start = 0;
+      }
+      moved();
+    }
+    button("fit", fit);
     var tracks = root.querySelector(".tracks");
     tracks.addEventListener("wheel", function (event) {
       var wave = lanes[0] && lanes[0].querySelector("canvas.wave");
@@ -733,11 +753,16 @@
         saveLoop.blur();
         if (!span) return;
         if (span.saved) { say("That is a loop already."); return; }
-        if (!span.from || !span.to) {
-          say("A loop runs between two markers: Option-drag to snap the span's ends to them.");
-          return;
-        }
-        makeLoop(span.from, span.to);
+        // Any span: an end on no marker gets an off beat made there.
+        say("");
+        window.studioMarkers.attempt("POST", saveLoop.dataset.spanUrl, {
+          start_ms: String(Math.round(span.start * 1000)),
+          end_ms: String(Math.round(span.end * 1000))
+        }, 1).then(function (html) {
+          htmx.swap("#loops-list", html, { swapStyle: "outerHTML" });
+          span.saved = true;
+          document.body.dispatchEvent(new Event("undo-changed"));
+        }).catch(function (failed) { say(failed.message); });
       });
     }
 
@@ -857,7 +882,7 @@
     };
     player.zoomIn = function () { zoomBy(1 / STEP); };
     player.zoomOut = function () { zoomBy(STEP); };
-    player.fit = function () { view.span = 0; view.start = 0; moved(); };
+    player.fit = fit;
     player.restart = function () {
       if (!transport) return;
       transport.seek(0);

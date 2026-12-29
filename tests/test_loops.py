@@ -133,6 +133,50 @@ def test_a_loop_with_a_marker_of_another_set_is_refused(conn, stems, bars):
         loops.create(conn, group_id=9999, start=None, end=None, now=NOW)
 
 
+# From a span
+
+
+# @openspec loops#a-span-with-free-ends
+def test_a_span_saved_puts_off_beats_at_its_free_ends(conn, stems, bars):
+    made = loops.create_from_span(
+        conn, group_id=stems, start_ms=1200, end_ms=1730, now=NOW
+    )
+
+    offbeats = [
+        (named.name, named.marker.at_ms)
+        for named in markers.for_group(conn, group_id=stems)
+        if named.marker.kind == "offbeat"
+    ]
+    assert offbeats == [("O1", 1200), ("O2", 1730)]
+    assert made.start_marker_id is not None
+    assert shown(conn, stems) == [("O1 – O2", 1200, 1730)]
+    assert undo.undo(conn, now=NOW) == "add loop O1 – O2"
+    assert shown(conn, stems) == []
+    assert len(markers.for_group(conn, group_id=stems)) == len(bars)
+
+
+# @openspec loops#a-span-on-markers
+def test_a_span_end_on_a_marker_uses_that_marker(conn, stems, bars):
+    loops.create_from_span(conn, group_id=stems, start_ms=1020, end_ms=2600, now=NOW)
+    loops.create_from_span(conn, group_id=stems, start_ms=0, end_ms=4000, now=NOW)
+
+    # 4000 ms is M8, the last bar: a marker on the moment wins over END
+    assert shown(conn, stems) == [("START – M8", 0, 4000), ("M2 – O1", 1000, 2600)]
+    assert len(markers.for_group(conn, group_id=stems)) == len(bars) + 1
+
+
+def test_a_span_with_nothing_in_it_is_refused(conn, stems, bars):
+    with pytest.raises(loops.BadLoop):
+        loops.create_from_span(
+            conn, group_id=stems, start_ms=1000, end_ms=1030, now=NOW
+        )
+    with pytest.raises(loops.BadLoop):
+        loops.create_from_span(conn, group_id=stems, start_ms=-5, end_ms=900, now=NOW)
+
+    assert shown(conn, stems) == []
+    assert len(markers.for_group(conn, group_id=stems)) == len(bars)
+
+
 # Several
 
 

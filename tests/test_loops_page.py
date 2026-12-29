@@ -95,7 +95,6 @@ def test_a_loop_is_made_between_two_markers(client, conn, stems, bars):
     assert names(conn, stems) == ["START – END", "M2 – M4"]
 
 
-# @openspec studio#not-on-markers
 def test_a_loop_with_an_end_off_the_markers_is_refused(client, conn, stems, bars):
     blank = client.post(
         f"/studio/{stems}/loops", data={"start": str(bars[1]), "end": ""}, headers=HTMX
@@ -117,6 +116,32 @@ def test_a_loop_with_an_end_off_the_markers_is_refused(client, conn, stems, bars
     assert "two markers" in blank.text
     assert names(conn, stems) == []
     assert client.post("/studio/404/loops", data={"start": "START"}).status_code == 404
+
+
+# @openspec studio#freeform-saved
+def test_a_freeform_span_is_saved_with_off_beats_at_its_ends(client, conn, stems, bars):
+    answer = client.post(
+        f"/studio/{stems}/loops/span",
+        data={"start_ms": "1200", "end_ms": "1730"},
+        headers=HTMX,
+    )
+
+    assert answer.status_code == 200
+    assert "O1 – O2" in answer.text
+    assert names(conn, stems) == ["O1 – O2"]
+    # the off beats are markers: the list comes along, out of band
+    assert answer.text.count('id="loops-list"') == 1
+    assert '<div id="markers-list" class="markers-list" data-group' in answer.text
+    assert 'hx-swap-oob="true"' in section(answer.text, 'id="markers-list"', ">")
+    refused = client.post(
+        f"/studio/{stems}/loops/span",
+        data={"start_ms": "1730", "end_ms": "1200"},
+        headers=HTMX,
+    )
+    assert refused.status_code == 400
+    page = client.get(f"/studio/{stems}").text
+    transport = section(page, 'class="transport"', "</fieldset>")
+    assert f'data-span-url="/studio/{stems}/loops/span"' in transport
 
 
 # @openspec studio#created-from-the-markers-list

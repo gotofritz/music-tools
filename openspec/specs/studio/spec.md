@@ -209,12 +209,16 @@ The loops list SHALL show each loop's name and the times of its ends. Rows SHALL
 - **THEN** the list no longer shows them
 
 ### Requirement: Selections saved as loops
-A drag on the waveform with the playhead tool SHALL select the span dragged and loop over it, as before; with Option held, each end SHALL snap to the nearest marker. The player's controls SHALL offer to save the selection as a loop, which SHALL be refused unless both ends are on markers.
+A drag on the waveform with the playhead tool SHALL select the span dragged and loop over it, as before; with Option held, each end SHALL snap to the nearest marker. The player's controls SHALL offer to save any selection as a loop: an end on no marker SHALL get an off beat made there, and the markers list SHALL show it. With a selection, fit SHALL zoom to it, 30 pixels clear of each edge of the lane; pressed again, or with no selection, it SHALL show the whole tune.
 
 #### Scenario: Saved
 - **WHEN** a span from M2 to M3 is Option-dragged and saved as a loop
 - **THEN** the set has the loop M2 – M3
 
-#### Scenario: Not on markers
-- **WHEN** a freeform span is saved as a loop
-- **THEN** it is refused with a message, and no loop is made
+#### Scenario: Freeform saved
+- **WHEN** a freeform span from 1.2 s to 1.73 s is saved as a loop
+- **THEN** the set has off beats at 1200 and 1730 ms and the loop between them, and the markers list is redrawn with them
+
+#### Scenario: Fit to the selection
+- **WHEN** fit is pressed with a span selected
+- **THEN** the view is the span with 30 pixels either side, and fit pressed again shows the whole tune

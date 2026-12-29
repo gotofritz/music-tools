@@ -316,9 +316,10 @@ There are three ways to make one, and each is one step to undo:
   **create loops**: you get a loop between each two that are next to each other.
   Pairs that have a loop already are skipped.
 - **From a stretch you drag.** A drag across the waveform loops the player over
-  it, as before. Hold **Option** (Alt) while you drag and each end snaps to the
-  nearest marker; then **save as loop**, in **controls**, keeps it. A stretch
-  dragged without Option is not on markers, so saving it is refused.
+  it, as before; **save as loop**, in **controls**, keeps it. Hold **Option**
+  (Alt) while you drag and each end snaps to the nearest marker. An end that is
+  on no marker gets an **off beat** made there, so the loop has two markers to
+  hang on; START and END count at the very ends of the tune.
 
 The **loops** list has a row for each, with its name and the times of its two
 ends. **Double-click** a row to loop the player over it. **Click**,
@@ -357,6 +358,8 @@ The waves start with the whole tune across. To look closer:
 
 - **+** and **−** in **timeline**, or the keys **+** (or **=**) and **-**, zoom
   in and out around the playhead; **fit** or **0** shows the whole tune again.
+  With a stretch picked (dragged, or a loop double-clicked), **fit** zooms to
+  it first, with a little room either side; press it again for the whole tune.
 - **Cmd** or **Ctrl** with the mouse wheel, or a pinch on a trackpad, zooms
   around the pointer. The closest is two seconds across.
 - Zoomed in, the wheel or a sideways swipe over the waves moves along the tune.

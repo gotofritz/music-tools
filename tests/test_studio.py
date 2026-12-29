@@ -456,6 +456,14 @@ def test_the_timeline_offers_zoom_buttons_with_their_keys(client, stems):
         assert "title=" in button
 
 
+# @openspec studio#fit-to-the-selection
+def test_fit_offers_the_selection_first(client, stems):
+    page = client.get(f"/studio/{stems}").text
+    fit = section(page, 'class="zoom-fit"', "</button>")
+
+    assert 'title="the selection, or the whole tune (0)"' in fit
+
+
 # @openspec studio#zoomed-axis
 def test_the_axis_and_lanes_are_drawn_by_one_player(client, stems):
     page = client.get(f"/studio/{stems}").text

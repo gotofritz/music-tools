@@ -66,6 +66,47 @@ def create(
         return _create(conn, group_id=group_id, start=start, end=end, now=now)
 
 
+def create_from_span(
+    conn: sqlite3.Connection,
+    *,
+    group_id: int,
+    start_ms: int,
+    end_ms: int,
+    now: datetime,
+) -> Loop:
+    """A loop over any span: each end on the marker at its moment, or START or END
+    at the set's ends, or else on an off beat made there. One step for it all."""
+    if repo.get_media_group(conn, group_id) is None:
+        raise UnknownLoop(group_id)
+    if start_ms < 0:
+        raise BadLoop("a loop starts at 0 or later")
+    if end_ms - start_ms <= markers.MOMENT_MS:
+        raise BadLoop("drag over a longer stretch to make a loop")
+    length = _length_ms(conn, group_id=group_id, named={})
+    with undo.step(conn, label="", now=now) as step:
+        start = _end_at(conn, group_id=group_id, at_ms=start_ms, edge=0)
+        end = _end_at(conn, group_id=group_id, at_ms=end_ms, edge=length)
+        ends = _Ends(conn, group_id=group_id, needs_end=False)
+        ends.check(start, end)
+        step.label = f"add loop {ends.name(start, end)}"
+        return _create(conn, group_id=group_id, start=start, end=end, now=now)
+
+
+def _end_at(
+    conn: sqlite3.Connection, *, group_id: int, at_ms: int, edge: int
+) -> int | None:
+    """The marker on the moment of `at_ms`, START or END at `edge`, or an off beat.
+
+    Inside the caller's step: the off beat is part of the loop's.
+    """
+    there = markers.on_moment(conn, group_id=group_id, at_ms=at_ms)
+    if there is not None:
+        return there.id
+    if abs(at_ms - edge) <= markers.MOMENT_MS:
+        return None
+    return repo.create_marker(conn, group_id=group_id, kind="offbeat", at_ms=at_ms).id
+
+
 def create_run(
     conn: sqlite3.Connection, *, group_id: int, marker_ids: list[int], now: datetime
 ) -> list[Loop]:

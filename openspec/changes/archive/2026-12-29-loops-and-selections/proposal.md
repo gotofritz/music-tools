@@ -21,8 +21,8 @@ change, named in a script.
     to the nearest marker; a click with no marker near it is refused.
   - **Create loops** under the markers list: one loop for each pair of adjacent selected markers.
   - **Save as loop** in the player's controls, for the span dragged on the waveform. A plain drag
-    is freeform, as today; an **Option-drag** snaps both ends to markers. Saving is refused unless
-    both ends are on markers.
+    is freeform, as today; an **Option-drag** snaps both ends to markers. Any selection can be
+    saved: an end on no marker gets an off beat made there. With a selection, **fit** zooms to it.
 - A loop on the same two markers as another is refused.
 
 ## Capabilities

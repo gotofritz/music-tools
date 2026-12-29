@@ -6,7 +6,7 @@
    or tapped is shown at once from the template, marked as not saved yet, until
    this comes back with it. Every marker write answers with this. `group_id`,
    `markers`. #}
-<div id="markers-list" class="markers-list" data-group="{{ group_id }}"
+<div id="markers-list" class="markers-list" data-group="{{ group_id }}"{% if oob %} hx-swap-oob="true"{% endif %}
      data-add-url="/studio/{{ group_id }}/markers"
      data-nudge-url="/studio/{{ group_id }}/markers/nudge"
      data-delete-url="/studio/{{ group_id }}/markers/delete">

@@ -24,7 +24,8 @@
       <button type="button" class="play">play</button>
       <label class="loop"><input type="checkbox"> loop</label>
       <button type="button" class="save-loop" data-loops-url="/studio/{{ card.group.id }}/loops"
-              title="keep the span looping now as a loop: Option-drag to snap its ends to markers"
+              data-span-url="/studio/{{ card.group.id }}/loops/span"
+              title="keep the span looping now as a loop: an end on no marker gets an off beat"
               disabled>save as loop</button>
     </fieldset>
     <fieldset class="adjust">
@@ -52,7 +53,7 @@
       <legend>timeline</legend>
       <button type="button" class="zoom-out" aria-keyshortcuts="-" title="zoom out (-)">−</button>
       <button type="button" class="zoom-in" aria-keyshortcuts="+ =" title="zoom in (+)">+</button>
-      <button type="button" class="zoom-fit" aria-keyshortcuts="0" title="the whole tune (0)">fit</button>
+      <button type="button" class="zoom-fit" aria-keyshortcuts="0" title="the selection, or the whole tune (0)">fit</button>
     </fieldset>
   </div>
   <div class="tracks">

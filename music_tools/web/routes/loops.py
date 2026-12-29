@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException
 from fastapi.responses import HTMLResponse
 
 from music_tools.db import repository as repo
-from music_tools.domain import loops
+from music_tools.domain import loops, markers
 from music_tools.web.deps import get_conn, get_now, render
 
 router = APIRouter()
@@ -45,6 +45,32 @@ def add_loop(
             raise loops.UnknownLoop(group_id)
         loops.create(conn, group_id=group_id, start=_end(start), end=_end(end), now=now)
         return _list(conn, group_id)
+
+
+@router.post("/studio/{group_id}/loops/span", response_class=HTMLResponse)
+def add_span(
+    group_id: int,
+    start_ms: int = Form(...),
+    end_ms: int = Form(...),
+    conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
+) -> HTMLResponse:
+    """A selection saved as a loop: its free ends become off beats, so the
+    markers list rides along out of band."""
+    with _reporting():
+        loops.create_from_span(
+            conn, group_id=group_id, start_ms=start_ms, end_ms=end_ms, now=now
+        )
+        listed = _list(conn, group_id).body.decode()
+    return HTMLResponse(
+        listed
+        + render(
+            "_markers_list.html",
+            oob=True,
+            group_id=group_id,
+            markers=markers.for_group(conn, group_id=group_id),
+        )
+    )
 
 
 @router.post("/studio/{group_id}/loops/run", response_class=HTMLResponse)

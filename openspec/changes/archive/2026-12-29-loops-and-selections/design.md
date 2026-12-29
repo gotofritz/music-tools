@@ -31,8 +31,11 @@ one stem only; editing a loop's ends in the list (delete and make it again).
   does. `loops.js` keeps its selection and sends merge and delete; a double-click sets the
   player's span (`window.studioPlayer.loopOver(start, end)`, added to `mixer.js`). The loop tool
   remembers its first click's marker until the second. Option-drag snaps each end to the marker
-  nearest in time. **Save as loop** sits by the loop checkbox and is enabled only while both ends
-  of the span are on markers; with JavaScript off, there is no span to save.
+  nearest in time. **Save as loop** sits by the loop checkbox and saves any span:
+  `POST /studio/{g}/loops/span` with its two times, where each end takes the marker on its
+  moment, START or END at the tune's ends, or an off beat made there, all in one step. It
+  answers with the loops list and the markers list out of band. With a span, **fit** zooms to
+  it, 30 px clear of each edge. With JavaScript off, there is no span to save.
 - **Create loops** under the markers list posts the selected markers' ids to
   `POST /studio/{g}/loops/run`, answered with the loops list.
 
