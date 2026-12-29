@@ -83,7 +83,10 @@ def create_from_span(
     if end_ms - start_ms <= markers.MOMENT_MS:
         raise BadLoop("drag over a longer stretch to make a loop")
     length = _length_ms(conn, group_id=group_id, named={})
-    with undo.step(conn, label="", now=now) as step:
+    with (
+        undo.step(conn, label="", now=now) as step,
+        markers.noting(conn, group_id=group_id, now=now),
+    ):
         start = _end_at(conn, group_id=group_id, at_ms=start_ms, edge=0)
         end = _end_at(conn, group_id=group_id, at_ms=end_ms, edge=length)
         ends = _Ends(conn, group_id=group_id, needs_end=False)

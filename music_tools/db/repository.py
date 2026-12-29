@@ -70,7 +70,7 @@ MEDIA_SOURCE_COLUMNS = (
     "added_at",
 )
 
-DRILL_COLUMNS = ("name", "source", "updated_at")
+DRILL_COLUMNS = ("name", "source", "note", "updated_at")
 
 MARKER_COLUMNS = ("kind", "at_ms", "name")
 

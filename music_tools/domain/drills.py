@@ -98,6 +98,11 @@ def get(conn: sqlite3.Connection, drill_id: int) -> Drill:
     return drill
 
 
+#: A note keeps this many changes, the newest last, under `MORE` if there were more.
+NOTE_LINES = 5
+MORE = "and more changes before these:"
+
+
 def for_group(conn: sqlite3.Connection, *, group_id: int) -> list[Drill]:
     return repo.drills_for_group(conn, group_id=group_id)
 
@@ -117,11 +122,39 @@ def save(
         fields["name"] = _name(name)
     if source is not None and source != drill.source:
         fields["source"] = source
+        fields["note"] = None  # written since the markers changed
     if not fields:  # render saves first: an unchanged drill is not a step
         return drill
     fields["updated_at"] = now
     with undo.step(conn, label=f"save drill {drill.name}", now=now):
         return repo.update_drill(conn, drill_id, **fields)
+
+
+def dismiss_note(conn: sqlite3.Connection, *, drill_id: int, now: datetime) -> Drill:
+    """The player has checked the drill since its markers changed."""
+    drill = get(conn, drill_id)
+    if drill.note is None:
+        return drill
+    with undo.step(conn, label=f"dismiss the note on {drill.name}", now=now):
+        return repo.update_drill(conn, drill_id, note=None)
+
+
+def note_changes(
+    conn: sqlite3.Connection, *, group_id: int, lines: list[str], now: datetime
+) -> None:
+    """Add a marker write's changes to every drill of the set, in the write's step."""
+    with undo.step(conn, label="", now=now):
+        _note(conn, group_id=group_id, lines=lines)
+
+
+def _note(conn: sqlite3.Connection, *, group_id: int, lines: list[str]) -> None:
+    for drill in repo.drills_for_group(conn, group_id=group_id):
+        kept = (drill.note or "").splitlines()
+        more = bool(kept) and kept[0] == MORE
+        kept = [*kept[more:], *lines]
+        if len(kept) > NOTE_LINES:
+            more, kept = True, kept[-NOTE_LINES:]
+        repo.update_drill(conn, drill.id, note="\n".join([MORE] * more + kept))
 
 
 def delete(conn: sqlite3.Connection, *, drill_id: int, now: datetime) -> None:

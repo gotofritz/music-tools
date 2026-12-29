@@ -155,6 +155,20 @@ def test_a_span_saved_puts_off_beats_at_its_free_ends(conn, stems, bars):
     assert len(markers.for_group(conn, group_id=stems)) == len(bars)
 
 
+# @openspec drills#renumbered
+def test_off_beats_a_span_makes_before_others_note_the_drills(conn, stems, bars):
+    from music_tools.domain import drills
+
+    loops.create_from_span(conn, group_id=stems, start_ms=2200, end_ms=2730, now=NOW)
+    drill = drills.create(conn, group_id=stems, name="verse", now=NOW)
+
+    loops.create_from_span(conn, group_id=stems, start_ms=1200, end_ms=1730, now=NOW)
+
+    assert repo.get_drill(conn, drill.id).note.splitlines() == [
+        "a new off beat before O1"
+    ]
+
+
 # @openspec loops#a-span-on-markers
 def test_a_span_end_on_a_marker_uses_that_marker(conn, stems, bars):
     loops.create_from_span(conn, group_id=stems, start_ms=1020, end_ms=2600, now=NOW)

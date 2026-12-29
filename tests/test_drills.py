@@ -390,3 +390,69 @@ def test_deleting_goes_back_to_the_studio(client, conn, drill, stems):
     assert response.status_code == 303
     assert response.headers["location"] == f"/studio/{stems}"
     assert repo.get_drill(conn, drill.id) is None
+
+
+# The note when the markers change
+
+
+def note_of(conn, drill_id) -> str | None:
+    return repo.get_drill(conn, drill_id).note
+
+
+# @openspec drills#renumbered
+def test_a_bar_added_before_others_leaves_a_note_on_every_drill(conn, stems, drill):
+    other = drills.create(conn, group_id=stems, name="chorus", now=NOW)
+
+    markers.add(conn, group_id=stems, kind="bar", at_ms=1600, now=LATER)
+
+    assert note_of(conn, drill.id) == note_of(conn, other.id) == "a new bar before M3"
+
+
+# @openspec drills#harmless
+def test_an_add_at_the_end_or_a_move_in_place_leaves_no_note(conn, stems, drill):
+    markers.add(conn, group_id=stems, kind="bar", at_ms=3900, now=LATER)
+    first = markers.for_group(conn, group_id=stems)[0].marker
+    markers.move(conn, marker_id=first.id, at_ms=100, now=LATER)
+
+    assert note_of(conn, drill.id) is None
+
+
+# @openspec drills#undone-with-its-write
+def test_undoing_the_write_takes_its_note_off(conn, stems, drill):
+    markers.add(conn, group_id=stems, kind="bar", at_ms=1600, now=LATER)
+
+    undo.undo(conn, now=LATER)
+
+    assert note_of(conn, drill.id) is None
+
+
+# @openspec drills#saved-or-dismissed
+def test_saving_a_drill_clears_its_note(conn, stems, drill):
+    markers.add(conn, group_id=stems, kind="bar", at_ms=1600, now=LATER)
+
+    drills.save(conn, drill_id=drill.id, source="[M1]", now=LATER)
+
+    assert note_of(conn, drill.id) is None
+
+
+# @openspec drills#saved-or-dismissed
+def test_a_dismissed_note_comes_back_with_undo(conn, stems, drill):
+    markers.add(conn, group_id=stems, kind="bar", at_ms=1600, now=LATER)
+
+    drills.dismiss_note(conn, drill_id=drill.id, now=LATER)
+    assert note_of(conn, drill.id) is None
+    assert undo.undo(conn, now=LATER) == "dismiss the note on verse"
+
+    assert note_of(conn, drill.id) == "a new bar before M3"
+
+
+# @openspec drills#many-changes
+def test_the_note_keeps_the_last_five_changes(conn, stems, drill):
+    for at_ms in (1100, 1350, 1600, 2100, 2350, 2600):
+        markers.add(conn, group_id=stems, kind="bar", at_ms=at_ms, now=LATER)
+
+    lines = note_of(conn, drill.id).splitlines()
+
+    assert lines[0] == drills.MORE
+    assert len(lines) == 6
+    assert lines[-1].startswith("a new bar before")
