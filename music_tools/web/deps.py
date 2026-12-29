@@ -1,8 +1,8 @@
 """Per-request wiring: the connection, the clock, the rng, the templates.
 
 The clock and the rng are dependencies rather than calls to `datetime.now()`
-and the global `random`, for the same reason `cli.py` passes both down: a test
-pins them with `app.dependency_overrides` and asserts exact dates.
+and the global `random`: a test pins them with `app.dependency_overrides` and
+asserts exact dates. This module is the only place either is made.
 
 The connection is opened per request and closed after it. SQLite in WAL mode
 is happy with that, and it keeps the app free of any long-lived global state —

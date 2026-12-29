@@ -5,20 +5,17 @@
 
 Bass practice tooling for one player on one machine.
 
-**`practice`** is the practice tracker: modules of exercises, spaced
+**The practice app** is the tracker: modules of exercises, spaced
 repetition, and a running day log. It replaced a Google Sheets app, reproducing
 its schedule; the history was imported and the sheet, its Apps Script and the
 one-off importer are all gone. This repo is the record now.
 
 ```bash
-uv run practice serve                # practise from a browser page
-uv run practice module list          # every module: how many rows, how many due
-uv run practice next SONGS           # that module's rows, most overdue first
-uv run practice start "le freak"     # playing it now: it goes into the log
-uv run practice done                 # schedule it, and close the line
-uv run practice log                  # today's block, with subtotals
-uv run practice move "le freak" --to SLAP   # filed under the wrong module
+make serve                           # practise from a browser page on 127.0.0.1:8567
+make db-dump                         # back the database up to backups/practice.sql
 ```
+
+It is a browser app; there is no `practice` command any more.
 
 An exercise also carries its material: audio or video files, a YouTube URL, a
 MuseScore file, text — several at once if that is what the tune is, and several
@@ -35,7 +32,7 @@ page; today's card no longer plays anything. The **?** in that box says
 how to get a path. Needs `ffmpeg` on the `PATH` for video, pitch shifts and anything that
 is not a wav.
 
-`practice serve` opens the same thing as a page on `127.0.0.1`. **Today** has a
+`make serve` opens it as a page on `127.0.0.1`. **Today** has a
 finder (part of a name, a module, or both), the card of whatever is being
 practised right now, and a day log that fills itself in. The **catalogue** sets up the modules and their
 exercises in three columns (modules, a module's exercises, an exercise's card):
@@ -50,8 +47,8 @@ bass=0`, `repeat n in 1..4:` — and it renders a rhythm-training track: the
 same passage over and over, with chosen bars, beats or tracks taken out for
 exactly as long as they last. The pulse never moves; where the recording
 stops, you keep playing. Write one on the **drills** page under a tune's
-player, which checks it as you type, or run one with `practice drill`. It
-replaced the `loop` command and its YAML drills.
+player, which checks it as you type. It replaced the `loop` command and its
+YAML drills.
 
 The two are heading towards being one thing: the exercise that is due *is* the
 tune the drill is built from.
@@ -96,21 +93,20 @@ source .venv/bin/activate
 ### Running it
 
 ```bash
-uv run practice --help              # the tracker: module, next, start, done, log, serve
-uv run practice serve               # the same thing as a page on 127.0.0.1:8567
-uv run practice drill verse.loop --audio a.wav --markers a.txt  # render a drill script
+make serve                          # the app on 127.0.0.1:8567
+make serve PORT=9000 BROWSER=no     # another port, and no browser opened
+make db-dump DUMP_TO=elsewhere.sql  # the backup, somewhere else
 uv run rearrange -c job.yml         # cut a backing track into practice files (older tool)
 ```
 
-Two commands are installed — `practice` and `rearrange`, plus a `loop` that
-only says it has been retired — and the
+One command is installed, `rearrange`, and the
 dev tasks run through `make`: `make help` lists them. The targets every Python
 repository shares are in `mk/`, kept in step by
 [frip](https://github.com/gotofritz/fripouille). There are no other scripts.
 
 The practice database lives at `~/.local/share/music-tools/practice.db`.
-`MUSIC_TOOLS_DB` moves it, and `--db` overrides both — which is how the tests
-run against a temporary file. Migrations are numbered `.sql` files applied on
+`MUSIC_TOOLS_DB` moves it. The tests give each app a temporary file of its
+own, since `create_app` takes the path. Migrations are numbered `.sql` files applied on
 every open, gated by `PRAGMA user_version`.
 
 Media paths are confined to `MUSIC_TOOLS_MEDIA_ROOTS`, a `:`-separated list
@@ -118,13 +114,12 @@ defaulting to the home directory plus the app data directory. Every path in from
 — on the way in *and* on the way out, since the roots can be narrowed later —
 and the tests point them at a `tmp_path`.
 
-`--now` is the same idea for the clock: hidden, defaulting to the real one, and
-pinned by `test_cli.py` so the suite asserts exact dates instead of asking the
+The clock is a dependency, `web/deps.get_now`, pinned through
+`app.dependency_overrides` so the suite asserts exact dates instead of asking the
 wall clock what day it is. A practice day runs to 4am, so a suite that asked
 `date.today()` was wrong between midnight and 4am — no test may read the clock.
 
-`practice serve --port 9000 --no-browser` moves the port and leaves the browser
-alone. It is FastAPI + Jinja2 + HTMX, server-rendered: routes return HTML
+It is FastAPI + Jinja2 + HTMX, server-rendered: routes return HTML
 fragments, `htmx.min.js` is vendored in `music_tools/web/static/` rather than
 loaded from a CDN, and there is no Node in the build. Every action is a real
 `<form>` progressively enhanced with `hx-post`, so the app degrades to page
@@ -150,12 +145,13 @@ language, drills included.
 ```bash
 make setup      # install the dependencies from uv.lock
 make qa         # lint, types, tests, scenarios — run this before opening a PR
-make test       # pytest; narrow it with ARGS="tests/test_cli.py -k name"
+make test       # pytest; narrow it with ARGS="tests/test_web.py -k name"
 make test-cov   # pytest, failing under 95% coverage, with a report in htmlcov/
 make lint       # ruff check + ruff format --check
 make typecheck  # ty check
 make scenarios  # every scenario in openspec/specs has a test
 make db-dump    # back the practice database up to backups/practice.sql
+make serve      # run the app
 ```
 
 CI runs `make qa` on every push to `main` and every pull request
@@ -171,10 +167,10 @@ coverage one stays broken until the first push to `main` creates that branch.
 ### Layout
 
 ```
-music_tools/cli.py      practice: the click group, and the only clock and rng
 music_tools/db/         connection, migrations, repository (SQL in, models out)
 music_tools/domain/     tempo, scheduling, session, catalogue, media, models
-music_tools/web/        the browser app: app.py, deps.py, routes/, templates/
+music_tools/web/        the browser app: app.py, deps.py (the only clock and rng),
+                        routes/, templates/, __main__.py (make serve)
 music_tools/loop.py     Transcribe! markers read into a Score
 music_tools/domain/loopscript/  the loop script language: tokens, parse, compile
 music_tools/main.py     rearrange, plus config.py, generator.py, markers.py
@@ -187,8 +183,8 @@ docs/archive/           the plans from before OpenSpec
 ```
 
 Two boundaries are load-bearing: `domain/tempo.py` and `domain/scheduling.py` are
-pure, and **the clock and the rng are injected everywhere** — `cli.py` and
-`web/deps.py` are the only modules that make them. Tests
+pure, and **the clock and the rng are injected everywhere** — `web/deps.py` is the
+only module that makes them. Tests
 assert exact dates because of it, with no `freezegun` and no monkeypatched
 `random`.
 
