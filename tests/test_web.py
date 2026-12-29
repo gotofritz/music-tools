@@ -2931,3 +2931,21 @@ def test_the_redo_button_names_the_undone_step(client, conn, le_freak):
     response = client.post("/redo", headers={"HX-Request": "true"})
     assert response.headers["HX-Refresh"] == "true"
     assert "undo: done le freak" in client.get("/undo").text
+
+
+# @openspec catalogue#media-on-the-card#added
+def test_the_add_box_asks_for_a_sound_file_only(client, conn, le_freak, loop_wav):
+    media.attach(conn, exercise_id=le_freak.id, path=str(loop_wav), now=NOW)
+    start(client, le_freak.id)
+
+    pages = (
+        client.get("/").text,
+        client.get(
+            f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}"
+        ).text,
+    )
+
+    for page in pages:
+        assert "sound file" in page
+        for retired in ("YouTube", "a score", "a video", "a note", "📄", "¶", "▶"):
+            assert retired not in page

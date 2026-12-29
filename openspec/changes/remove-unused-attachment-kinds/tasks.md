@@ -15,9 +15,9 @@
 
 ## 4. Pages and docs
 
-- [ ] 4.1 Update `catalogue#media-on-the-card` tests for a sound-file box, then remove the `youtube`, `score` and `text` branches and icons from `_row_media.html` and `_media_list.html`, the `youtube_embed` global in `web/deps.py`, and the other kinds from the titles and **?** help in `_media_form.html`, `_row_media.html` and `_now_playing.html`; verify `make test`
-- [ ] 4.2 Rewrite "Attaching the tune to the row" in `docs/user-guide.md` for sound files only, with a note to run `make db-dump` before upgrading, and drop the note on video in the player section; check the catalogue card by hand with `make serve`
-- [ ] 4.3 Update the Purpose of `openspec/specs/media/spec.md` and `openspec/specs/playback/spec.md`, and the module docstring of `domain/media.py`, to say sound files only
+- [x] 4.1 Update `catalogue#media-on-the-card` tests for a sound-file box, then remove the `youtube`, `score` and `text` branches and icons from `_row_media.html` and `_media_list.html`, the `youtube_embed` global in `web/deps.py`, and the other kinds from the titles and **?** help in `_media_form.html`, `_row_media.html` and `_now_playing.html`; verify `make test`
+- [x] 4.2 Rewrite "Attaching the tune to the row" in `docs/user-guide.md` for sound files only, with a note to run `make db-dump` before upgrading, and drop the note on video in the player section; check the catalogue card by hand with `make serve`
+- [x] 4.3 Update the Purpose of `openspec/specs/media/spec.md` and `openspec/specs/playback/spec.md`, and the module docstring of `domain/media.py`, to say sound files only
 
 ## 5. Check
 

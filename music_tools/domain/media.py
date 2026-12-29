@@ -109,7 +109,7 @@ class UnreadableAudio(BadMedia):
 
 
 class MediaCard(BaseModel):
-    """One thing on the page: a track set, or a single non-playing source.
+    """One thing on the page: a track set, of one sound file or several.
 
     A set of one and a set of eight are one card either way — that is what the
     group is for. `sources` is never empty.

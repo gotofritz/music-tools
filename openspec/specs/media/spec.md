@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Attaches to an exercise the material it is practised from: sound and video files, YouTube links, scores and notes, with several sound files able to form one track set.
+Attaches to an exercise the sound files it is practised from, with several able to form one track set.
 
 ## Requirements
 

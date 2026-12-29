@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Plays an exercise's sound and video files in the page: a waveform, slower speeds at the same pitch, a pitch control, and a track set as one tune with a small mixer.
+Plays an exercise's sound files in the page: a waveform, slower speeds at the same pitch, a pitch control, and a track set as one tune with a small mixer.
 
 ## Requirements
 
