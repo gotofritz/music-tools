@@ -113,15 +113,15 @@ An exercise SHALL be moved to another live module by dragging it onto that modul
 - **THEN** nothing moves and the page says why
 
 ### Requirement: Media on the card
-An exercise card SHALL list the exercise's media, a set with its tracks, each with remove, and a box that adds one, worked out by kind as anywhere else. It SHALL not play them. When the exercise has a track set, the card SHALL link to its studio.
+An exercise card SHALL list the exercise's media, a set with its tracks, each with remove, and a box that adds a sound file. It SHALL not play them. When the exercise has a track set, the card SHALL link to its studio.
 
 #### Scenario: Listed
 - **WHEN** an exercise has attachments
 - **THEN** each is on the card, a set with its tracks
 
 #### Scenario: Added
-- **WHEN** a path, link or note is given in the box
-- **THEN** it is attached as the kind it is, and the list is redrawn
+- **WHEN** a path to a sound file is given in the box
+- **THEN** it is attached, and the list is redrawn
 
 #### Scenario: Removed
 - **WHEN** remove is pressed on an attachment
@@ -166,14 +166,14 @@ A module or an exercise SHALL be deleted from its card after a question. A modul
 - **THEN** nothing is deleted and the card says why
 
 ### Requirement: Sound files in the exercises column
-An exercise in the exercises column that has a sound file SHALL carry a mark that links to its studio, to the first of its track sets when it has more than one. An exercise without one SHALL have no mark, whatever else is attached to it.
+An exercise in the exercises column that has a sound file SHALL carry a mark that links to its studio, to the first of its track sets when it has more than one. An exercise without one SHALL have no mark.
 
 #### Scenario: With a sound file
 - **WHEN** a module is chosen and one of its exercises has a sound file
 - **THEN** that exercise's row has the mark, and it links to the exercise's studio
 
 #### Scenario: Without a sound file
-- **WHEN** an exercise has no attachment, or only a video, a score, a link or a note
+- **WHEN** an exercise has no sound file
 - **THEN** its row has no mark
 
 #### Scenario: Two track sets

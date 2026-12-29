@@ -12,7 +12,7 @@
   {% endif %}
   {% for card in cards %}
   <article class="attachment" id="attachment-{{ card.sources[0].id }}">
-    <h3>{{ card.kind }}{% if card.is_set %} — a track set of
+    <h3>sound file{% if card.is_set %} — a track set of
       {{ card.sources | length }}{% endif %}
       {% if card.label %}<span class="muted">{{ card.label }}</span>{% endif %}</h3>
 
@@ -44,16 +44,9 @@
         {% for source in card.sources %}
         <tr id="media-{{ source.id }}">
           <td>
-            {% if source.kind == "text" %}
-            <span class="muted">{{ source.body }}</span>
-            {% elif source.kind == "youtube" %}
-            <a href="{{ source.url }}" rel="noreferrer">{{ source.url }}</a>
-            {% else %}
             <span class="muted">{{ source.path }}</span>
-            {% endif %}
           </td>
           <td>
-            {% if source.kind == "file" %}
             <form action="/media/{{ source.id }}" method="post"
                   hx-patch="/media/{{ source.id }}" hx-trigger="change, submit"
                   hx-target="#{{ list_id }}" hx-swap="outerHTML">
@@ -65,9 +58,6 @@
                 <input type="checkbox" id="media-{{ source.id }}-muted" name="muted"{% if source.muted %} checked{% endif %}>
               </label>
             </form>
-            {% elif source.label %}
-            <span class="muted">{{ source.label }}</span>
-            {% endif %}
           </td>
           <td>
             <form action="/media/{{ source.id }}/delete" method="post"
@@ -82,7 +72,7 @@
       </tbody>
     </table>
 
-    {% if card.kind == "file" and card.group %}
+    {% if card.group %}
     {# Adding a file to an existing group is the only way to make a track set. #}
     <form action="/exercises/{{ exercise.id }}/media" method="post"
           hx-post="/exercises/{{ exercise.id }}/media"

@@ -34,9 +34,8 @@ you ask one module at a time what to play.
   per **log group** (`TECHNIQUE`, `REPERTOIRE`) and a total for the day. The log
   group is a property of the module, which is how a day's practice adds up
   across several of them.
-- A row can also carry its **material**: the audio you play along to, a YouTube
-  link, a score, a note to yourself. Attach it once and it is in front of you
-  every time that row comes up.
+- A row can also carry its **material**: the sound files you play along to.
+  Attach them once and they are in front of you every time that row comes up.
 
 Everything lives in one file: `~/.local/share/music-tools/practice.db`. Set
 `MUSIC_TOOLS_DB` to keep it somewhere else.
@@ -204,24 +203,19 @@ what it will undo (`undo: done le freak`), so it never surprises you.
 
 ## Attaching the tune to the row
 
-On each exercise's card in the catalogue is a framed list of everything that
-exercise is practised from, one line each: **✎** to edit it, **×** to remove it,
-an icon for its kind (♪ sound, ▶ YouTube, 📄 score, ¶ note) and its label (or
-the file's name when it has none). **✎** opens a small box with what it points
-at and its label: change either and **save** (a new path keeps its place and
-its mix). The last line, **+ add**, opens the same box empty; with nothing
-attached it is the only thing there. What you type in the first box decides
-the kind — four of them:
+On each exercise's card in the catalogue is a framed list of the sound files
+that exercise is practised from, one line each: **✎** to edit it, **×** to
+remove it, a ♪ and its label (or the file's name when it has none). **✎** opens
+a small box with its path and its label: change either and **save** (a new path
+keeps its place and its mix). The last line, **+ add**, opens the same box
+empty; with nothing attached it is the only thing there.
 
-- **audio or video**, by path (anything starting with `/` or `~`). It is played on the card while you practise. A
-  video is there for its sound; nothing shows a picture.
-- **a YouTube URL** (anything starting with `http`), shown as the embedded player with the plain link under it.
-  This is the one thing in the app that needs the network — downloading is
-  another program's job. A tune you want offline is downloaded with that and
-  attached as a file, with the URL kept beside it so you know where it came
-  from.
-- **a score** — a path ending in `.pdf` or `.mscz` — as a link. Nothing is checked but the path: the file is opened where it lies.
-- **text**: anything else — a fingering, a chord chart, a reminder about the bridge.
+Only **sound files** can be attached, by path (anything starting with `/` or
+`~`). A video, a score (`.pdf`, `.mscz`), a web link or a sentence is refused
+with a message in the box. Videos, YouTube links, scores and notes could be
+attached once; the upgrade that took them out deleted any that were stored, and
+left the files themselves where they were. Run `make db-dump` before upgrading
+if you want a copy of them (see [Keeping a copy](#keeping-a-copy)).
 
 Files are **referenced where they are and never copied**, so a path has to be
 absolute and has to point inside the folders the app is allowed to read —
@@ -279,8 +273,8 @@ the time, and **loop** (your stretch, or the whole file) sit underneath, then:
   time you pick one the app renders it, which takes a few seconds; the result is
   kept and reused. Playing resumes where it was.
 
-Video files play as sound only. If the file has moved since it was attached, the
-player says which path it could not find.
+If the file has moved since it was attached, the player says which path it could
+not find.
 
 **up**, **down** and **remove** order the list and take things off it. Removing
 an attachment never touches the file on disk.

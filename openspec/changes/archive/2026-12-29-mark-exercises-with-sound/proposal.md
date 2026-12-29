@@ -18,8 +18,8 @@ the two lists side by side.
   - the finder on the today page,
   - the lines of the day log, today's and those of earlier days, when the line's exercise
     has a sound file now.
-- An exercise with no sound file has no mark. A video, score, YouTube link or note does not
-  count: only a sound file makes a studio.
+- An exercise with no sound file has no mark. (Sound files are now the only attachment, since #91; when this was proposed, a video, score, YouTube link or note did not
+  count: only a sound file makes a studio.)
 - With more than one track set, the mark goes to the first, the same one the card's
   **open in the studio** link opens.
 

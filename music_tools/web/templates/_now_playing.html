@@ -14,13 +14,13 @@
   {% with exercise = running_exercise %}
   {% include "_now_exercise.html" %}
   {% endwith %}
-  {% for card in running_media if card.kind == "file" and card.group %}
+  {% for card in running_media if card.group %}
   <p><a class="studio" href="/studio/{{ card.group.id }}">studio</a></p>
   {% endfor %}
   {% with exercise = running_exercise, cards = running_media, list_id = "now-media-list" %}
   {% include "_media_list.html" %}
   <button type="button" class="add" data-opens="media-add-now"
-          title="attach a sound file, a video, a score, a YouTube link or a note">+ add</button>
+          title="attach a sound file">+ add</button>
   <dialog id="media-add-now" class="media-dialog">
     {% include "_media_attach.html" %}
   </dialog>
