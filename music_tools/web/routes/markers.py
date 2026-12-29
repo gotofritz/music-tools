@@ -16,6 +16,7 @@ from fastapi.responses import HTMLResponse
 from music_tools.db import repository as repo
 from music_tools.domain import markers
 from music_tools.domain.marker_names import parse_time
+from music_tools.web import views
 from music_tools.web.deps import get_conn, get_now, render
 
 router = APIRouter()
@@ -140,11 +141,7 @@ def _group(conn: sqlite3.Connection, group_id: int) -> None:
 
 def _list(conn: sqlite3.Connection, group_id: int) -> HTMLResponse:
     return HTMLResponse(
-        render(
-            "_markers_list.html",
-            group_id=group_id,
-            markers=markers.for_group(conn, group_id=group_id),
-        )
+        render("_markers_list.html", **views.markers_list(conn, group_id=group_id))
     )
 
 

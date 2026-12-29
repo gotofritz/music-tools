@@ -199,7 +199,7 @@
   document.addEventListener("dblclick", function (event) {
     var box = event.target.closest && event.target.closest(".marker-row input");
     if (!box) {
-      var row = event.target.closest && event.target.closest(".marker-row");
+      var row = event.target.closest && event.target.closest(".marker-row, .marker-end");
       if (row && row.dataset.atMs !== "") {
         document.dispatchEvent(new CustomEvent("marker-seek", { detail: { at: parseInt(row.dataset.atMs, 10) / 1000 } }));
       }

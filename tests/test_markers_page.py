@@ -1,5 +1,7 @@
 """Markers in the studio: the tools, the list, and the writes behind them."""
 
+import re
+
 import pytest
 
 from music_tools.db import repository as repo
@@ -27,7 +29,8 @@ def listed(conn, group) -> list[tuple[str, str, int]]:
 
 
 def row(page: str, marker_id: int) -> str:
-    return section(page, f'data-id="{marker_id}"', "</tr>")
+    listing = page[page.index('id="markers-list"') :]
+    return section(listing, f'data-id="{marker_id}"', "</tr>")
 
 
 # The page
@@ -400,3 +403,25 @@ def test_phrases_are_laid_only_when_asked_for(client, conn, stems):
 
     assert without == 0
     assert [kind for _, kind, _ in listed(conn, stems)].count("phrase") == 2
+
+
+# @openspec studio#start-and-end-listed
+def test_the_list_starts_with_start_and_ends_with_end(client, conn, stems):
+    add(conn, stems, "bar", 500)
+
+    page = client.get(f"/studio/{stems}").text
+    listing = section(page, 'id="markers-list"', "</table>")
+
+    rows = re.findall(r'<tr class="([^"]*)"[^>]*data-at-ms="(\d+)"', listing)
+    assert rows[0] == ("marker-end", "0") and rows[-1] == ("marker-end", "4000")
+    assert "START" in listing and "END" in listing
+    assert (
+        listing.index("START")
+        < listing.index('data-kind="bar"')
+        < listing.index(">END<")
+    )
+
+    answer = client.post(
+        f"/studio/{stems}/markers", data={"kind": "beat", "at_ms": "900"}, headers=HTMX
+    )
+    assert answer.text.count('class="marker-end"') == 2

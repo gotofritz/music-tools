@@ -4,14 +4,24 @@
    the playhead there. The rows' data attributes are what the canvas draws
    (mixer.js), and what markers.js selects, nudges and deletes. A marker placed
    or tapped is shown at once from the template, marked as not saved yet, until
-   this comes back with it. Every marker write answers with this. `group_id`,
-   `markers`. #}
+   this comes back with it. START and END open and close the list: points,
+   not markers, so not selected, edited or drawn, but a double-click on them
+   moves the playhead too. Every marker write answers with this. `group_id`,
+   `markers`, `end_ms` (None without a readable track). #}
 <div id="markers-list" class="markers-list" data-group="{{ group_id }}"{% if oob %} hx-swap-oob="true"{% endif %}
      data-add-url="/studio/{{ group_id }}/markers"
      data-nudge-url="/studio/{{ group_id }}/markers/nudge"
      data-delete-url="/studio/{{ group_id }}/markers/delete">
   <table>
     <tbody>
+    {% macro end(name, at_ms) %}
+    <tr class="marker-end" data-at-ms="{{ at_ms }}" title="the {{ name | lower }} of the tune">
+      <td class="name">{{ name }}</td>
+      <td class="time">{{ time_text(at_ms) }}</td>
+      <td class="muted kind" title="double-click to move the playhead here"></td>
+    </tr>
+    {% endmacro %}
+    {{ end("START", 0) }}
     {% for named in markers %}
     {% set marker = named.marker %}
     <tr class="marker-row marker-{{ marker.kind }}" data-id="{{ marker.id }}"{% if marker.laid %} data-laid="true"{% endif %}
@@ -27,6 +37,7 @@
       <td class="muted kind" title="double-click to move the playhead here">{{ marker.kind }}</td>
     </tr>
     {% endfor %}
+    {% if end_ms is not none %}{{ end("END", end_ms) }}{% endif %}
     </tbody>
   </table>
   <p class="muted empty"{% if markers %} hidden{% endif %}>No markers yet: pick a tool and click the waveform, or tap along while it plays.</p>

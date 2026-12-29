@@ -14,7 +14,8 @@ from fastapi import APIRouter, Depends, Form, HTTPException
 from fastapi.responses import HTMLResponse
 
 from music_tools.db import repository as repo
-from music_tools.domain import loops, markers
+from music_tools.domain import loops
+from music_tools.web import views
 from music_tools.web.deps import get_conn, get_now, render
 
 router = APIRouter()
@@ -66,8 +67,7 @@ def add_span(
         + render(
             "_markers_list.html",
             oob=True,
-            group_id=group_id,
-            markers=markers.for_group(conn, group_id=group_id),
+            **views.markers_list(conn, group_id=group_id),
         )
     )
 

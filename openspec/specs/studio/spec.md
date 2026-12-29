@@ -87,11 +87,15 @@ A double-click on a marker's row, outside its boxes, SHALL move the playhead to 
 - **THEN** the playhead moves to the marker's time, and playing carries on if it was playing
 
 ### Requirement: Markers list
-The markers list SHALL show each marker's shown name and its time in seconds to the millisecond, both editable in place, the time in a number box stepped 10 ms by its arrows. A time SHALL be accepted as seconds or as `m:ss.mmm`. Selected markers SHALL be nudged together by the left and right keys, 10 ms at a time or 100 ms with shift, and deleted together by Delete or Backspace, each as one undo step. A refused edit SHALL say why and change nothing.
+The markers list SHALL start with START at 0 and end with END at the tune's length, neither editable, and SHALL show each marker's shown name and its time in seconds to the millisecond, both editable in place, the time in a number box stepped 10 ms by its arrows. A time SHALL be accepted as seconds or as `m:ss.mmm`. Selected markers SHALL be nudged together by the left and right keys, 10 ms at a time or 100 ms with shift, and deleted together by Delete or Backspace, each as one undo step. A refused edit SHALL say why and change nothing.
 
 #### Scenario: Listed
 - **WHEN** a set has a bar at 62.35 s
 - **THEN** the list shows it as M1 at 62.350
+
+#### Scenario: Start and end listed
+- **WHEN** the list of a four second set is shown
+- **THEN** its first row is START at 0.000 and its last END at 4.000
 
 #### Scenario: Renamed in place
 - **WHEN** the name box of P2 is changed to chorus
