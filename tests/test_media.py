@@ -229,7 +229,7 @@ def test_attachments_come_back_in_the_order_they_were_added(db, le_freak, audio_
 
     cards = media.exercise_media(db, exercise_id=le_freak.id)
 
-    assert [Path(card.sources[0].path).name for card in cards] == [
+    assert [media.called(card.sources[0]) for card in cards] == [
         "loop.wav",
         "click.wav",
         "drums.wav",
@@ -306,7 +306,7 @@ def test_a_card_can_be_moved_up_and_down_the_exercise(db, le_freak, audio_file):
     media.move(db, now=NOW, source_id=first.id, direction="down")
 
     labels = [
-        Path(card.sources[0].path).name
+        media.called(card.sources[0])
         for card in media.exercise_media(db, exercise_id=le_freak.id)
     ]
     assert labels == ["click.wav", "loop.wav"]
@@ -314,7 +314,7 @@ def test_a_card_can_be_moved_up_and_down_the_exercise(db, le_freak, audio_file):
     media.move(db, now=NOW, source_id=first.id, direction="up")
 
     labels = [
-        Path(card.sources[0].path).name
+        media.called(card.sources[0])
         for card in media.exercise_media(db, exercise_id=le_freak.id)
     ]
     assert labels == ["loop.wav", "click.wav"]

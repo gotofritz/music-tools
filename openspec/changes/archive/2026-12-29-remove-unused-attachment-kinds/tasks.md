@@ -21,7 +21,7 @@
 
 ## 5. Check
 
-- [ ] 5.1 Run `make qa` (tests, 95% coverage, `make scenarios`, ruff, ty) and verify it passes
+- [x] 5.1 Run `make qa` (tests, 95% coverage, `make scenarios`, ruff, ty) and verify it passes
 
 ## Workflow follow-up
 

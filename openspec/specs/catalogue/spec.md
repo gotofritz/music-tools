@@ -113,15 +113,15 @@ An exercise SHALL be moved to another live module by dragging it onto that modul
 - **THEN** nothing moves and the page says why
 
 ### Requirement: Media on the card
-An exercise card SHALL list the exercise's media, a set with its tracks, each with remove, and a box that adds one, worked out by kind as anywhere else. It SHALL not play them. When the exercise has a track set, the card SHALL link to its studio.
+An exercise card SHALL list the exercise's media, a set with its tracks, each with remove, and a box that adds a sound file. It SHALL not play them. When the exercise has a track set, the card SHALL link to its studio.
 
 #### Scenario: Listed
 - **WHEN** an exercise has attachments
 - **THEN** each is on the card, a set with its tracks
 
 #### Scenario: Added
-- **WHEN** a path, link or note is given in the box
-- **THEN** it is attached as the kind it is, and the list is redrawn
+- **WHEN** a path to a sound file is given in the box
+- **THEN** it is attached, and the list is redrawn
 
 #### Scenario: Removed
 - **WHEN** remove is pressed on an attachment

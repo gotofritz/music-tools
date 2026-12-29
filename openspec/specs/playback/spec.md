@@ -14,15 +14,15 @@ The waveform SHALL be drawn from the lowest and highest sample in each of a requ
 - **THEN** there is a lowest and a highest value for every slice, and the length of the file
 
 #### Scenario: Video
-- **WHEN** the file is a video
-- **THEN** its sound has peaks
+- **WHEN** the peaks of a video are asked for
+- **THEN** it is refused, as only sound files are attached
 
 #### Scenario: Too many slices
 - **WHEN** more slices are asked for than could be drawn, or none
 - **THEN** it is refused
 
 ### Requirement: Sound at a speed and a pitch
-A file SHALL be served at 50% to 100% speed with its pitch kept, up to 12 semitones up or down with its length kept, and in mono for a set. Anything else SHALL be refused. At full speed with no shift it SHALL be the file itself, and for a video its sound.
+A file SHALL be served at 50% to 100% speed with its pitch kept, up to 12 semitones up or down with its length kept, and in mono for a set. Anything else SHALL be refused. At full speed with no shift it SHALL be the file itself.
 
 #### Scenario: Unchanged
 - **WHEN** a file is asked for at full speed and pitch
@@ -41,8 +41,8 @@ A file SHALL be served at 50% to 100% speed with its pitch kept, up to 12 semito
 - **THEN** it is refused
 
 #### Scenario: Video
-- **WHEN** the file is a video
-- **THEN** its sound is served
+- **WHEN** a video is asked for
+- **THEN** it is refused, as only sound files are attached
 
 #### Scenario: Track of a set
 - **WHEN** a track is asked for in mono
