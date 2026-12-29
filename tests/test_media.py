@@ -836,3 +836,38 @@ def test_attach_a_link_or_a_text_into_a_set_is_refused(db, le_freak, audio_file)
                 group_id=first.group_id,
                 now=NOW,
             )
+
+
+# --- which exercises have a studio ------------------------------------------
+
+
+def test_studio_groups_maps_an_exercise_to_its_first_track_set(
+    db, songs, le_freak, audio_file, roots
+):
+    first = media.attach(
+        db, exercise_id=le_freak.id, kind="file", path=str(audio_file("a.wav")), now=NOW
+    )
+    media.attach(
+        db, exercise_id=le_freak.id, kind="file", path=str(audio_file("b.wav")), now=NOW
+    )
+    repo.create_exercise(db, module_id=songs.id, name="good times")  # nothing attached
+
+    assert repo.studio_groups(db) == {le_freak.id: first.group_id}
+
+
+def test_studio_groups_follows_the_order_the_card_shows(db, le_freak, audio_file):
+    first = media.attach(
+        db, exercise_id=le_freak.id, kind="file", path=str(audio_file("a.wav")), now=NOW
+    )
+    second = media.attach(
+        db, exercise_id=le_freak.id, kind="file", path=str(audio_file("b.wav")), now=NOW
+    )
+    media.move(db, source_id=second.id, direction="up", now=NOW)
+
+    cards = media.exercise_media(db, exercise_id=le_freak.id)
+    assert cards[0].group is not None and cards[0].group.id == second.group_id
+    assert repo.studio_groups(db) == {le_freak.id: second.group_id}
+    assert repo.studio_groups(db, exercise_id=le_freak.id) == {
+        le_freak.id: second.group_id
+    }
+    assert first.group_id != second.group_id

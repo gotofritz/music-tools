@@ -4,11 +4,10 @@
    is a plain form: save posts it. drill_editor.js checks it as it is typed. #}
 <section id="studio-editor" class="studio-editor">
   {% if script %}
-  <h2>{{ script.name }}</h2>
+  {% include "_drill_heading.html" %}
   <div class="drill-editor" data-check-url="/drills/{{ script.id }}/check"
        data-save-url="/drills/{{ script.id }}" data-audio-url="/drills/{{ script.id }}/audio">
     <form class="drill-form" action="/drills/{{ script.id }}" method="post">
-      <label>name <input type="text" name="name" value="{{ script.name }}" required></label>
       <textarea name="source" rows="14" cols="72" spellcheck="false" autocomplete="off"
                 aria-label="drill script"
                 placeholder="[BAR2:BAR6] * 8">{{ script.source }}</textarea>

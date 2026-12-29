@@ -15,6 +15,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import (
     FileResponse,
+    HTMLResponse,
     JSONResponse,
     RedirectResponse,
     Response,
@@ -25,7 +26,8 @@ from music_tools.domain import drills
 from music_tools.domain import render as renders
 from music_tools.domain.loopscript import ScriptError
 from music_tools.domain.models import Drill, MediaGroup
-from music_tools.web.deps import get_conn, get_now, is_htmx
+from music_tools.web import views
+from music_tools.web.deps import get_conn, get_now, is_htmx, render
 
 router = APIRouter()
 
@@ -80,6 +82,28 @@ def save_drill(
     if is_htmx(request):
         return Response(status_code=204)
     return RedirectResponse(_studio(drill), status_code=303)
+
+
+@router.post("/drills/{drill_id}/name")
+def rename_drill(
+    request: Request,
+    drill_id: int,
+    name: str = Form(""),
+    conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
+) -> Response:
+    """From the editor's heading: the heading, and the list and render link oob."""
+    drill = _drill(conn, drill_id)
+    with _reporting():
+        drills.save(conn, drill_id=drill_id, name=name, now=now)
+    if not is_htmx(request):
+        return RedirectResponse(_studio(drill), status_code=303)
+    context = views.studio_context(conn, group_id=drill.group_id, drill_id=drill_id)
+    return HTMLResponse(
+        render("_drill_heading.html", **context)
+        + render("_drill_list.html", oob=True, **context)
+        + render("_drill_render.html", oob=True, **context)
+    )
 
 
 @router.post("/drills/{drill_id}/check")

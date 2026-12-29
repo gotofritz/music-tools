@@ -1,0 +1,14 @@
+{# The set's drills, in the studio's drills panel. A rename redraws it out of band. #}
+<div id="drill-list"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% if drills %}
+  <ul class="drill-list">
+    {% for each in drills %}
+    <li><a href="/studio/{{ group.id }}?drill={{ each.id }}"
+      hx-get="/studio/{{ group.id }}?drill={{ each.id }}" hx-target="#studio-editor"
+      hx-swap="outerHTML" hx-push-url="true">{{ each.name }}</a></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">No drills for this one yet.</p>
+  {% endif %}
+</div>

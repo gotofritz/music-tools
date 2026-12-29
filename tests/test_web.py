@@ -2949,3 +2949,87 @@ def test_the_add_box_asks_for_a_sound_file_only(client, conn, le_freak, loop_wav
         assert "sound file" in page
         for retired in ("YouTube", "a score", "a video", "a note", "📄", "¶", "▶"):
             assert retired not in page
+
+
+# --- sound files in the log ------------------------------------------------------
+
+
+def studio_mark(group_id: int | None) -> str:
+    return f'class="studio-mark" href="/studio/{group_id}"'
+
+
+def log_line(conn, *, day: date, exercise_id: int | None, description: str) -> int:
+    record = repo.get_day(conn, day) or repo.create_day(conn, day=day)
+    entry = repo.create_entry(
+        conn,
+        day_id=record.id,
+        started_at=datetime.combine(day, time(20)),
+        exercise_id=exercise_id,
+    )
+    repo.close_entry(
+        conn,
+        entry.id,
+        ended_at=datetime.combine(day, time(20, 15)),
+        description=description,
+        log_group="REPERTOIRE",
+    )
+    return entry.id
+
+
+def row_html(html: str, entry_id: int) -> str:
+    start = html.index(f'<tr id="entry-{entry_id}"')
+    return html[start : html.index("</tr>", start)]
+
+
+# @openspec today-page#in-the-log
+def test_a_log_line_of_an_exercise_with_a_sound_file_links_to_its_studio(
+    client, conn, le_freak, loop_wav
+):
+    source = media.attach(
+        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
+    )
+    today = log_line(conn, day=TODAY, exercise_id=le_freak.id, description="le freak")
+    earlier = log_line(
+        conn, day=date(2026, 6, 1), exercise_id=le_freak.id, description="le freak"
+    )
+
+    page = client.get("/").text
+    day_page = client.get("/days/2026-06-01").text
+    redrawn = client.patch(
+        f"/entries/{earlier}", data={"speed": "70%"}, headers=hx()
+    ).text
+
+    assert studio_mark(source.group_id) in row_html(page, today)
+    assert studio_mark(source.group_id) in row_html(page, earlier)
+    assert studio_mark(source.group_id) in row_html(day_page, earlier)
+    assert studio_mark(source.group_id) in row_html(redrawn, earlier)
+
+
+# @openspec today-page#attached-later
+def test_a_log_line_gets_the_mark_when_a_sound_file_is_attached_later(
+    client, conn, le_freak, loop_wav
+):
+    entry = log_line(conn, day=TODAY, exercise_id=le_freak.id, description="le freak")
+    assert "studio-mark" not in row_html(client.get("/").text, entry)
+
+    source = media.attach(
+        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
+    )
+
+    assert studio_mark(source.group_id) in row_html(client.get("/").text, entry)
+
+
+# @openspec today-page#no-exercise
+def test_a_log_line_with_no_exercise_or_no_sound_file_has_no_mark(
+    client, conn, le_freak, espresso, loop_wav
+):
+    media.attach(
+        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
+    )
+    adhoc = log_line(conn, day=TODAY, exercise_id=None, description="noodling")
+    plain = log_line(conn, day=TODAY, exercise_id=espresso.id, description="espresso")
+
+    page = client.get("/").text
+
+    assert "studio-mark" not in row_html(page, adhoc)
+    assert "studio-mark" not in row_html(page, plain)

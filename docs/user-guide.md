@@ -77,7 +77,9 @@ than closed at a time nobody chose.
   The list under them stays empty until the box has at least three letters,
   or a module is chosen, or both. Three letters search every module; a module
   lists its exercises, overdue first; both together list that module's
-  matches. Click an exercise and it starts: the clock starts then.
+  matches. Click an exercise and it starts: the clock starts then. A **♪**
+  beside a name means the exercise has a sound file: click the ♪, not the
+  name, to go to its studio without starting anything.
 - **Under the finder is what you are practising right now**: what it is, how
   long you have been on it, its name, speed, target BPM and notes — editable
   where they are — and the list of its media (names, order, remove, mix, add
@@ -92,7 +94,8 @@ than closed at a time nobody chose.
   or a discard, what you had typed and chosen is still there.
 - **Log** is today, line by line, with the entry that is running now counting
   up. **Totals** underneath is the subtotal per log group and the total for the
-  day.
+  day. A line whose exercise has a sound file has a **♪** after its name,
+  on earlier days too, which goes to the studio.
 - **Earlier** is the twenty days before it, newest first. Each is a date and total with a row of equal cells under it, one per log group — empty ones too, so
   the row lines up from day to day. A coloured bar under each cell is its time on one scale shared by every day on the
   page — 60 minutes is three times as long as 20, on any row — and a group keeps its colour. Click the heading to open the day;
@@ -158,7 +161,8 @@ address, so a reload, the back button or a bookmark opens the same columns.
   exercise of that name refuses it.
 - **Media** are listed on the card with **+ add**, **✎** and **×** (see
   below). The card does not play them: when the exercise has a sound file,
-  **open in the studio** goes to its page.
+  **open in the studio** goes to its page. In the second column, such an
+  exercise has a **♪** at the end of its row, which goes there too.
 - **archive**, on either card, takes it out of every queue after asking first.
   Archiving a module takes its exercises with it. Nothing is lost: the day log
   keeps every block, and the **▽** at the top of a column shows what is
@@ -238,9 +242,13 @@ with a message rather than quietly read.
 
 Every sound file is in a track set, and every set has a **studio**: open it
 from the exercise's card in the catalogue, or from the **studio** link on
-today's running card. From the top it has the player, the rendered drill, and
-then three lists on the left (markers, loops and drills) with the script
-editor on the right. Markers and loops are coming; for now their lists say so.
+today's running card, or from the **♪** beside its name in the finder, the
+catalogue and the day log. The page is as wide as the window. From the top it
+has the player, the rendered drill, and then two columns: on the left the
+**drills**, with the markers and loops lists side by side under them, and on
+the right the script editor. Click **drills** to fold the list away, and again
+to bring it back; it is open each time the page loads. Markers and loops are
+coming; for now their lists say so.
 
 Two keys work anywhere on the page except while you type in a box:
 **space** plays and pauses, and **Enter** goes back to the start.
@@ -300,7 +308,9 @@ Without JavaScript a set is a stack of separate players, not in sync.
 ## Drills, written as scripts
 
 A set's drills are listed in its studio. Click one and its script opens in the
-editor beside the list, without leaving the page. A drill is a few lines saying what
+editor beside the list, without leaving the page. Its name is the editor's
+heading: click it to rename the drill, and the list follows; the script you are
+writing is left alone. A drill is a few lines saying what
 to play and how, written against the tune's bars and tracks, and the page
 checks it as you type. To start one, open **new drill** under the list and give it a name and the Transcribe!
 marker export for the tune (an absolute path, like an attachment's). Then:
