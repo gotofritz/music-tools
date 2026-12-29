@@ -18,7 +18,7 @@ Tests first in each. Nothing starts before the proposal is accepted.
 ## 3. The studio's layout
 
 - [ ] 3.1 The studio is full width, and the other pages keep their reading width
-- [ ] 3.2 Drills across the top in a `<details open>`, then markers, loops and the editor in one row (`studio#layout`, `studio#drills-hidden`)
+- [ ] 3.2 Left column: drills in a `<details open>`, markers and loops side by side under it; the editor on the right (`studio#layout`, `studio#drills-hidden`)
 - [ ] 3.3 Rounded corners on fieldsets
 - [ ] 3.4 Check by hand at a wide and a narrow window: the toggle hides and shows the drills, the editor still fits
 

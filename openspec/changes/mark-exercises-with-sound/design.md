@@ -47,9 +47,11 @@ studio (colours, type, the player's own look).
 - **The drills toggle is a `<details open>`**, its `<summary>` the list's heading. No JavaScript
   and no stored state: the list is open each time the page loads. Remembering it would need
   `localStorage` in `mixer.js`, and can come later if it is missed.
-- **The row under the drills is one grid**: `minmax(11rem, 15rem) minmax(11rem, 15rem) minmax(0, 1fr)`,
-  markers, loops, editor. Under about 60rem of window the markers and loops stack above the
-  editor rather than squeeze it.
+- **Two columns, and a grid inside the left one.** `.studio-work` stays a two-column grid,
+  `minmax(22rem, 30rem) minmax(0, 1fr)`: the left column, the editor. The left column is a grid
+  of two equal columns: drills spanning both, then markers and loops. Hiding the drills leaves
+  the markers and loops at the top of the column, beside the editor. Under about 60rem of window
+  the editor goes below the left column rather than being squeezed.
 - **Rounded fieldsets everywhere**: `fieldset { border-radius: 6px }`, once, so the running card
   and the switch dialog match the studio.
 

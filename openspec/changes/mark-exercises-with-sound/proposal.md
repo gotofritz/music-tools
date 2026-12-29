@@ -25,10 +25,9 @@ the two lists side by side.
 
 - The studio is laid out again, as a layout, not a design:
   - the page is as wide as the window;
-  - the drills list goes across the whole width above the markers, loops and editor, with a
-    toggle that hides it;
-  - the markers and loops lists sit side by side, a little narrower, and the script editor
-    narrows to make room;
+  - on the left, the drills list, with a toggle that hides it, and under it the markers and
+    loops lists side by side, a little narrower;
+  - on the right, the script editor, narrower to make room, as tall as the left column;
   - fieldsets keep their border, with rounded corners, on every page.
 
 Not in this change: a filter that lists only the exercises with sound files. If the mark is
@@ -45,7 +44,7 @@ None.
 - `catalogue`: the exercises column marks an exercise that has a sound file.
 - `today-page`: the finder and the log mark an exercise that has a sound file.
 - `studio`: the page is full width, with the drills list above the markers and loops, which
-  sit side by side.
+  sit side by side, and the editor to their right.
 
 ## Impact
 
