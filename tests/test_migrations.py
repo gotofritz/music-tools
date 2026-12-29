@@ -406,6 +406,7 @@ def test_migrate_012_keeps_the_drills_and_drops_their_marker_files(memory_db):
         "group_id": 1,
         "name": "verse",
         "source": "[BAR1:BAR2]",
+        "note": None,
         "created_at": "2026-12-29T19:00",
         "updated_at": "2026-12-29T19:00",
     }

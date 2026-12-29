@@ -57,10 +57,10 @@ A range MAY set levels for its pass: `bass=50` and `bass=-6dB` relative to the m
 - **THEN** its length passes in silence
 
 ### Requirement: Levels over part of a range
-An indented line under a range SHALL set one track's level over parts of it, as in `bass: [BAR2]=0`, or in every bar, as in `bass each bar: [B1:B2]=0`. Where two overlap the later SHALL win. The range SHALL keep its length and be one pass.
+An indented line under a range SHALL set one track's level over parts of it, as in `bass: [M2]=0`, or in every bar, as in `bass each bar: [B1:B2]=0`, where `B1` is each bar's own first beat. Where two overlap the later SHALL win. The range SHALL keep its length and be one pass.
 
 #### Scenario: One bar of the range
-- **WHEN** `bass: [BAR2]=0` is under `[BAR1:BAR2]`
+- **WHEN** `bass: [M2]=0` is under `[M1:M2]`
 - **THEN** the bass is out in bar 2 only
 
 #### Scenario: Every bar
@@ -79,11 +79,11 @@ An indented line under a range SHALL set one track's level over parts of it, as 
 `repeat n in 1..4:` SHALL count `n` through the values, up or down, and `{…}` SHALL work out whole numbers from variables with `+`, `-`, `*` and brackets, in a name or as a bound. Anything else in the braces SHALL be an error. An empty range in an indented line SHALL give no warning.
 
 #### Scenario: Counting
-- **WHEN** `[BAR{n}]` is under `repeat n in 1..3:`
+- **WHEN** `[M{n}]` is under `repeat n in 1..3:`
 - **THEN** bars 1, 2 and 3 play
 
 #### Scenario: Arithmetic
-- **WHEN** the script says `[BAR{2*n}:BAR{2*n + 1}]`
+- **WHEN** the script says `[M{2*n}:M{2*n + 1}]`
 - **THEN** the numbers are worked out for each value
 
 #### Scenario: Shrinking beat
@@ -122,7 +122,7 @@ Every mistake in a script SHALL be reported with its line, its column and what w
 
 #### Scenario: Unknown bar
 - **WHEN** the second line names a bar the score does not have
-- **THEN** the message is `line 2, column 2: no bar called BAR19; the score has BAR1–BAR8`
+- **THEN** the message is `line 2, column 2: no bar called M19; the set has M1–M8`
 
 #### Scenario: Unknown track
 - **WHEN** a line names a track that is not in the set
@@ -132,15 +132,19 @@ Every mistake in a script SHALL be reported with its line, its column and what w
 - **WHEN** a colon, a bracket, an indent, a count or a level is wrong or missing
 - **THEN** the message says where and what was expected
 
+#### Scenario: None of that kind
+- **WHEN** a script names `P1` and the set has no phrase marker
+- **THEN** the message says the set has no phrases
+
 ### Requirement: Ranges of bars, beats and names
-A range `[x:y]` SHALL run from the start of `x` to the end of `y`, and `[x]` be `x` alone. Each SHALL be a bar (`BAR2`), a beat (`BAR2.B3`), a marker's custom name in any case, quoted if it has spaces, or `START` or `END`, which are points. A range past the end of the score SHALL stop there.
+A range `[x:y]` SHALL run from the start of `x` to the end of `y`, `[x..y]` from the start of `x` to the start of `y`, and `[x]` be `x` alone. Each SHALL be any name the markers list gives a marker (`S2`, `P3`, `M7`, `B27`, `O4`, a custom name in any case, quoted if it has spaces), any of its aliases, `M7.B3` for a bar's beat, or `START` or `END`. A range past the end of the score SHALL stop there.
 
 #### Scenario: Bars
-- **WHEN** the script says `[BAR2:BAR6]`
+- **WHEN** the script says `[M2:M6]`
 - **THEN** it plays from the start of bar 2 to the end of bar 6
 
 #### Scenario: Beats
-- **WHEN** the script says `[BAR2.B2:BAR2.B3]`
+- **WHEN** the script says `[M2.B2:M2.B3]`
 - **THEN** it plays those two beats
 
 #### Scenario: Labels
@@ -148,7 +152,7 @@ A range `[x:y]` SHALL run from the start of `x` to the end of `y`, and `[x]` be 
 - **THEN** it plays that bar or beat
 
 #### Scenario: Intro
-- **WHEN** the script says `[START:BAR1]` and bar 1 starts two seconds in
+- **WHEN** the script says `[START:M1]` and bar 1 starts two seconds in
 - **THEN** it plays from 0 to the end of bar 1
 
 #### Scenario: Past the end
@@ -156,5 +160,25 @@ A range `[x:y]` SHALL run from the start of `x` to the end of `y`, and `[x]` be 
 - **THEN** it stops at the end of the score
 
 #### Scenario: Ends before it starts
-- **WHEN** the script says `[BAR6:BAR2]`
+- **WHEN** the script says `[M6:M2]`
 - **THEN** it plays nothing and there is a warning with its line
+
+#### Scenario: Up to the start
+- **WHEN** the script says `[M2..M6]`
+- **THEN** it plays bars 2 to 5, and stops where bar 6 starts
+
+#### Scenario: Any alias
+- **WHEN** the second bar is a phrase, P1, and the script says `[P1]`, `[M2]` or `[B5]`
+- **THEN** `[P1]` plays the phrase up to the next phrase or section, `[M2]` that bar, and `[B5]` its first beat
+
+#### Scenario: Global beats
+- **WHEN** the script says `[B9:B12]` outside an each-bar lane
+- **THEN** it plays the ninth to the twelfth beat of the tune, counted across bars
+
+#### Scenario: Off beats
+- **WHEN** the script says `[O1:O2]`
+- **THEN** it plays from the first off beat to the second, and `[O1]` alone is an error that asks for an end
+
+#### Scenario: Old bar names
+- **WHEN** the script says `[BAR7]` or `[BAR7.B3]`
+- **THEN** it is an error that says to write `M7` or `M7.B3`

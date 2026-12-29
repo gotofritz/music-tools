@@ -118,6 +118,8 @@ class Drill(BaseModel):
     group_id: int
     name: str
     source: str = ""
+    #: What changed in the set's markers since the script was last saved.
+    note: str | None = None
     created_at: datetime
     updated_at: datetime
 

@@ -27,7 +27,8 @@
     <li role="option" class="drill-option" data-id="{{ each.id }}"
         aria-selected="{{ 'true' if script and script.id == each.id else 'false' }}"
         title="double-click to rename">
-      <a href="/studio/{{ group.id }}?drill={{ each.id }}">{{ each.name }}</a>
+      <a href="/studio/{{ group.id }}?drill={{ each.id }}">{{ each.name }}
+        {%- if each.note %} <span class="drill-noted" title="its markers changed since it was saved: check it">●</span>{% endif %}</a>
       <input type="text" class="drill-rename" name="name" value="{{ each.name }}" size="20"
              aria-label="rename {{ each.name }}" required hidden
              hx-post="/drills/{{ each.id }}/name" hx-trigger="change" hx-include="#drill-open"

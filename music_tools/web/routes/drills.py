@@ -126,6 +126,22 @@ def rename_drill(
     )
 
 
+@router.post("/drills/{drill_id}/note/dismiss")
+def dismiss_note(
+    request: Request,
+    drill_id: int,
+    conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
+) -> Response:
+    """The note goes; the pulldown comes back oob, without the drill's mark."""
+    drill = _drill(conn, drill_id)
+    drills.dismiss_note(conn, drill_id=drill_id, now=now)
+    if not is_htmx(request):
+        return RedirectResponse(_studio(drill), status_code=303)
+    context = views.studio_context(conn, group_id=drill.group_id, drill_id=drill_id)
+    return HTMLResponse(render("_drill_list.html", oob=True, **context))
+
+
 @router.post("/drills/{drill_id}/check")
 def check_drill(
     drill_id: int,

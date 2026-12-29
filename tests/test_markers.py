@@ -6,7 +6,7 @@ import pytest
 
 from music_tools.db import repository as repo
 from music_tools.domain import markers, undo
-from music_tools.domain.marker_names import names
+from music_tools.domain.marker_names import changes, names
 from music_tools.domain.models import Marker
 from tests.conftest import journaled_rows
 
@@ -544,3 +544,55 @@ def test_one_marker_nudged_or_deleted_is_named(db, group):
     assert undo.newest(db, now=NOW).undo == "nudge M1"
     markers.delete_many(db, group_id=group, marker_ids=[bar.id], now=NOW)
     assert undo.newest(db, now=NOW).undo == "delete M1"
+
+
+# What a change to the markers means for a script
+
+
+def changed(before: list[Marker], after: list[Marker]) -> list[str]:
+    return changes(names(before), names(after))
+
+
+def test_changes_a_bar_added_before_others_renumbers_them():
+    bars = [marker("bar", at) for at in (0, 1000, 2000)]
+
+    assert changed(bars, [*bars, marker("bar", 500)]) == ["a new bar before M2"]
+
+
+def test_changes_a_bar_added_at_the_end_changes_nothing():
+    bars = [marker("bar", at) for at in (0, 1000)]
+
+    assert changed(bars, [*bars, marker("bar", 2000)]) == []
+
+
+def test_changes_a_deleted_marker_is_named():
+    bars = [marker("bar", at) for at in (0, 1000, 2000)]
+
+    assert changed(bars, [bars[0], bars[2]]) == ["M2 was deleted"]
+
+
+def test_changes_a_rename_and_a_retype_are_named():
+    bars = [marker("bar", at) for at in (0, 1000)]
+    renamed = [bars[0], marker("bar", 1000, name="chorus")]
+    retyped = [bars[0], marker("phrase", 1000)]
+
+    assert changed(bars, renamed) == ["M2 is now called chorus"]
+    assert changed(renamed, bars) == ["chorus is now M2"]
+    assert changed(bars, retyped) == ["M2 is now a phrase"]
+
+
+def test_changes_a_move_past_another_renumbers_both():
+    before = [marker("bar", 0), marker("bar", 1000), marker("bar", 2000)]
+    moved = Marker(id=1000, group_id=1, kind="bar", at_ms=2500)
+
+    assert changed(before, [before[0], moved, before[2]]) == [
+        "M2 is now M3",
+        "M3 is now M2",
+    ]
+
+
+def test_changes_a_move_that_keeps_the_order_changes_nothing():
+    before = [marker("bar", 0), marker("bar", 1000)]
+    moved = Marker(id=1000, group_id=1, kind="bar", at_ms=1500)
+
+    assert changed(before, [before[0], moved]) == []

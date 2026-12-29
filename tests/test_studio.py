@@ -338,7 +338,7 @@ def test_with_nothing_selected_delete_is_disabled(client, stems, drill):
 
 # @openspec studio#one-selected
 def test_one_drill_selected_redraws_the_editor_alone(client, conn, stems, drill):
-    drills.save(conn, drill_id=drill.id, source="[BAR1] * 2", now=LATER)
+    drills.save(conn, drill_id=drill.id, source="[M1] * 2", now=LATER)
 
     fragment = client.get(
         f"/studio/{stems}?drill={drill.id}",
@@ -347,7 +347,7 @@ def test_one_drill_selected_redraws_the_editor_alone(client, conn, stems, drill)
 
     assert "<html" not in fragment
     assert fragment.count('id="studio-editor"') == 1
-    assert "[BAR1] * 2</textarea>" in fragment
+    assert "[M1] * 2</textarea>" in fragment
     assert 'id="drill-menu"' not in fragment  # the pulldown keeps its state
     # the render slot follows the drill, out of band
     oob = '<section id="drill-render" class="drill-render" hx-swap-oob="true">'

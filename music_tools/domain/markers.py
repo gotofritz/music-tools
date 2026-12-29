@@ -9,11 +9,13 @@ Either way the caller gets the marker that is there. Names are worked out in
 
 import re
 import sqlite3
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import datetime
 
 from music_tools.db import repository as repo
-from music_tools.domain import undo
-from music_tools.domain.marker_names import KINDS, Named, names, rank
+from music_tools.domain import drills, undo
+from music_tools.domain.marker_names import KINDS, Named, changes, names, rank
 from music_tools.domain.models import Marker
 
 #: How close two moments may be and still be one, in milliseconds.
@@ -47,7 +49,10 @@ def add(
     there = _on_moment(conn, group_id=group_id, at_ms=at_ms)
     if there is not None and rank(there.kind) >= rank(kind):
         return there  # no step, so nothing to redo is lost
-    with undo.step(conn, label="", now=now) as step:
+    with (
+        undo.step(conn, label="", now=now) as step,
+        noting(conn, group_id=group_id, now=now),
+    ):
         marker, step.label = _add(conn, group_id=group_id, kind=kind, at_ms=at_ms)
         return marker
 
@@ -65,7 +70,10 @@ def add_many(
         return [add(conn, group_id=group_id, kind=kind, at_ms=at_ms, now=now)]
     for kind, at_ms in taps:
         _check_tap(conn, group_id=group_id, kind=kind, at_ms=at_ms)
-    with undo.step(conn, label=f"tap {len(taps)} markers", now=now):
+    with (
+        undo.step(conn, label=f"tap {len(taps)} markers", now=now),
+        noting(conn, group_id=group_id, now=now),
+    ):
         return [
             _add(conn, group_id=group_id, kind=kind, at_ms=at_ms)[0]
             for kind, at_ms in taps
@@ -94,7 +102,10 @@ def nudge(
         if there is not None:
             raise BadMarker(f"{_shown(conn, there)} is in the way")
     label = f"nudge {_several(conn, moving)}"
-    with undo.step(conn, label=label, now=now):
+    with (
+        undo.step(conn, label=label, now=now),
+        noting(conn, group_id=group_id, now=now),
+    ):
         return [
             repo.update_marker(conn, marker.id, at_ms=marker.at_ms + by_ms)
             for marker in moving
@@ -105,7 +116,11 @@ def delete_many(
     conn: sqlite3.Connection, *, group_id: int, marker_ids: list[int], now: datetime
 ) -> None:
     gone = _of_group(conn, group_id=group_id, marker_ids=marker_ids)
-    with undo.step(conn, label=f"delete {_several(conn, gone)}", now=now):
+    label = f"delete {_several(conn, gone)}"
+    with (
+        undo.step(conn, label=label, now=now),
+        noting(conn, group_id=group_id, now=now),
+    ):
         for marker in gone:
             repo.delete_marker(conn, marker.id)
 
@@ -159,7 +174,10 @@ def move(
     there = _on_moment(conn, group_id=marker.group_id, at_ms=at_ms, but=marker.id)
     if there is not None:
         raise BadMarker(f"{_shown(conn, there)} is already there")
-    with undo.step(conn, label="", now=now) as step:
+    with (
+        undo.step(conn, label="", now=now) as step,
+        noting(conn, group_id=marker.group_id, now=now),
+    ):
         moved = repo.update_marker(conn, marker_id, at_ms=at_ms)
         step.label = f"move {_shown(conn, moved)}"
         return moved
@@ -176,7 +194,10 @@ def rename(
     if called is not None:
         _check_name(conn, marker, called)
     before = _shown(conn, marker)
-    with undo.step(conn, label="", now=now) as step:
+    with (
+        undo.step(conn, label="", now=now) as step,
+        noting(conn, group_id=marker.group_id, now=now),
+    ):
         renamed = repo.update_marker(conn, marker_id, name=called)
         step.label = f"rename {before} to {_shown(conn, renamed)}"
         return renamed
@@ -184,8 +205,24 @@ def rename(
 
 def delete(conn: sqlite3.Connection, *, marker_id: int, now: datetime) -> None:
     marker = _marker(conn, marker_id)
-    with undo.step(conn, label=f"delete {_shown(conn, marker)}", now=now):
+    label = f"delete {_shown(conn, marker)}"
+    with (
+        undo.step(conn, label=label, now=now),
+        noting(conn, group_id=marker.group_id, now=now),
+    ):
         repo.delete_marker(conn, marker_id)
+
+
+@contextmanager
+def noting(
+    conn: sqlite3.Connection, *, group_id: int, now: datetime
+) -> Generator[None]:
+    """Inside a step: tell the set's drills what the writes in here changed."""
+    before = for_group(conn, group_id=group_id)
+    yield
+    lines = changes(before, for_group(conn, group_id=group_id))
+    if lines:
+        drills.note_changes(conn, group_id=group_id, lines=lines, now=now)
 
 
 def _marker(conn: sqlite3.Connection, marker_id: int) -> Marker:

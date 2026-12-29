@@ -1310,3 +1310,14 @@ fieldset {
 .player-controls .speed output {
   min-width: 0;
 }
+
+/* The note on a drill whose set's markers changed since it was saved. */
+.drill-note {
+  border-left: 3px solid #c9a227;
+  background: #fbf6e3;
+  padding: 0.4rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+.drill-note p { margin: 0 0 0.25rem; }
+.drill-note ul { margin: 0 0 0.4rem; padding-left: 1.2rem; }
+.drill-noted { color: #c9a227; font-size: 0.75em; }

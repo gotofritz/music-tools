@@ -2,7 +2,7 @@
 
 Recursive descent, one function per construct, so every error can say
 exactly where it is and what was expected. Nothing here needs a score:
-whether BAR19 exists, or a track is called piano, is `compile`'s question.
+whether M19 exists, or a track is called piano, is `compile`'s question.
 
     script    := header* statement*
     header    := 'speed' NUMBER | 'pitch' NUMBER | 'tracks' NAME (',' NAME)*
@@ -12,7 +12,7 @@ whether BAR19 exists, or a track is called piano, is `compile`'s question.
     word      := '*' count | 'silent' | ('mute' | 'solo') NAME (',' NAME)*
                | NAME '=' level
     lane      := NAME ('each' 'bar')? ':' (range '=' level)+
-    range     := '[' address (':' address)? ']'
+    range     := '[' address ((':' | '..') address)? ']'
     address   := NAME | STRING     # a NAME may hold {…}: B{5-n}
     bound     := NUMBER | BRACE    # {5-w}: worked out from an outer loop
 """
@@ -43,12 +43,14 @@ class Range:
     start: Address
     end: Address | None  # None: [x], the same as [x:x]
     where: Where
+    to_start: bool = False  # [x..y]: up to where y starts
 
     @property
     def text(self) -> str:
         if self.end is None:
             return f"[{self.start.written}]"
-        return f"[{self.start.written}:{self.end.written}]"
+        joint = ".." if self.to_start else ":"
+        return f"[{self.start.written}{joint}{self.end.written}]"
 
 
 @dataclass(frozen=True)
@@ -405,12 +407,12 @@ class _Parser:
             raise self.fail(
                 f"{token.text}={value.text} is for the whole passage, so it goes on"
                 " the passage's own line, after the range. An indented line sets"
-                " one track over part of it, like: bass: [BAR2]=0"
+                " one track over part of it, like: bass: [M2]=0"
             )
         if token.kind != "NAME" or not (opens or following.text.lower() == "each"):
             raise self.fail(
                 "a line indented under a passage sets one track's levels,"
-                " like: bass: [BAR2]=0"
+                " like: bass: [M2]=0"
             )
         self.take()
         each = None
@@ -431,7 +433,7 @@ class _Parser:
             self.expect("PUNCT", "=", after=found.text)
             segments.append(Segment(found, self.level_value()))
         if not segments:
-            raise self.fail("expected a range and its level, like [BAR2]=0")
+            raise self.fail("expected a range and its level, like [M2]=0")
         self.take()
         return Lane(token.text, each, segments, Where(token.line, token.column))
 
@@ -458,13 +460,14 @@ class _Parser:
         opening = self.expect("PUNCT", "[")
         start = self.address()
         end = None
-        if self.looking_at("PUNCT", ":"):
+        to_start = self.looking_at("PUNCT", "..")
+        if to_start or self.looking_at("PUNCT", ":"):
             self.take()
             end = self.address()
         if not self.looking_at("PUNCT", "]"):
             raise self.fail("expected ']'")
         self.take()
-        return Range(start, end, Where(opening.line, opening.column))
+        return Range(start, end, Where(opening.line, opening.column), to_start)
 
     def address(self) -> Address:
         token = self.token

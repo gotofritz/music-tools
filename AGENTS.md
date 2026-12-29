@@ -35,9 +35,10 @@ music_tools/
   domain/                the rules: session (the day log), catalogue, media, tempo,
                          scheduling, render (the cache, ffmpeg), waveform, undo
   domain/loopscript/     the loop language: tokens, parse, the score (a set's markers as
-                         bars of beats), compile to a Timeline
+                         bars of beats, and every marker by its names), compile to a Timeline
   domain/drills.py       stored drills; drill_render.py mixes a Timeline into a wav
   domain/markers.py      a track set's markers; marker_names.py, pure, what they are called
+                         and what a change renamed; every marker write notes that on drills
   domain/loops.py        a set's loops: two of its markers, named and timed from them
   db/repository.py       SQL in, models out
   db/migrations/         numbered .sql, applied in order
@@ -60,6 +61,7 @@ Easy to break, and not obvious from any one file:
 - **The database is the only record of the practice history.** Never lose a row of it.
 - **Migrations are append-only.** Never change what one does; add one.
 - **A marker's counted names (M3, B9) are worked out, never stored**; only a custom name is.
+  Lists and scripts both take them from `marker_names`. A drill's text is never rewritten.
   A loop stores only its two markers: its name and times are worked out from them.
   The canvas draws the markers from the list's rows, never from data of its own.
 - **A log line is a snapshot** of its exercise. Durations and totals are computed, never
