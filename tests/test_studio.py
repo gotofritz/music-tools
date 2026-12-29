@@ -45,9 +45,12 @@ def test_the_studio_has_the_player_render_lists_and_editor_in_order(
     page = client.get(f"/studio/{stems}").text
 
     parts = ['class="player set"', 'id="drill-render"', 'class="studio-lists"']
-    parts.append('id="studio-editor"')
+    parts += ["<summary>drills</summary>", "<legend>markers</legend>"]
+    parts += ["<legend>loops</legend>", 'id="studio-editor"']
     at = [page.index(part) for part in parts]
     assert at == sorted(at)
+    lists = section(page, 'class="studio-lists"', 'id="studio-editor"')
+    assert 'class="studio-pair"' in lists  # markers and loops, side by side
     assert "<h1>le freak" in page
     assert (
         section(page, 'class="player set"', 'class="player-controls"').count(
@@ -55,6 +58,24 @@ def test_the_studio_has_the_player_render_lists_and_editor_in_order(
         )
         == 2
     )
+
+
+def test_only_the_studio_is_as_wide_as_the_window(client, stems):
+    def body(page: str) -> str:
+        return page[page.index("<body") : page.index(">", page.index("<body"))]
+
+    assert 'class="wide"' in body(client.get(f"/studio/{stems}").text)
+    assert 'class="wide"' not in body(client.get("/").text)
+
+
+# @openspec studio#drills-hidden
+def test_the_drills_list_is_a_toggle_open_on_load(client, stems, drill):
+    page = client.get(f"/studio/{stems}").text
+    lists = section(page, 'class="studio-lists"', 'id="studio-editor"')
+
+    assert '<details class="studio-drills" open>' in lists
+    assert lists.index("verse") > lists.index("<summary>drills</summary>")
+    assert lists.index("verse") < lists.index('class="studio-pair"')
 
 
 # @openspec studio#placeholders

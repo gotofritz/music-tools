@@ -681,8 +681,8 @@ def test_catalogue_the_card_links_a_track_set_to_its_studio(
     card = client.get(f"/catalogue?module={songs.id}&exercise={le_freak.id}").text
     bare = client.get(f"/catalogue?module={songs.id}&exercise={espresso.id}").text
 
-    assert f'href="/studio/{source.group_id}"' in card
-    assert "/studio" not in bare
+    assert f'class="studio" href="/studio/{source.group_id}"' in card
+    assert 'class="studio"' not in bare  # le freak's ♪ in the column is not the card
 
 
 # --- archive and restore -----------------------------------------------------
@@ -841,3 +841,62 @@ def test_catalogue_the_preview_fills_its_slot_rather_than_replacing_it(
 
     previews = re.findall(r'hx-target="#card-tempo"( hx-swap="innerHTML")?', card)
     assert previews == [' hx-swap="innerHTML"'] * 2
+
+
+# --- sound files in the exercises column --------------------------------------
+
+
+def mark(group_id: int | None) -> str:
+    return f'class="studio-mark" href="/studio/{group_id}"'
+
+
+def row_of(html: str, name: str) -> str:
+    """One exercise's row in the second column."""
+    column = html[html.index('id="exercises-column"') :]
+    start = column.rindex("<li", 0, column.index(f'<span class="item-name">{name}<'))
+    return column[start : column.index("</li>", start)]
+
+
+# @openspec catalogue#with-a-sound-file
+def test_catalogue_an_exercise_with_a_sound_file_links_to_its_studio(
+    client, conn, songs, le_freak, loop_wav
+):
+    source = media.attach(
+        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
+    )
+
+    page = client.get(f"/catalogue?module={songs.id}").text
+
+    assert mark(source.group_id) in row_of(page, "le freak")
+
+
+# @openspec catalogue#without-a-sound-file
+def test_catalogue_an_exercise_with_no_sound_file_has_no_mark(
+    client, conn, songs, le_freak, espresso
+):
+    media.attach(
+        conn, exercise_id=le_freak.id, kind="youtube", url="https://youtu.be/x", now=NOW
+    )
+    media.attach(conn, exercise_id=le_freak.id, kind="text", body="slow", now=NOW)
+
+    page = client.get(f"/catalogue?module={songs.id}").text
+
+    assert "studio-mark" not in row_of(page, "le freak")
+    assert "studio-mark" not in row_of(page, "espresso")
+
+
+# @openspec catalogue#two-track-sets
+def test_catalogue_with_two_sets_the_mark_and_the_card_open_the_same_studio(
+    client, conn, songs, le_freak, loop_wav
+):
+    first = media.attach(
+        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
+    )
+    other = loop_wav.with_name("other.wav")
+    other.write_bytes(loop_wav.read_bytes())
+    media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(other), now=NOW)
+
+    page = client.get(f"/catalogue?module={songs.id}&exercise={le_freak.id}").text
+
+    assert mark(first.group_id) in row_of(page, "le freak")
+    assert f'class="studio" href="/studio/{first.group_id}"' in page

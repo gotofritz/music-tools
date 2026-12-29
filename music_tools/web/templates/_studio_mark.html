@@ -1,0 +1,11 @@
+{# The ♪ beside an exercise that has a sound file: a plain link to its studio.
+   `studios` maps an exercise to its first track set; a page without it shows
+   no marks rather than failing. Never inside a row's own link or form, which
+   would make it start, switch or open the card instead. #}
+{% macro studio_mark(exercise_id, name) -%}
+{%- set group_id = (studios or {}).get(exercise_id) -%}
+{%- if group_id -%}
+<a class="studio-mark" href="/studio/{{ group_id }}" title="open in the studio"
+   aria-label="open {{ name }} in the studio">♪</a>
+{%- endif -%}
+{%- endmacro %}

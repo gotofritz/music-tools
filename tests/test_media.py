@@ -923,3 +923,45 @@ def test_replacing_media_that_is_not_there_is_unknown(db):
 )
 def test_one_box_is_enough_to_tell_what_was_typed(value, kind):
     assert media.classify(value) == kind
+
+
+# --- which exercises have a studio ------------------------------------------
+
+
+def test_studio_groups_maps_an_exercise_to_its_first_track_set(
+    db, songs, le_freak, audio_file, roots
+):
+    first = media.attach(
+        db, exercise_id=le_freak.id, kind="file", path=str(audio_file("a.wav")), now=NOW
+    )
+    media.attach(
+        db, exercise_id=le_freak.id, kind="file", path=str(audio_file("b.wav")), now=NOW
+    )
+    other = repo.create_exercise(db, module_id=songs.id, name="good times")
+    media.attach(
+        db, exercise_id=other.id, kind="youtube", url="https://youtu.be/abc", now=NOW
+    )
+    score = roots / "good times.pdf"
+    score.write_bytes(b"%PDF")
+    media.attach(db, exercise_id=other.id, kind="score", path=str(score), now=NOW)
+    media.attach(db, exercise_id=other.id, kind="text", body="slow", now=NOW)
+
+    assert repo.studio_groups(db) == {le_freak.id: first.group_id}
+
+
+def test_studio_groups_follows_the_order_the_card_shows(db, le_freak, audio_file):
+    first = media.attach(
+        db, exercise_id=le_freak.id, kind="file", path=str(audio_file("a.wav")), now=NOW
+    )
+    second = media.attach(
+        db, exercise_id=le_freak.id, kind="file", path=str(audio_file("b.wav")), now=NOW
+    )
+    media.move(db, source_id=second.id, direction="up", now=NOW)
+
+    cards = media.exercise_media(db, exercise_id=le_freak.id)
+    assert cards[0].group is not None and cards[0].group.id == second.group_id
+    assert repo.studio_groups(db) == {le_freak.id: second.group_id}
+    assert repo.studio_groups(db, exercise_id=le_freak.id) == {
+        le_freak.id: second.group_id
+    }
+    assert first.group_id != second.group_id

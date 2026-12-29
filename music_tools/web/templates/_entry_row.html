@@ -6,6 +6,7 @@
    running line has no boxes — that one is what is being practised, and the
    card above the log is where `done` and `discard` live. #}
 {% from "_cells.html" import cell, note with context %}
+{% from "_studio_mark.html" import studio_mark with context %}
 <tr id="entry-{{ entry.id }}"{% if not entry.ended_at %} class="running"{% endif %}>
   {% if entry.ended_at %}
   <td>{{ cell(entry, entry_target, "started_at", entry.started_at.strftime("%H:%M"), 5, "from") }}</td>
@@ -13,6 +14,7 @@
   <td>{{ duration_text(entry, live) }}</td>
   <td>
     {{ cell(entry, entry_target, "description", entry.description, 24, "what", "what you played") }}
+    {{ studio_mark(entry.exercise_id, entry.description) }}
     {{ note(entry, entry_target) }}
   </td>
   <td>{{ cell(entry, entry_target, "speed", entry.speed or "", 7, "speed", "speed") }}</td>
@@ -29,7 +31,7 @@
   <td>{{ entry.started_at.strftime("%H:%M") }}</td>
   <td>—</td>
   <td>{{ duration_text(entry, live) }}</td>
-  <td>{{ entry.description }} <em>(running)</em></td>
+  <td>{{ entry.description }} <em>(running)</em> {{ studio_mark(entry.exercise_id, entry.description) }}</td>
   <td>{{ entry.speed or "" }}</td>
   <td>{{ entry.log_group or "" }}</td>
   {% endif %}

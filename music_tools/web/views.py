@@ -115,6 +115,7 @@ def day_context(
         "live": now if is_today else None,
         "summary": day_summary(conn, day=day, now=now),
         "group_order": group_order(conn),
+        "studios": repo.studio_groups(conn),
     }
 
 
@@ -131,6 +132,7 @@ def history_context(
     shown = days[:PAGE_OF_DAYS]
     return {
         "group_order": group_order(conn),
+        "studios": repo.studio_groups(conn),
         "bar_scale": max(
             (total.seconds for day in shown for total in day.groups), default=0
         ),
@@ -175,6 +177,7 @@ def finder_context(
         "finder_module": module_id,
         "found": found,
         "modules_by_id": modules_by_id(conn),
+        "studios": repo.studio_groups(conn),
     }
 
 
@@ -236,6 +239,7 @@ def catalogue_context(
         else 0,
         "edit": edit and module is not None,
         "exercises": exercises,
+        "studios": repo.studio_groups(conn),
         "exercise": exercise,
         **(card_context(conn, exercise) if exercise else {}),
         "archived": archived,
@@ -245,8 +249,10 @@ def catalogue_context(
 def card_context(conn: sqlite3.Connection, exercise: Exercise) -> dict[str, Any]:
     """What an exercise's card shows beside its fields: media, studio, targets."""
     cards = media.exercise_media(conn, exercise_id=exercise.id)
+    group_id = repo.studio_groups(conn, exercise_id=exercise.id).get(exercise.id)
     studio = next(
-        (card.group for card in cards if card.kind == "file" and card.group), None
+        (card.group for card in cards if card.group and card.group.id == group_id),
+        None,
     )
     return {
         "cards": cards,
