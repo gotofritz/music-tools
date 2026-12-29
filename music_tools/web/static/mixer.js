@@ -89,6 +89,8 @@
     var wanted = 0; // the latest load asked for; an older one that lands late is dropped
     var marks = []; // the set's markers, read from the list: { id, at (s), kind, name }
     var drag = null; // a marker being dragged: { id, at }
+    var saveLoop = root.querySelector(".save-loop");
+    var loopFrom = null; // the loop tool's first end, until its second click
     // The part of the tune in view, in tune seconds. A span of 0 is the whole
     // tune. Page state only: not saved, not an undo step.
     var view = { start: 0, span: 0 };
@@ -128,6 +130,41 @@
 
     function length() {
       return transport ? transport.duration() : known;
+    }
+
+    // The span to loop over, or null. `from` and `to` name the markers its
+    // ends are on (an id, START or END), when they are: then it can be saved.
+    function setSpan(next) {
+      span = next;
+      if (saveLoop) saveLoop.disabled = !span;
+    }
+
+    // Where a loop may end: every saved marker, and the set's START and END.
+    function ends() {
+      return [{ ref: "START", at: 0 }].concat(
+        marks.filter(function (mark) { return mark.id; })
+          .map(function (mark) { return { ref: mark.id, at: mark.at }; }),
+        [{ ref: "END", at: length() }]
+      );
+    }
+
+    function nearest(t) {
+      return ends().reduce(function (best, one) {
+        return !best || Math.abs(one.at - t) < Math.abs(best.at - t) ? one : best;
+      }, null);
+    }
+
+    // A loop between two ends, answered with the loops list.
+    function makeLoop(a, b) {
+      var first = a.at <= b.at ? a : b;
+      var second = first === a ? b : a;
+      say("");
+      return window.studioMarkers.attempt(
+        "POST", saveLoop.dataset.loopsUrl, { start: String(first.ref), end: String(second.ref) }, 1
+      ).then(function (html) {
+        htmx.swap("#loops-list", html, { swapStyle: "outerHTML" });
+        document.body.dispatchEvent(new Event("undo-changed"));
+      }).catch(function (failed) { say(failed.message); });
     }
 
     function position() {
@@ -523,8 +560,13 @@
           return mark.id && Math.abs(box.left + xOf(mark.at, box.width) - event.clientX) <= 4;
         }) || null;
       }
+      function endNear(event) {
+        var box = canvas.getBoundingClientRect();
+        var one = nearest(at(event));
+        return one && Math.abs(box.left + xOf(one.at, box.width) - event.clientX) <= 6 ? one : null;
+      }
       canvas.addEventListener("mousedown", function (event) {
-        from = { x: event.clientX, t: at(event) };
+        from = { x: event.clientX, t: at(event), snap: event.altKey };
         var grabbed = player.tool === "playhead" ? near(event) : null;
         if (grabbed) drag = { id: grabbed.id, at: grabbed.at, moved: false };
       });
@@ -550,19 +592,44 @@
           return;
         }
         drag = null;
-        if (player.tool !== "playhead") {
+        if (player.tool === "loop") {
+          if (still) {
+            var end = endNear(event);
+            if (!end) {
+              say("No marker there: click near a marker, START or END to end a loop.");
+            } else if (!loopFrom) {
+              loopFrom = end;
+              say("");
+              status.textContent = "Now click the loop's other end.";
+            } else {
+              status.textContent = "";
+              makeLoop(loopFrom, end);
+              loopFrom = null;
+            }
+          }
+        } else if (player.tool !== "playhead") {
           if (still) place(player.tool, to);
         } else if (transport && still) {
           if (span && (to < span.start || to >= span.end)) {
-            span = null;
+            setSpan(null);
             transport.setLoop(loop.checked ? { start: 0, end: length() } : null);
           }
           transport.seek(to);
         } else if (transport) {
-          span = { start: Math.min(from.t, to), end: Math.max(from.t, to) };
-          loop.checked = true;
-          transport.setLoop(span);
-          transport.seek(span.start);
+          var next = { start: Math.min(from.t, to), end: Math.max(from.t, to), from: null, to: null };
+          if (from.snap) { // Option-drag: each end on the marker nearest it
+            var a = nearest(from.t);
+            var b = nearest(to);
+            var lo = a.at <= b.at ? a : b;
+            var hi = lo === a ? b : a;
+            next = lo.ref === hi.ref ? null : { start: lo.at, end: hi.at, from: lo, to: hi };
+          }
+          if (next) {
+            setSpan(next);
+            loop.checked = true;
+            transport.setLoop(span);
+            transport.seek(span.start);
+          }
         }
         from = null;
         draw();
@@ -653,6 +720,26 @@
       return true;
     };
     player.refresh = function () { readMarks(); draw(); };
+    // A loop from the loops list: loop over it, from its start.
+    player.loopOver = function (start, end) {
+      if (!transport) return;
+      setSpan({ start: start, end: end, from: null, to: null, saved: true });
+      loop.checked = true;
+      transport.setLoop(span);
+      player.seekTo(start);
+    };
+    if (saveLoop) {
+      saveLoop.addEventListener("click", function () {
+        saveLoop.blur();
+        if (!span) return;
+        if (span.saved) { say("That is a loop already."); return; }
+        if (!span.from || !span.to) {
+          say("A loop runs between two markers: Option-drag to snap the span's ends to them.");
+          return;
+        }
+        makeLoop(span.from, span.to);
+      });
+    }
 
     playButton.disabled = true;
     playButton.addEventListener("click", function () {
@@ -757,7 +844,7 @@
     player.seekTo = function (to) {
       if (!transport) return;
       if (span && (to < span.start || to >= span.end)) {
-        span = null;
+        setSpan(null);
         transport.setLoop(loop.checked ? { start: 0, end: length() } : null);
       }
       transport.seek(to);
@@ -797,7 +884,7 @@
   document.addEventListener("DOMContentLoaded", scan);
 
   // The markers tools: one is picked, and the player's canvas acts by it.
-  var TOOL_KEYS = { s: "section", p: "phrase", m: "bar", b: "beat", o: "offbeat" };
+  var TOOL_KEYS = { s: "section", p: "phrase", m: "bar", b: "beat", o: "offbeat", l: "loop" };
   function pick(tool) {
     document.querySelectorAll(".marker-tools .tool").forEach(function (button) {
       button.setAttribute("aria-pressed", button.dataset.tool === tool ? "true" : "false");
@@ -847,11 +934,16 @@
     } else if (TOOL_KEYS[event.key.toLowerCase()] && !event.shiftKey) {
       var kind = TOOL_KEYS[event.key.toLowerCase()];
       event.preventDefault();
-      if (!player.tap(kind)) pick(kind);
+      if (kind === "loop" || !player.tap(kind)) pick(kind);
     }
   });
   document.addEventListener("markers-changed", function () {
     players.forEach(function (player) { if (player.refresh) player.refresh(); });
+  });
+  document.addEventListener("loop-play", function (event) {
+    players.forEach(function (player) {
+      if (player.loopOver) player.loopOver(event.detail.start, event.detail.end);
+    });
   });
   document.addEventListener("marker-seek", function (event) {
     players.forEach(function (player) { if (player.seekTo) player.seekTo(event.detail.at); });

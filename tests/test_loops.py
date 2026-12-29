@@ -119,7 +119,9 @@ def test_a_second_loop_on_the_same_markers_is_refused(conn, stems, bars):
 
 # @openspec loops#another-set
 def test_a_loop_with_a_marker_of_another_set_is_refused(conn, stems, bars):
-    exercise_id = repo.get_media_group(conn, stems).exercise_id
+    group = repo.get_media_group(conn, stems)
+    assert group is not None
+    exercise_id = group.exercise_id
     other = repo.create_media_group(
         conn, exercise_id=exercise_id, position=99, added_at=NOW
     )
