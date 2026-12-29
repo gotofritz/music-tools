@@ -100,19 +100,28 @@ def rename_drill(
     request: Request,
     drill_id: int,
     name: str = Form(""),
+    open: str = Form(""),  # noqa: A002 - the form field's name
     conn: sqlite3.Connection = Depends(get_conn),
     now: datetime = Depends(get_now),
 ) -> Response:
-    """From the editor's heading: the heading, and the list and render link oob."""
+    """From the pulldown: the pulldown, and the open drill's render link oob.
+
+    `open` is the drill in the editor, if any, which may not be the one renamed;
+    the editor itself is left alone, as it may hold a script still being typed.
+    """
     drill = _drill(conn, drill_id)
     with _reporting():
         drills.save(conn, drill_id=drill_id, name=name, now=now)
     if not is_htmx(request):
         return RedirectResponse(_studio(drill), status_code=303)
-    context = views.studio_context(conn, group_id=drill.group_id, drill_id=drill_id)
+    try:
+        context = views.studio_context(
+            conn, group_id=drill.group_id, drill_id=int(open) if open else None
+        )
+    except ValueError, views.NotInStudio:
+        raise HTTPException(status_code=404, detail="no such drill open") from None
     return HTMLResponse(
-        render("_drill_heading.html", **context)
-        + render("_drill_list.html", oob=True, **context)
+        render("_drill_list.html", **context)
         + render("_drill_render.html", oob=True, **context)
     )
 

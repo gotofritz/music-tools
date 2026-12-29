@@ -2,16 +2,16 @@
 
 ## Purpose
 
-One page for each track set: its player, the rendered drill, the markers, loops and drills lists, and the script editor.
+One page for each track set: its player, the rendered drill, the markers and loops lists, and the drills box with the script editor.
 
 ## Requirements
 
 ### Requirement: A studio for each track set
-Every track set SHALL have a studio page, as wide as the window. From top to bottom it SHALL show the exercise's name and the set's, the player with the markers tools in its controls, the rendered drill, and then two columns: on the left the drills list, and under it the markers and loops lists side by side, together as wide as the drills list; on the right the script editor, as tall as the left column. A set that is gone SHALL be a 404.
+Every track set SHALL have a studio page, as wide as the window. From top to bottom it SHALL show the exercise's name and the set's, the player with the markers tools in its controls, the rendered drill, and then two columns: on the left the markers and loops lists side by side, and on the right the drills box. A set that is gone SHALL be a 404.
 
 #### Scenario: Layout
 - **WHEN** the studio of a set with two tracks is opened
-- **THEN** it has the player with the markers tools in its controls and two lanes, the rendered drill area, then the drills list above the markers and loops lists, with the editor to their right
+- **THEN** it has the player with the markers tools in its controls and two lanes, the rendered drill area, then the markers and loops lists, with the drills box to their right
 
 #### Scenario: Placeholders
 - **WHEN** the studio is opened
@@ -24,32 +24,6 @@ Every track set SHALL have a studio page, as wide as the window. From top to bot
 #### Scenario: Old addresses
 - **WHEN** a set's drills page, or a drill's page, is asked for
 - **THEN** it redirects to the studio, with that drill open
-
-### Requirement: Drills fold away
-The drills list SHALL have a toggle that hides it and shows it again, and SHALL be hidden when the page loads.
-
-#### Scenario: Drills hidden
-- **WHEN** the studio is opened
-- **THEN** the drills list is hidden, the markers and loops lists sit beside the editor, and pressing the toggle shows the list and pressing it again hides it
-
-### Requirement: Drills in the studio
-The drills list SHALL list the set's drills, with a form for a new one. Opening a drill SHALL put it in the editor without leaving the page, and the address SHALL name it. The open drill's name SHALL be the editor's heading, and the only place to rename it: clicked, it SHALL become a box that saves when it changes, and the list SHALL follow. With no drill open the editor SHALL say to pick or make one.
-
-#### Scenario: Opened in place
-- **WHEN** a drill in the list is clicked
-- **THEN** only the editor is redrawn, with that drill, and the address names it
-
-#### Scenario: New drill in the studio
-- **WHEN** a drill is created from the list
-- **THEN** the studio opens with it in the editor
-
-#### Scenario: Renamed from the heading
-- **WHEN** the open drill's heading is clicked, and a new name typed in it
-- **THEN** the drill is saved with that name, the heading and the list show it, and the script being written is left as it is
-
-#### Scenario: None open
-- **WHEN** the studio is opened with no drill named
-- **THEN** the editor says to pick a drill or make one
 
 ### Requirement: Studio keys
 Space SHALL stop and continue the player, and Enter SHALL jump to the start. Esc SHALL pick the playhead tool. While playing, `s`, `p`, `m`, `b` and `o` SHALL drop a section, phrase, bar, beat or off beat at the playhead; while stopped they SHALL pick that tool. No key SHALL act while a text box, a menu or a button has focus.
@@ -159,3 +133,47 @@ When zoomed in, the wheel or a sideways swipe over the lanes SHALL move the view
 #### Scenario: Overview strip
 - **WHEN** the studio is shown
 - **THEN** the player has an overview strip over the time axis, as wide as it
+
+### Requirement: The drills box
+The drills box SHALL be one fieldset holding a pulldown of the set's drills, a delete button beside it, and the script editor under them. The pulldown SHALL open on a click and stay open until its button is pressed again or Esc is. Its first entry, above the drills, SHALL make a new drill from a name, which is then selected.
+
+#### Scenario: One box
+- **WHEN** the studio is opened with a drill named
+- **THEN** the drills fieldset has the pulldown, the delete button and that drill's script, and there is no other drills list
+
+#### Scenario: New drill in the pulldown
+- **WHEN** a name is typed in the pulldown's new-drill box
+- **THEN** the drill is made and the studio opens with it selected
+
+### Requirement: Selecting drills
+A click on an entry SHALL select that drill alone, Cmd-click (Ctrl-click elsewhere) SHALL add or remove one, and Shift-click SHALL select a run. With one drill selected the editor SHALL show its script and the address SHALL name it; with none or several the editor SHALL go. The closed pulldown SHALL name the selection.
+
+#### Scenario: One selected
+- **WHEN** a single drill is selected
+- **THEN** only the editor is redrawn, with that drill, and the address names it
+
+#### Scenario: Several selected
+- **WHEN** two drills are selected
+- **THEN** the editor is gone and the pulldown says 2 drills
+
+#### Scenario: None selected
+- **WHEN** the studio is opened with no drill named
+- **THEN** there is no editor, and the pulldown says no drill
+
+### Requirement: Renamed in the pulldown
+Double-clicking an entry SHALL make it a box that saves the drill's new name when it changes, leaving any script being written as it is.
+
+#### Scenario: Drill renamed
+- **WHEN** an entry is double-clicked and a new name typed
+- **THEN** the drill has that name, the pulldown shows it, and the open script is left alone
+
+### Requirement: Deleting selected drills
+The delete button SHALL be disabled with nothing selected, and SHALL delete every selected drill as one undo step.
+
+#### Scenario: Drills deleted together
+- **WHEN** two drills are selected and deleted
+- **THEN** both are gone, one undo brings both back, and the page goes back to the studio with none selected
+
+#### Scenario: Nothing to delete
+- **WHEN** no drill is selected
+- **THEN** the delete button is disabled

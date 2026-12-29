@@ -1,10 +1,10 @@
-{# The studio's editor: the open drill's script, or what to do when none is.
-   Its own fragment, so opening a drill swaps only this, and the render slot
-   above the lists (`_drill_render.html`) rides along out of band. The script
-   is a plain form: save posts it. drill_editor.js checks it as it is typed. #}
+{# The studio's editor, under the drills pulldown: the selected drill's script,
+   or nothing when none or several are selected. Its own fragment, so selecting
+   swaps only this, and the render slot (`_drill_render.html`) rides along out of
+   band. The script is a plain form: save posts it. drill_editor.js checks it as
+   it is typed. #}
 <section id="studio-editor" class="studio-editor">
   {% if script %}
-  {% include "_drill_heading.html" %}
   <div class="drill-editor" data-check-url="/drills/{{ script.id }}/check"
        data-save-url="/drills/{{ script.id }}" data-audio-url="/drills/{{ script.id }}/audio">
     <form class="drill-form" action="/drills/{{ script.id }}" method="post">
@@ -53,12 +53,7 @@
       bass: [BAR4]=0           over part of it
       keys each bar: [B3:B4]=0 or over the same beats of every bar</pre>
     </details>
-    <form class="delete-drill" action="/drills/{{ script.id }}/delete" method="post">
-      <button type="submit">delete this drill</button>
-    </form>
   </div>
-  {% else %}
-  <p class="muted">Pick a drill or make one, and its script opens here.</p>
   {% endif %}
 </section>
 {% if oob %}{% include "_drill_render.html" %}{% endif %}

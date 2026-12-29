@@ -245,9 +245,8 @@ from the exercise's card in the catalogue, or from the **studio** link on
 today's running card, or from the **♪** beside its name in the finder, the
 catalogue and the day log. The page is as wide as the window. From the top it
 has the player, the rendered drill, and then two columns: on the left the
-**drills**, with the markers and loops lists side by side under them, and on
-the right the script editor. The drills list is folded away when the page
-loads: click **drills** to open it, and again to fold it. Loops are coming; for
+markers and loops lists side by side, and on the right the **drills** box, with
+the set's drills in a pulldown over the script editor. Loops are coming; for
 now their list says so.
 
 Two keys work anywhere on the page except while you type in a box:
@@ -377,14 +376,28 @@ Without JavaScript a set is a stack of separate players, not in sync.
 
 ## Drills, written as scripts
 
-A set's drills are listed in its studio. Click one and its script opens in the
-editor beside the list, without leaving the page. Its name is the editor's
-heading: click it to rename the drill, and the list follows; the script you are
-writing is left alone. A drill is a few lines saying what
+A set's drills are in the pulldown at the top of the studio's **drills** box.
+Click its button to open it; it stays open until you click the button again or
+press Esc. In it:
+
+- **Click** a drill to select it alone: its script opens in the editor under
+  the pulldown, without leaving the page, and the address names it.
+- **Cmd-click** (Ctrl-click off a Mac) adds a drill to the selection or takes
+  it out, and **Shift-click** selects every drill from the last one you clicked.
+  With several selected, or none, the editor goes. The button says what is
+  selected: a drill's name, "2 drills", or "no drill".
+- **Double-click** a drill to rename it. Press Enter, or click away, to keep
+  the new name; Esc leaves it as it was. The script you are writing is left
+  alone.
+- The first line, **new drill…**, makes one: type a name and press Enter.
+
+**Delete**, beside the pulldown, deletes every selected drill; it is greyed out
+until one is. Deleting several is one step: **undo** brings them all back.
+
+A drill is a few lines saying what
 to play and how, written against the tune's bars and tracks, and the page
 checks it as you type. Mark the bars first (see Markers): bar 1 is the first
-section, phrase or bar you marked. To start one, open **new drill** under the
-list and give it a name. Then:
+section, phrase or bar you marked. Then:
 
 ```
 [BAR2:BAR6] * 8          bars 2 to 6, the end of bar 6 included, eight times
