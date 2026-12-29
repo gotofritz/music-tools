@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from music_tools.db import repository as repo
 from music_tools.db.connection import open_db
 from music_tools.db.migrate import migrate
-from music_tools.domain import media, session
+from music_tools.domain import catalogue, media, session
 from music_tools.domain.scheduling import Algorithm
 from music_tools.web.app import create_app
 from music_tools.web.deps import get_now, get_rng
@@ -832,6 +832,36 @@ def test_catalogue_nothing_in_the_log_is_deleted(client, conn, songs, le_freak, 
     assert answer.status_code == 409
     assert "day log" in answer.text
     assert repo.get_exercise(conn, le_freak.id) is not None
+
+
+# @openspec catalogue#no-delete-on-the-card
+def test_catalogue_a_card_in_the_log_offers_archive_but_no_delete(
+    client, conn, songs, le_freak, espresso
+):
+    exercise_card = f"/catalogue?module={songs.id}&exercise={{}}"
+    module_card = f"/catalogue?module={songs.id}&edit=1"
+    exercise_delete = "/catalogue/exercises/{}/delete"
+    module_delete = f"/catalogue/modules/{songs.id}/delete"
+
+    assert (
+        exercise_delete.format(le_freak.id)
+        in client.get(exercise_card.format(le_freak.id)).text
+    )
+    assert module_delete in client.get(module_card).text
+
+    session.start_exercise(conn, exercise_id=le_freak.id, now=NOW, rng=SteadyRandom())
+    catalogue.archive_exercise(conn, le_freak.id, now=NOW)
+    conn.commit()
+
+    practised = client.get(exercise_card.format(le_freak.id) + "&archived=1").text
+    assert exercise_delete.format(le_freak.id) not in practised
+    assert f"/catalogue/exercises/{le_freak.id}/restore" in practised
+    module = client.get(module_card).text
+    assert module_delete not in module
+    assert f"/catalogue/modules/{songs.id}/archive" in module
+    never = client.get(exercise_card.format(espresso.id)).text
+    assert exercise_delete.format(espresso.id) in never
+    assert f"/catalogue/exercises/{espresso.id}/archive" in never
 
 
 def test_catalogue_the_preview_fills_its_slot_rather_than_replacing_it(

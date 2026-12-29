@@ -151,7 +151,7 @@ A module or an exercise SHALL be archived from its card after a question. Archiv
 - **THEN** nothing changes and the page says why
 
 ### Requirement: Delete
-A module or an exercise SHALL be deleted from its card after a question. A module's question SHALL say how many exercises go with it. An exercise in the log, or a module with one, SHALL be refused with the reason. An exercise's media SHALL go with it, and its files stay.
+A module or an exercise SHALL be deleted from its card after a question. A module's question SHALL say how many exercises go with it. The card of an exercise in the log, or of a module with one, SHALL offer no delete, and SHALL still offer archive or restore. A delete of one that arrives anyway SHALL be refused with the reason. An exercise's media SHALL go with it, and its files stay.
 
 #### Scenario: Exercise deleted
 - **WHEN** an exercise with no line in the log is deleted and confirmed
@@ -161,9 +161,13 @@ A module or an exercise SHALL be deleted from its card after a question. A modul
 - **WHEN** a module is deleted and the question, which names its exercises, is confirmed
 - **THEN** it and its exercises are gone
 
+#### Scenario: No delete on the card
+- **WHEN** the card of an exercise with a line in the log, or of a module with such an exercise, is shown
+- **THEN** it has no delete button, and it has archive or restore
+
 #### Scenario: In the log
-- **WHEN** the exercise, or one of the module's, has a line in the log
-- **THEN** nothing is deleted and the card says why
+- **WHEN** a delete arrives for an exercise, or a module with one, that has a line in the log
+- **THEN** nothing is deleted and the page says why
 
 ### Requirement: Sound files in the exercises column
 An exercise in the exercises column that has a sound file SHALL carry a mark that links to its studio, to the first of its track sets when it has more than one. An exercise without one SHALL have no mark.
