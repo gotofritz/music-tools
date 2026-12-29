@@ -164,9 +164,9 @@ def test_off_beats_a_span_makes_before_others_note_the_drills(conn, stems, bars)
 
     loops.create_from_span(conn, group_id=stems, start_ms=1200, end_ms=1730, now=NOW)
 
-    assert repo.get_drill(conn, drill.id).note.splitlines() == [
-        "a new off beat before O1"
-    ]
+    noted = repo.get_drill(conn, drill.id)
+    assert noted is not None
+    assert noted.note == "a new off beat before O1"
 
 
 # @openspec loops#a-span-on-markers

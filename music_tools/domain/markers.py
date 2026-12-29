@@ -9,7 +9,7 @@ Either way the caller gets the marker that is there. Names are worked out in
 
 import re
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime
 
@@ -214,7 +214,9 @@ def delete(conn: sqlite3.Connection, *, marker_id: int, now: datetime) -> None:
 
 
 @contextmanager
-def noting(conn: sqlite3.Connection, *, group_id: int, now: datetime) -> Iterator[None]:
+def noting(
+    conn: sqlite3.Connection, *, group_id: int, now: datetime
+) -> Generator[None]:
     """Inside a step: tell the set's drills what the writes in here changed."""
     before = for_group(conn, group_id=group_id)
     yield

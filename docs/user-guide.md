@@ -426,17 +426,18 @@ press Esc, or click anywhere else on the page. In it:
 until one is. Deleting several is one step: **undo** brings them all back.
 
 A drill is a few lines saying what
-to play and how, written against the tune's bars and tracks, and the page
-checks it as you type. Mark the bars first (see Markers): bar 1 is the first
+to play and how, written against the tune's markers and tracks, and the page
+checks it as you type. Mark the bars first (see Markers): `M1` is the first
 section, phrase or bar you marked. Then:
 
 ```
-[BAR2:BAR6] * 8          bars 2 to 6, the end of bar 6 included, eight times
-[BAR2:BAR8] * 2m         as many whole passes as fill two minutes
-[BAR3] silent            bar 3's length of silence
-[BAR2:BAR8] bass=0       one pass without the bass (0–100, or -6dB)
-[BAR2:BAR8] solo drums   one pass with only the drums; mute works the same
-let verse = [BAR2:BAR8]  name a range, then use it: verse * 4
+[M2:M6] * 8              bars 2 to 6, the end of bar 6 included, eight times
+[M2..M6] * 8             bars 2 to 5: up to where bar 6 starts
+[M2:M8] * 2m             as many whole passes as fill two minutes
+[M3] silent              bar 3's length of silence
+[M2:M8] bass=0           one pass without the bass (0–100, or -6dB)
+[M2:M8] solo drums       one pass with only the drums; mute works the same
+let verse = [M2:M8]      name a range, then use it: verse * 4
 repeat 8:                everything indented under it, eight times
     verse bass=100
     verse bass=0
@@ -448,15 +449,15 @@ Two more shapes, for drills that change as they go:
 
 ```
 repeat n in 1..4:              n is 1, then 2, 3, 4; {…} works it out in a name
-    [BAR{n}:BAR{n+3}]          bars 1–4, then 2–5, 3–6, 4–7
+    [M{n}:M{n+3}]              bars 1–4, then 2–5, 3–6, 4–7
 repeat n in 1..4:
-    [BAR2:BAR8] drums=100      a line indented under a passage is one
+    [M2:M8] drums=100          a line indented under a passage is one
         bass each bar: [B1:B{5-n}]=100  [B{6-n}:B4]=0   track's levels
 ```
 
 The second plays the bass on all four beats of every bar the first time, then
 beats 1–3, then 1–2, then beat 1 alone. Without `each bar`, an indented line's
-ranges are ordinary bars and beats inside the passage: `bass: [BAR4]=0`.
+ranges are ordinary bars and beats inside the passage: `bass: [M4]=0`.
 
 A track is called by its name in the set, or `t1`, `t2`… in order. A track
 the script does not mention plays as the mixer has it. With no `speed` line
@@ -558,9 +559,12 @@ Three things are worth knowing:
 
 - **The times are the tune's own.** Bar 1 is the first bar you marked, and it
   plays from where you marked it. Anything before it is still there:
-  `[START:BAR1]` plays the intro and bar 1.
+  `[START:M1]` plays the intro and bar 1.
 - **Bars are numbered from 1, in order.** Insert a bar before bar 7 and the old
-  bar 7 is bar 8: a drill naming `BAR7` plays the new one.
+  bar 7 is bar 8: a drill naming `M7` plays the new one. Every drill of the
+  set then shows a note over its script, such as "a new bar before M7", and
+  a dot in the pulldown. The note goes when you save a change to the script,
+  or press **dismiss**. Undo brings it back.
 - **The last bar runs to the end of the tune.** There is no closing barline to
   mark; end a range on the bar you want instead.
 
@@ -573,27 +577,38 @@ A script is a list of **passages**, played top to bottom. A passage is a
 range of the tune in square brackets:
 
 ```
-[BAR2:BAR6] * 8          bars 2 to 6, the end of bar 6 included, eight times
-[BAR2:BAR8] * 2m         as many whole passes as fill two minutes (or 90s)
-[BAR3] silent            bar 3's length of silence
-[BAR2.B1:BAR2.B3]        beats 1 to 3 of bar 2
+[M2:M6] * 8              bars 2 to 6, the end of bar 6 included, eight times
+[M2:M8] * 2m             as many whole passes as fill two minutes (or 90s)
+[M3] silent              bar 3's length of silence
+[M2.B1:M2.B3]            beats 1 to 3 of bar 2
 [START:CHORUS]           from the top to the end of the bar named CHORUS
 [CHORUS:END]             from CHORUS to the end
 ```
 
-A bar or beat is a stretch of time, so a range runs from the start of the
-first to the end of the last; `START` and `END` are points. A bar or beat
-can also be called by the name you gave its marker — `[A2]`, `[D51]` — and a
-name with spaces in quotes: `["big hit":END]`.
+A script calls a marker what the markers list calls it, and answers to all
+of its names: **S** for sections, **P** phrases, **M** bars, **B** beats and
+**O** off beats, each counted across the whole tune. A phrase that is the
+third bar is `P2`, and also `M3` and `B9`. `M7.B3` is beat 3 of bar 7, while
+`B27` is the 27th beat of the tune. Each one lasts until the next marker of
+its kind or higher: `[P2]` runs to the next phrase or section, `[M3]` to the
+next bar. A marker can also be called by the name you gave it, like `[A2]` or
+`[D51]`. Put a name with spaces in quotes: `["big hit":END]`. The editor lists
+the names the set has.
+
+`[a:b]` runs from the start of `a` to the end of `b`. `[a..b]` stops where `b`
+starts, so `[M2..CHORUS]` plays everything up to the chorus. `START`, `END`
+and off beats are points: `[O1:O2]` plays from one off beat to the next, and
+`[O1]` alone is an error. Inside an `each bar` line, `B3` means each bar's own
+third beat. The old `BAR7` and `BAR7.B3` are gone: write `M7` and `M7.B3`.
 
 With a set of stems, a passage can change how loud each track is, from 0 to
 100 (or in dB, like `-6dB`). A track is called by its name in the set, or its
 file name without the extension, or `t1`, `t2`…; `all` is every track:
 
 ```
-[BAR2:BAR8] bass=0       one pass without the bass
-[BAR2:BAR8] solo drums   one pass with only the drums
-[BAR2:BAR8] mute keys, click
+[M2:M8] bass=0           one pass without the bass
+[M2:M8] solo drums       one pass with only the drums
+[M2:M8] mute keys, click
 ```
 
 A track a passage does not mention plays as it is. A line indented under a
@@ -601,8 +616,8 @@ passage sets one track over **part** of it — some bars, or the same beats of
 every bar:
 
 ```
-[BAR1:BAR4]
-    bass: [BAR4]=0               the bass drops out for bar 4
+[M1:M4]
+    bass: [M4]=0                 the bass drops out for bar 4
     all each bar: [B3:B4]=0      everything stops on beats 3 and 4 of every bar
 ```
 
@@ -610,12 +625,12 @@ To save typing, name a range with `let`, and repeat a group of lines with
 `repeat`; `repeat n in 1..4` counts, and `{…}` works a sum out inside a name:
 
 ```
-let verse = [BAR2:BAR8]
+let verse = [M2:M8]
 repeat 8:
     verse
     verse bass=0
 repeat n in 1..4:
-    [BAR2:BAR8]  drums=100
+    [M2:M8]      drums=100
         bass each bar: [B1:B{5-n}]=100  [B{6-n}:B4]=0
 ```
 
@@ -637,20 +652,20 @@ drilled pass twice (`repeat: 2`):
 
 | Drill | What it does | As a script |
 | --- | --- | --- |
-| `each` | one bar at a time | `repeat k in 2..4:` then `[BAR1:BAR4]` and `[BAR1:BAR4] * 2` with `all: [BAR{k}]=0` under it |
-| `head` | a growing hole after bar 1 | the same, `repeat w in 1..3:` and `all: [BAR2:BAR{1+w}]=0` |
-| `tail` | a growing hole at the end | `repeat w in 1..3:` and `all: [BAR{5-w}:BAR4]=0` |
-| `build` | the phrase growing back | `repeat w in 3..1:` and `all: [BAR{5-w}:BAR4]=0` |
-| `widen` | a hole that slides, widens, slides | `repeat w in 1..3:`, inside it `repeat s in 2..{5-w}:`, and `all: [BAR{s}:BAR{s+w-1}]=0` |
-| `solo` | each bar alone | `repeat k in 1..4:`, `[BAR1:BAR4] silent * 2` with `all: [BAR{k}]=100` under it |
+| `each` | one bar at a time | `repeat k in 2..4:` then `[M1:M4]` and `[M1:M4] * 2` with `all: [M{k}]=0` under it |
+| `head` | a growing hole after bar 1 | the same, `repeat w in 1..3:` and `all: [M2:M{1+w}]=0` |
+| `tail` | a growing hole at the end | `repeat w in 1..3:` and `all: [M{5-w}:M4]=0` |
+| `build` | the phrase growing back | `repeat w in 3..1:` and `all: [M{5-w}:M4]=0` |
+| `widen` | a hole that slides, widens, slides | `repeat w in 1..3:`, inside it `repeat s in 2..{5-w}:`, and `all: [M{s}:M{s+w-1}]=0` |
+| `solo` | each bar alone | `repeat k in 1..4:`, `[M1:M4] silent * 2` with `all: [M{k}]=100` under it |
 
 Written out, `each` is:
 
 ```
 repeat k in 2..4:
-    [BAR1:BAR4]
-    [BAR1:BAR4] * 2
-        all: [BAR{k}]=0
+    [M1:M4]
+    [M1:M4] * 2
+        all: [M{k}]=0
 ```
 
 Change the numbers to drill beats instead of bars, two bars at a time, or
@@ -667,12 +682,16 @@ download. Move a marker and the next render follows it.
 Every message starts with the line and column it is about, and is meant to
 be read:
 
-- **"no bar called BAR19; the score has BAR1–BAR16"** — the script names a
-  bar the markers do not have; the message says which bars there are.
+- **"no bar called M19; the set has M1–M16"** — the script names a
+  bar the markers do not have; the message says which bars there are. The
+  same goes for S, P, B and O, and "the set has no phrases" when there are
+  none.
+- **"BAR7 is not a name any more: write M7"** — a script from before bars were
+  called M.
 - **"no track called piano; this set has bass, drums"** — likewise for tracks.
 - **"START is a point, not a span"** — `START` or `END` on its own is a
-  moment, not a stretch of time; give the range an end, like `[START:BAR2]`.
-- **"[BAR6:BAR2] ends before it starts, so it plays nothing"** — a warning,
+  moment, not a stretch of time; give the range an end, like `[START:M2]`.
+- **"[M6:M2] ends before it starts, so it plays nothing"** — a warning,
   not an error; the rest of the drill plays.
 - **"… is for the whole passage, so it goes on the passage's own line"** —
   `bass=0` indented under a passage; move it up onto the passage's line.

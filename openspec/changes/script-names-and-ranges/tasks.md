@@ -13,7 +13,7 @@ Tests first in each: a failing test, then the code. Each test names its scenario
 
 - [x] 2.1 `marker_names.changes`: one line per change a script could notice, none for a harmless add or move
 - [x] 2.2 Migration `014_drill_note.sql`; every marker write, and the span save's off beats, adds the note in the same undo step; undo takes it off
-- [ ] 2.3 Saving clears it; the dismiss route, an undo step; the editor shows it over the script and the pulldown marks the drill
+- [x] 2.3 Saving clears it; the dismiss route, an undo step; the editor shows it over the script and the pulldown marks the drill
 - [x] 2.4 The editor's "what can be named" lists the counted names
 
 ## 3. Done

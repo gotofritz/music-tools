@@ -396,7 +396,9 @@ def test_deleting_goes_back_to_the_studio(client, conn, drill, stems):
 
 
 def note_of(conn, drill_id) -> str | None:
-    return repo.get_drill(conn, drill_id).note
+    found = repo.get_drill(conn, drill_id)
+    assert found is not None
+    return found.note
 
 
 # @openspec drills#renumbered
@@ -451,7 +453,7 @@ def test_the_note_keeps_the_last_five_changes(conn, stems, drill):
     for at_ms in (1100, 1350, 1600, 2100, 2350, 2600):
         markers.add(conn, group_id=stems, kind="bar", at_ms=at_ms, now=LATER)
 
-    lines = note_of(conn, drill.id).splitlines()
+    lines = (note_of(conn, drill.id) or "").splitlines()
 
     assert lines[0] == drills.MORE
     assert len(lines) == 6
@@ -486,7 +488,7 @@ def test_dismissing_the_note_answers_with_the_pulldown(client, conn, stems, dril
     assert answer.status_code == 200
     assert 'id="drill-list"' in answer.text and 'hx-swap-oob="true"' in answer.text
     assert 'class="drill-noted"' not in answer.text
-    assert repo.get_drill(conn, drill.id).note is None
+    assert note_of(conn, drill.id) is None
 
 
 def test_dismissing_without_javascript_goes_back_to_the_studio(
