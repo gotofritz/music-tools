@@ -61,9 +61,8 @@ def add_span(
         loops.create_from_span(
             conn, group_id=group_id, start_ms=start_ms, end_ms=end_ms, now=now
         )
-        listed = _list(conn, group_id).body.decode()
     return HTMLResponse(
-        listed
+        _html(conn, group_id)
         + render(
             "_markers_list.html",
             oob=True,
@@ -121,14 +120,16 @@ def _end(given: str) -> int | None:
 
 
 def _list(conn: sqlite3.Connection, group_id: int) -> HTMLResponse:
+    return HTMLResponse(_html(conn, group_id))
+
+
+def _html(conn: sqlite3.Connection, group_id: int) -> str:
     if repo.get_media_group(conn, group_id) is None:
         raise loops.UnknownLoop(group_id)
-    return HTMLResponse(
-        render(
-            "_loops_list.html",
-            group_id=group_id,
-            loops=loops.for_group(conn, group_id=group_id),
-        )
+    return render(
+        "_loops_list.html",
+        group_id=group_id,
+        loops=loops.for_group(conn, group_id=group_id),
     )
 
 
