@@ -1,0 +1,394 @@
+"""A track set's markers: kept, kept tidy, and named the way a score is."""
+
+from datetime import datetime
+
+import pytest
+
+from music_tools.db import repository as repo
+from music_tools.domain import markers, undo
+from music_tools.domain.marker_names import names
+from music_tools.domain.models import Marker
+from tests.conftest import journaled_rows
+
+NOW = datetime(2026, 12, 29, 3, 0)
+
+
+@pytest.fixture
+def group(db):
+    module = repo.create_module(db, name="SONGS", log_group="REPERTOIRE")
+    exercise = repo.create_exercise(db, module_id=module.id, name="le freak")
+    return repo.create_media_group(
+        db, exercise_id=exercise.id, position=0, added_at=NOW
+    ).id
+
+
+def add(db, group, kind, at_ms):
+    return markers.add(db, group_id=group, kind=kind, at_ms=at_ms, now=NOW)
+
+
+def shown(db, group) -> list[str]:
+    return [named.name for named in markers.for_group(db, group_id=group)]
+
+
+def marker(kind: str, at_ms: int, name: str | None = None) -> Marker:
+    return Marker(id=at_ms, group_id=1, kind=kind, at_ms=at_ms, name=name)
+
+
+# The table
+
+
+# @openspec track-markers#set-removed
+def test_markers_go_with_their_set(db, group):
+    add(db, group, "bar", 0)
+
+    repo.delete_media_group(db, group)
+
+    assert db.execute("SELECT COUNT(*) FROM marker").fetchone()[0] == 0
+
+
+def test_the_table_refuses_an_unknown_kind_and_a_negative_time(db, group):
+    import sqlite3
+
+    with pytest.raises(sqlite3.IntegrityError):
+        repo.create_marker(db, group_id=group, kind="downbeat", at_ms=0)
+    with pytest.raises(sqlite3.IntegrityError):
+        repo.create_marker(db, group_id=group, kind="bar", at_ms=-1)
+
+
+# Names
+
+
+# @openspec track-markers#numbering
+def test_the_counters_never_reset_and_carry_down():
+    kinds = ["section", "beat", "beat", "beat", "bar", "beat", "beat", "beat"]
+    kinds += ["phrase", "beat", "beat", "beat", "bar"]
+    score = [marker(kind, at * 500) for at, kind in enumerate(kinds)]
+
+    assert [named.name for named in names(score)] == [
+        "S1", "B2", "B3", "B4", "M2", "B6", "B7", "B8",
+        "P2", "B10", "B11", "B12", "M4",
+    ]  # fmt: skip
+
+
+# @openspec track-markers#aliases
+def test_a_marker_answers_to_every_name_at_and_below_its_kind():
+    kinds = ["section", "beat", "beat", "beat", "bar", "beat", "beat", "beat"]
+    score = [marker(kind, at * 500) for at, kind in enumerate([*kinds, "phrase"])]
+
+    phrase = names(score)[-1]
+    section = names(score)[0]
+
+    assert phrase.aliases == ("P2", "M3", "B9")
+    assert section.aliases == ("S1", "P1", "M1", "B1")
+
+
+# @openspec track-markers#off-beats
+def test_off_beats_count_on_their_own():
+    score = [
+        marker("bar", 0),
+        marker("offbeat", 250),
+        marker("beat", 500),
+        marker("offbeat", 750),
+    ]
+
+    assert [named.name for named in names(score)] == ["M1", "O1", "B2", "O2"]
+    assert names(score)[1].aliases == ("O1",)
+
+
+def test_a_custom_name_is_shown_and_answered_to_first():
+    named = names([marker("bar", 0, name="intro")])[0]
+
+    assert named.name == "intro"
+    assert named.aliases == ("intro", "M1", "B1")
+
+
+def test_names_follow_time_not_the_order_given():
+    score = [marker("bar", 1000), marker("bar", 0)]
+
+    assert [(n.marker.at_ms, n.name) for n in names(score)] == [(0, "M1"), (1000, "M2")]
+
+
+# Add
+
+
+# @openspec track-markers#added
+def test_a_marker_is_added_to_its_set(db, group):
+    added = add(db, group, "bar", 2000)
+
+    listed = markers.for_group(db, group_id=group)
+
+    assert [(n.marker.id, n.marker.kind, n.marker.at_ms) for n in listed] == [
+        (added.id, "bar", 2000)
+    ]
+
+
+# @openspec track-markers#in-time-order
+def test_markers_are_listed_by_time(db, group):
+    add(db, group, "bar", 2000)
+    add(db, group, "bar", 0)
+    add(db, group, "beat", 1000)
+
+    assert [n.marker.at_ms for n in markers.for_group(db, group_id=group)] == [
+        0,
+        1000,
+        2000,
+    ]
+
+
+# @openspec track-markers#before-the-start
+def test_a_time_before_the_start_is_refused(db, group):
+    kept = add(db, group, "bar", 0)
+
+    with pytest.raises(markers.BadMarker):
+        add(db, group, "bar", -1)
+    with pytest.raises(markers.BadMarker):
+        markers.move(db, marker_id=kept.id, at_ms=-5, now=NOW)
+
+
+# @openspec track-markers#no-such-set
+def test_a_marker_needs_a_set(db):
+    with pytest.raises(markers.UnknownMarker):
+        markers.add(db, group_id=404, kind="bar", at_ms=0, now=NOW)
+
+
+def test_an_unknown_kind_is_refused(db, group):
+    with pytest.raises(markers.BadMarker):
+        add(db, group, "downbeat", 0)
+
+
+# @openspec track-markers#inserted
+def test_inserting_a_bar_renumbers_those_after_it(db, group):
+    for at in (0, 1000, 2000):
+        add(db, group, "bar", at)
+
+    add(db, group, "bar", 1500)
+
+    assert shown(db, group) == ["M1", "M2", "M3", "M4"]
+    assert [n.marker.at_ms for n in markers.for_group(db, group_id=group)][3] == 2000
+
+
+# The moment rule
+
+
+# @openspec track-markers#lower-on-higher
+def test_a_lower_kind_on_a_higher_one_changes_nothing(db, group):
+    bar = add(db, group, "bar", 1000)
+    before = journaled_rows(db)
+    steps = db.execute("SELECT COUNT(*) FROM undo_step").fetchone()[0]
+
+    hit = add(db, group, "beat", 1020)
+
+    assert hit == bar
+    assert journaled_rows(db) == before
+    assert db.execute("SELECT COUNT(*) FROM undo_step").fetchone()[0] == steps
+
+
+# @openspec track-markers#higher-on-lower
+def test_a_higher_kind_on_a_lower_one_raises_it_in_place(db, group):
+    beat = add(db, group, "beat", 1000)
+    markers.rename(db, marker_id=beat.id, name="ghost", now=NOW)
+
+    raised = add(db, group, "phrase", 970)
+
+    assert (raised.id, raised.kind, raised.at_ms, raised.name) == (
+        beat.id,
+        "phrase",
+        1000,
+        "ghost",
+    )
+    assert len(markers.for_group(db, group_id=group)) == 1
+
+
+def test_the_moment_is_fifty_milliseconds(db, group):
+    add(db, group, "bar", 1000)
+
+    add(db, group, "beat", 1050)  # the edge is still the same moment
+    add(db, group, "beat", 1051)
+
+    assert [n.marker.at_ms for n in markers.for_group(db, group_id=group)] == [
+        1000,
+        1051,
+    ]
+
+
+# @openspec track-markers#beat-on-an-off-beat
+def test_a_beat_on_an_off_beat_raises_it(db, group):
+    off = add(db, group, "offbeat", 500)
+
+    raised = add(db, group, "beat", 510)
+
+    assert (raised.id, raised.kind) == (off.id, "beat")
+
+
+# @openspec track-markers#off-beat-on-a-beat
+def test_an_off_beat_on_a_beat_changes_nothing(db, group):
+    beat = add(db, group, "beat", 500)
+
+    assert add(db, group, "offbeat", 490) == beat
+    assert shown(db, group) == ["B1"]
+
+
+# Move and delete
+
+
+def test_a_marker_moves(db, group):
+    bar = add(db, group, "bar", 1000)
+    add(db, group, "bar", 0)
+
+    moved = markers.move(db, marker_id=bar.id, at_ms=2500, now=NOW)
+
+    assert moved.at_ms == 2500
+    assert [n.marker.at_ms for n in markers.for_group(db, group_id=group)] == [
+        0,
+        2500,
+    ]
+
+
+def test_a_marker_moves_within_its_own_moment(db, group):
+    bar = add(db, group, "bar", 1000)
+
+    assert markers.move(db, marker_id=bar.id, at_ms=1010, now=NOW).at_ms == 1010
+
+
+# @openspec track-markers#moved-onto-another
+def test_a_marker_moved_onto_another_is_refused(db, group):
+    add(db, group, "bar", 0)
+    beat = add(db, group, "beat", 1000)
+
+    with pytest.raises(markers.BadMarker):
+        markers.move(db, marker_id=beat.id, at_ms=40, now=NOW)
+
+    assert [n.marker.at_ms for n in markers.for_group(db, group_id=group)] == [
+        0,
+        1000,
+    ]
+
+
+# @openspec track-markers#deleted
+def test_deleting_a_bar_renumbers_those_after_it(db, group):
+    first, second, _ = (add(db, group, "bar", at) for at in (0, 1000, 2000))
+
+    markers.delete(db, marker_id=second.id, now=NOW)
+
+    assert shown(db, group) == ["M1", "M2"]
+    assert repo.get_marker(db, second.id) is None
+    assert repo.get_marker(db, first.id) is not None
+
+
+def test_an_unknown_marker_is_refused(db, group):
+    with pytest.raises(markers.UnknownMarker):
+        markers.move(db, marker_id=404, at_ms=0, now=NOW)
+    with pytest.raises(markers.UnknownMarker):
+        markers.delete(db, marker_id=404, now=NOW)
+    with pytest.raises(markers.UnknownMarker):
+        markers.rename(db, marker_id=404, name="x", now=NOW)
+
+
+# Custom names
+
+
+@pytest.fixture
+def phrase(db, group):
+    """The plan's example up to its phrase, P2: M3 and B9 too."""
+    kinds = ["section", "beat", "beat", "beat", "bar", "beat", "beat", "beat"]
+    for at, kind in enumerate(kinds):
+        add(db, group, kind, at * 500)
+    return add(db, group, "phrase", 4000)
+
+
+# @openspec track-markers#renamed
+def test_a_renamed_marker_keeps_its_kind_and_its_counted_names(db, group, phrase):
+    markers.rename(db, marker_id=phrase.id, name="chorus", now=NOW)
+
+    named = markers.for_group(db, group_id=group)[-1]
+
+    assert named.name == "chorus"
+    assert named.marker.kind == "phrase"
+    assert named.aliases == ("chorus", "P2", "M3", "B9")
+
+
+# @openspec track-markers#sticks
+def test_a_custom_name_survives_renumbering(db, group, phrase):
+    markers.rename(db, marker_id=phrase.id, name="chorus", now=NOW)
+
+    add(db, group, "bar", 3000)
+
+    named = markers.for_group(db, group_id=group)[-1]
+    assert named.name == "chorus"
+    assert named.aliases == ("chorus", "P2", "M4", "B9")
+
+
+# @openspec track-markers#cleared
+def test_a_blank_name_clears_the_custom_one(db, group, phrase):
+    markers.rename(db, marker_id=phrase.id, name="chorus", now=NOW)
+
+    markers.rename(db, marker_id=phrase.id, name="  ", now=NOW)
+
+    assert shown(db, group)[-1] == "P2"
+    cleared = repo.get_marker(db, phrase.id)
+    assert cleared is not None and cleared.name is None
+
+
+def test_a_name_is_trimmed(db, group, phrase):
+    renamed = markers.rename(db, marker_id=phrase.id, name="  chorus ", now=NOW)
+
+    assert renamed.name == "chorus"
+
+
+# @openspec track-markers#name-refused
+@pytest.mark.parametrize("name", ["END", "start", "M7", "b12", "o3", "S1", "intro"])
+def test_a_name_that_could_mean_another_marker_is_refused(db, group, phrase, name):
+    first = markers.for_group(db, group_id=group)[0].marker
+    markers.rename(db, marker_id=first.id, name="Intro", now=NOW)
+
+    with pytest.raises(markers.BadMarker):
+        markers.rename(db, marker_id=phrase.id, name=name, now=NOW)
+
+
+def test_a_marker_may_keep_its_own_custom_name(db, group, phrase):
+    markers.rename(db, marker_id=phrase.id, name="chorus", now=NOW)
+
+    assert markers.rename(db, marker_id=phrase.id, name="Chorus", now=NOW).name == (
+        "Chorus"
+    )
+
+
+# Undo
+
+
+def undone(db, write) -> None:
+    """Run `write`, undo it, and find every journaled row as it was."""
+    before = journaled_rows(db)
+    write()
+    assert journaled_rows(db) != before
+    undo.undo(db, now=NOW)
+    assert journaled_rows(db) == before
+
+
+# @openspec undo#marker-edit-undone
+def test_each_marker_edit_is_undone(db, group):
+    beat = add(db, group, "beat", 1000)
+
+    undone(db, lambda: add(db, group, "bar", 0))
+    undone(db, lambda: add(db, group, "phrase", 1010))
+    undone(db, lambda: markers.move(db, marker_id=beat.id, at_ms=2000, now=NOW))
+    undone(db, lambda: markers.rename(db, marker_id=beat.id, name="hit", now=NOW))
+    undone(db, lambda: markers.delete(db, marker_id=beat.id, now=NOW))
+
+
+def test_the_undo_labels_name_the_marker(db, group, phrase):
+    def label():
+        return undo.newest(db, now=NOW).undo
+
+    bar = add(db, group, "bar", 4500)
+    assert label() == "add M4"
+    add(db, group, "section", 4500)
+    assert label() == "raise M4 to S2"
+    markers.move(db, marker_id=bar.id, at_ms=4600, now=NOW)
+    assert label() == "move S2"
+    markers.rename(db, marker_id=phrase.id, name="chorus", now=NOW)
+    assert label() == "rename P2 to chorus"
+    markers.rename(db, marker_id=phrase.id, name="", now=NOW)
+    assert label() == "rename chorus to P2"
+    markers.delete(db, marker_id=bar.id, now=NOW)
+    assert label() == "delete S2"

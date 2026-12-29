@@ -7,7 +7,7 @@ Every change the player makes is one step on a stack for the practice day, which
 ## Requirements
 
 ### Requirement: Every write is a step
-Every write the player makes on today, the catalogue, media and drills SHALL be recorded as one undo step, however many rows it changes. Undoing a step SHALL leave every row it changed as it was before the step: changed rows get their old values, deleted rows come back with their ids, added rows are removed. Rendering and page state SHALL NOT be steps.
+Every write the player makes on today, the catalogue, media, drills and markers SHALL be recorded as one undo step, however many rows it changes. Undoing a step SHALL leave every row it changed as it was before the step: changed rows get their old values, deleted rows come back with their ids, added rows are removed. Rendering and page state SHALL NOT be steps.
 
 #### Scenario: Stop undone
 - **WHEN** the running exercise is stopped with `normal`, and the step is undone
@@ -24,6 +24,10 @@ Every write the player makes on today, the catalogue, media and drills SHALL be 
 #### Scenario: Log line edit undone
 - **WHEN** a log line's start time is changed, and the step is undone
 - **THEN** the line has its old start time
+
+#### Scenario: Marker edit undone
+- **WHEN** a marker is added, raised, moved, renamed or deleted, and the step is undone
+- **THEN** the set's markers are exactly as they were before
 
 ### Requirement: One stack for the day
 There SHALL be one stack of steps for every page, newest on top, kept in the database. Undo SHALL undo the newest step and remove it from the stack. The stack SHALL hold only steps of the current practice day; steps of earlier days SHALL NOT be undone, and SHALL be pruned.

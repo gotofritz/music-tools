@@ -14,6 +14,7 @@ from typing import Any
 from music_tools.domain.models import (
     Drill,
     Exercise,
+    Marker,
     MediaGroup,
     MediaSource,
     Module,
@@ -69,6 +70,8 @@ MEDIA_SOURCE_COLUMNS = (
 )
 
 DRILL_COLUMNS = ("name", "source", "marker_path", "updated_at")
+
+MARKER_COLUMNS = ("kind", "at_ms", "name")
 
 ENTRY_COLUMNS = (
     "day_id",
@@ -468,6 +471,49 @@ def update_drill(conn: sqlite3.Connection, drill_id: int, **fields: Any) -> Dril
 
 def delete_drill(conn: sqlite3.Connection, drill_id: int) -> None:
     conn.execute("DELETE FROM drill WHERE id = ?", (drill_id,))
+
+
+# --- markers ---------------------------------------------------------------
+
+
+def create_marker(
+    conn: sqlite3.Connection,
+    *,
+    group_id: int,
+    kind: str,
+    at_ms: int,
+    name: str | None = None,
+) -> Marker:
+    cursor = conn.execute(
+        "INSERT INTO marker (group_id, kind, at_ms, name) VALUES (?, ?, ?, ?)",
+        (group_id, kind, at_ms, name),
+    )
+    return _require(get_marker(conn, _row_id(cursor)), "marker")
+
+
+def get_marker(conn: sqlite3.Connection, marker_id: int) -> Marker | None:
+    row = conn.execute("SELECT * FROM marker WHERE id = ?", (marker_id,)).fetchone()
+    return Marker.model_validate(dict(row)) if row else None
+
+
+def markers_for_group(conn: sqlite3.Connection, *, group_id: int) -> list[Marker]:
+    rows = conn.execute(
+        "SELECT * FROM marker WHERE group_id = ? ORDER BY at_ms, id", (group_id,)
+    ).fetchall()
+    return [Marker.model_validate(dict(row)) for row in rows]
+
+
+def update_marker(conn: sqlite3.Connection, marker_id: int, **fields: Any) -> Marker:
+    columns = _check_columns(fields, MARKER_COLUMNS)
+    conn.execute(
+        f"UPDATE marker SET {', '.join(f'{c} = ?' for c in columns)} WHERE id = ?",
+        [fields[column] for column in columns] + [marker_id],
+    )
+    return _require(get_marker(conn, marker_id), "marker")
+
+
+def delete_marker(conn: sqlite3.Connection, marker_id: int) -> None:
+    conn.execute("DELETE FROM marker WHERE id = ?", (marker_id,))
 
 
 # --- days and entries -------------------------------------------------------
