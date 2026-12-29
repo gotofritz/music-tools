@@ -1337,3 +1337,32 @@ fieldset {
   padding-left: calc(1px + 2px);
   color: GrayText;
 }
+
+/* The markers list's row tools: the play icon, and the kind as a pulldown that
+   reads as plain text until it is pointed at. */
+.markers-list td.play { width: 1.5em; }
+.markers-list .seek {
+  border: none;
+  background: none;
+  padding: 0 0.2em;
+  color: GrayText;
+  cursor: pointer;
+}
+.markers-list .seek:hover { color: inherit; }
+.markers-list td.kind select {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.markers-list td.kind select:hover,
+.markers-list td.kind select:focus { appearance: auto; border-color: GrayText; }
+
+/* The show boxes: a kind unticked is hidden from the list, not the canvas. */
+.markers-list.hide-section .marker-section,
+.markers-list.hide-phrase .marker-phrase,
+.markers-list.hide-bar .marker-bar,
+.markers-list.hide-beat .marker-beat,
+.markers-list.hide-offbeat .marker-offbeat { display: none; }
+.markers-filter label { white-space: nowrap; }

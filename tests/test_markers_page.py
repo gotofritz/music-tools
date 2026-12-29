@@ -443,3 +443,66 @@ def test_beats_and_off_beats_are_laid_only_when_asked_for(client, conn, stems):
 
     assert {kind for _, kind, _ in listed(conn, stems)} == {"bar"}
     assert [at for _, _, at in listed(conn, stems)] == [500, 1500, 2500, 3500]
+
+
+# Row tools, toolbar tools
+
+
+# @openspec studio#row-tools
+def test_each_row_starts_with_a_play_icon_and_shows_its_kind_in_a_pulldown(
+    client, conn, stems
+):
+    bar = add(conn, stems, "bar", 1000)
+
+    page = client.get(f"/studio/{stems}").text
+    found = row(page, bar.id)
+
+    assert found.index('class="seek"') < found.index('name="name"')
+    kind = section(found, "<select", "</select>")
+    assert f'hx-post="/studio/{stems}/markers/kind"' in kind
+    assert f'"id": {bar.id}' in kind
+    for value in ("section", "phrase", "bar", "beat", "offbeat"):
+        assert f'value="{value}"' in kind
+    assert '<option value="bar" selected>' in kind
+
+
+# @openspec studio#kind-changed-in-the-list
+def test_the_kind_pulldown_changes_the_kind(client, conn, stems):
+    bar = add(conn, stems, "bar", 1000)
+
+    answer = client.post(
+        f"/studio/{stems}/markers/kind",
+        data={"id": [bar.id], "kind": "beat"},
+        headers=HTMX,
+    )
+
+    assert answer.status_code == 200
+    assert answer.text.lstrip().startswith('<div id="markers-list"')
+    assert listed(conn, stems) == [("B1", "beat", 1000)]
+
+
+def test_a_refused_kind_says_why(client, conn, stems):
+    bar = add(conn, stems, "bar", 1000)
+
+    answer = client.post(
+        f"/studio/{stems}/markers/kind",
+        data={"id": [bar.id], "kind": "chorus"},
+        headers=HTMX,
+    )
+
+    assert answer.status_code == 400
+    assert listed(conn, stems) == [("M1", "bar", 1000)]
+
+
+# @openspec studio#toolbar-tools
+def test_the_toolbar_has_change_type_delete_and_a_filter(client, conn, stems):
+    add(conn, stems, "bar", 1000)
+
+    page = client.get(f"/studio/{stems}").text
+    tools = section(page, 'class="markers-toolbar"', "</form>")
+
+    assert 'class="change-kind" hidden' in tools
+    assert f'data-kind-url="/studio/{stems}/markers/kind"' in tools
+    assert 'class="delete-markers" disabled' in tools
+    for kind in ("section", "phrase", "bar", "beat", "offbeat"):
+        assert f'name="show" value="{kind}" checked' in tools
