@@ -18,7 +18,7 @@ The page SHALL show the lines of the practice day in the order they were started
 - **THEN** the page links to the catalogue and does not list them
 
 ### Requirement: The running card
-The running line SHALL be shown under the finder, at the page's reading width: the exercise's name, speed, target and notes, editable in place, the list of its media, a stop for each of the five intervals, and discard. It SHALL not play the media. A stop and a discard SHALL leave the finder with nothing running.
+The running line SHALL be shown under the finder, at the page's reading width: the exercise's name, speed, target and notes, editable in place, the list of its media with a link to the studio of each track set, a stop for each of the five intervals, and discard. It SHALL not play the media. A stop and a discard SHALL leave the finder with nothing running.
 
 #### Scenario: Five stops
 - **WHEN** one of the five stops is pressed
@@ -38,7 +38,7 @@ The running line SHALL be shown under the finder, at the page's reading width: t
 
 #### Scenario: Drills
 - **WHEN** the exercise has a track set
-- **THEN** the card links to its drills
+- **THEN** the card links to its studio
 
 ### Requirement: END
 END SHALL be offered when the day has lines and none is running. It SHALL move the day under Earlier and leave the page blank. Picking an exercise SHALL bring the day back.

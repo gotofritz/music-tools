@@ -1,6 +1,6 @@
 // The drill editor: check the script as it is typed, and render it in place.
 //
-// The page works without this — save is a form, render a link. What this
+// The page works without this: save is a form, render a link. What this
 // adds: a debounced POST of the text to data-check-url, whose JSON answer
 // redraws the error or the summary and the strip of passes under the text;
 // and a render button that saves first, then fetches the rendered drill into
@@ -17,15 +17,20 @@
   }
 
   function init(root) {
+    if (root.dataset.ready) return;
+    root.dataset.ready = "1";
+    // The render link and its player sit in the studio's render slot, which
+    // is swapped in with the editor when another drill is opened.
+    var slot = document.getElementById("drill-render") || root;
     var form = root.querySelector(".drill-form");
     var text = form.querySelector("textarea");
     var problem = root.querySelector(".drill-problem");
     var summary = root.querySelector(".drill-summary");
     var warnings = root.querySelector(".drill-warnings");
     var strip = root.querySelector(".drill-strip");
-    var render = root.querySelector("a.render");
-    var status = root.querySelector(".drill-status");
-    var audio = root.querySelector("audio");
+    var render = slot.querySelector("a.render");
+    var status = slot.querySelector(".drill-status");
+    var audio = slot.querySelector("audio");
     var timer = 0;
     var asked = 0;
     var url = null;
@@ -136,5 +141,9 @@
     }
   }
 
-  document.querySelectorAll(".drill-editor").forEach(init);
+  function scan() { document.querySelectorAll(".drill-editor").forEach(init); }
+
+  // Opening a drill in the studio swaps the editor in: look again after it.
+  scan();
+  document.addEventListener("htmx:afterSettle", scan);
 })();

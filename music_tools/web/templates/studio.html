@@ -1,0 +1,53 @@
+{# A track set's studio. From the top: the player, the rendered drill, then
+   the markers, loops and drills lists on the left and the script editor on
+   the right. Markers and loops are coming; their lists say so. #}
+{% extends "base.html" %}
+{% block title %}studio — {{ exercise.name }}{% endblock %}
+{% block scripts %}
+    <script src="/static/transport.js" defer></script>
+    <script src="/static/mixer.js" defer></script>
+    <script src="/static/drill_editor.js" defer></script>
+{% endblock %}
+{% block main %}
+<h1>{{ exercise.name }}{% if group.label %} <span class="muted">{{ group.label }}</span>{% endif %}</h1>
+{% include "_player.html" %}
+{% include "_drill_render.html" %}
+<div class="studio-work">
+  <div class="studio-lists">
+    <fieldset class="studio-list">
+      <legend>markers</legend>
+      <p class="muted">Markers are coming: for now a drill reads a Transcribe! export.</p>
+    </fieldset>
+    <fieldset class="studio-list">
+      <legend>loops</legend>
+      <p class="muted">Loops are coming.</p>
+    </fieldset>
+    <fieldset class="studio-list">
+      <legend>drills</legend>
+      {% if drills %}
+      <ul class="drill-list">
+        {% for each in drills %}
+        <li><a href="/studio/{{ group.id }}?drill={{ each.id }}"
+          hx-get="/studio/{{ group.id }}?drill={{ each.id }}" hx-target="#studio-editor"
+          hx-swap="outerHTML" hx-push-url="true">{{ each.name }}</a></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">No drills for this one yet.</p>
+      {% endif %}
+      <details class="new-drill"{% if not drills %} open{% endif %}>
+        <summary>new drill</summary>
+        <form action="/groups/{{ group.id }}/drills" method="post">
+          <label>name <input type="text" name="name" required placeholder="verse, the turnaround"></label>
+          <label>markers <input type="text" name="marker_path" required
+            placeholder="the Transcribe! .txt export, as an absolute path"></label>
+          <p class="muted">The marker file names the bars, beats and cues a script can use,
+            with the same timestamps as the audio. It must be inside {{ media_roots() | map("string") | join(" or ") }}.</p>
+          <button type="submit">create</button>
+        </form>
+      </details>
+    </fieldset>
+  </div>
+  {% include "_studio_editor.html" %}
+</div>
+{% endblock %}

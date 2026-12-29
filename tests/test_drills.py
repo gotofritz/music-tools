@@ -6,117 +6,17 @@ A drill reads its markers from a Transcribe! `.txt` beside the audio, named on i
 from datetime import datetime
 
 import pytest
-from fastapi.testclient import TestClient
 from pydub import AudioSegment
-from pydub.generators import Sine
 
 from music_tools.db import repository as repo
-from music_tools.db.connection import open_db
-from music_tools.db.migrate import migrate
-from music_tools.domain import drills, media
+from music_tools.domain import drills
 from music_tools.domain.loopscript import ScriptError
-from music_tools.web.app import create_app
-from music_tools.web.deps import get_now
 
 NOW = datetime(2026, 12, 27, 1, 0)
 LATER = datetime(2026, 12, 27, 1, 5)
 
 
-def markers(*bars: float) -> str:
-    """A Transcribe! export: a bar marker at each time, four beats in each."""
-    lines = []
-    for at in bars:
-        lines.append(f'0:00:{at:09.6f} Marker (measure): ""')
-        lines.extend(
-            f'0:00:{at + beat * 0.25:09.6f} Marker (beat): ""' for beat in (1, 2, 3)
-        )
-    return "\n".join(lines) + "\n"
-
-
-@pytest.fixture
-def db_path(tmp_path):
-    path = tmp_path / "practice.db"
-    conn = open_db(path)
-    migrate(conn)
-    conn.close()
-    return path
-
-
-@pytest.fixture
-def conn(db_path):
-    conn = open_db(db_path)
-    yield conn
-    conn.close()
-
-
-@pytest.fixture(autouse=True)
-def cache_home(tmp_path, monkeypatch):
-    """The render cache lives beside the database: keep it in tmp_path."""
-    monkeypatch.setenv("MUSIC_TOOLS_DB", str(tmp_path / "practice.db"))
-
-
-@pytest.fixture
-def client(db_path):
-    app = create_app(db_path)
-    app.dependency_overrides[get_now] = lambda: NOW
-    return TestClient(app)
-
-
-@pytest.fixture
-def roots(tmp_path, monkeypatch):
-    root = tmp_path / "TUNES"
-    (root / "le freak").mkdir(parents=True)
-    monkeypatch.setenv("MUSIC_TOOLS_MEDIA_ROOTS", str(root))
-    return root
-
-
-@pytest.fixture
-def le_freak(conn):
-    songs = repo.create_module(conn, name="SONGS", log_group="REPERTOIRE")
-    return repo.create_exercise(
-        conn, module_id=songs.id, name="le freak", speed="66%", target_bpm=133.0
-    )
-
-
-@pytest.fixture
-def stems(conn, le_freak, roots):
-    """Bass and drums, four seconds each: a group of two."""
-    folder = roots / "le freak"
-    tone = Sine(220).to_audio_segment(duration=4000).apply_gain(-6)
-    tone.export(folder / "bass.wav", format="wav")
-    AudioSegment.silent(duration=4000).export(folder / "drums.wav", format="wav")
-    bass = media.attach(
-        conn,
-        exercise_id=le_freak.id,
-        kind="file",
-        path=str(folder / "bass.wav"),
-        label="bass",
-        now=NOW,
-    )
-    media.attach(
-        conn,
-        exercise_id=le_freak.id,
-        kind="file",
-        path=str(folder / "drums.wav"),
-        group_id=bass.group_id,
-        now=NOW,
-    )
-    assert bass.group_id is not None
-    return bass.group_id
-
-
-@pytest.fixture
-def marker_file(roots):
-    path = roots / "le freak" / "markers.txt"
-    path.write_text(markers(0.0, 1.0, 2.0, 3.0))  # four one-second bars
-    return path
-
-
-@pytest.fixture
-def drill(conn, stems, marker_file):
-    return drills.create(
-        conn, group_id=stems, name="verse", marker_path=str(marker_file), now=NOW
-    )
+pytestmark = pytest.mark.usefixtures("cache_home")
 
 
 # The domain
@@ -138,9 +38,9 @@ def test_a_drill_needs_a_name(conn, stems, marker_file):
 
 
 # @openspec drills#file-refused
-def test_the_marker_file_is_held_to_the_roots(conn, stems, tmp_path):
+def test_the_marker_file_is_held_to_the_roots(conn, stems, tmp_path, bar_markers):
     outside = tmp_path / "elsewhere.txt"
-    outside.write_text(markers(0.0))
+    outside.write_text(bar_markers(0.0))
 
     with pytest.raises(drills.BadDrill):
         drills.create(conn, group_id=stems, name="v", marker_path=str(outside), now=NOW)
@@ -268,9 +168,9 @@ def test_rendering_a_script_that_does_not_compile_says_why(conn, drill):
 
 
 # @openspec drills#tune-with-an-intro
-def test_score_time_starts_at_the_first_marker(conn, stems, roots):
+def test_score_time_starts_at_the_first_marker(conn, stems, roots, bar_markers):
     late = roots / "le freak" / "late.txt"
-    late.write_text(markers(1.0, 2.0, 3.0))
+    late.write_text(bar_markers(1.0, 2.0, 3.0))
     drill = drills.create(
         conn, group_id=stems, name="late", marker_path=str(late), now=NOW
     )
@@ -299,42 +199,13 @@ def test_a_drill_can_be_deleted(conn, stems, drill):
 
 
 # @openspec today-page#drills
-def test_the_running_card_links_to_its_drills(client, conn, le_freak, stems):
+def test_the_running_card_links_to_its_studio(client, conn, le_freak, stems):
     client.post(f"/exercises/{le_freak.id}/start", headers={"HX-Request": "true"})
 
     page = client.get("/").text
 
-    assert f'href="/groups/{stems}/drills"' in page
-    assert ">drills</a>" in page
-
-
-def test_the_drills_page_lists_them_and_offers_a_new_one(client, drill, stems):
-    page = client.get(f"/groups/{stems}/drills").text
-
-    assert f'href="/drills/{drill.id}"' in page
-    assert "verse" in page
-    assert f'action="/groups/{stems}/drills"' in page
-    assert 'name="marker_path"' in page
-    assert "<h1>Drills" in page
-    assert "New drill" in page
-    assert "loop" not in page.lower()
-
-
-def test_an_unknown_groups_drills_are_a_404(client, conn):
-    assert client.get("/groups/404/drills").status_code == 404
-
-
-# @openspec drills#new-drill
-def test_creating_a_drill_opens_its_editor(client, conn, stems, marker_file):
-    response = client.post(
-        f"/groups/{stems}/drills",
-        data={"name": "verse", "marker_path": str(marker_file)},
-        follow_redirects=False,
-    )
-
-    assert response.status_code == 303
-    created = drills.for_group(conn, group_id=stems)
-    assert response.headers["location"] == f"/drills/{created[0].id}"
+    assert f'href="/studio/{stems}"' in page
+    assert ">studio</a>" in page
 
 
 # @openspec drills#file-refused
@@ -349,10 +220,10 @@ def test_a_refused_marker_file_is_a_message(client, stems, roots):
 
 
 # @openspec drills#what-can-be-named
-def test_the_editor_shows_the_script_and_what_it_can_name(client, conn, drill):
+def test_the_editor_shows_the_script_and_what_it_can_name(client, conn, stems, drill):
     drills.save(conn, drill_id=drill.id, source="[BAR1] * 2", now=LATER)
 
-    page = client.get(f"/drills/{drill.id}").text
+    page = client.get(f"/studio/{stems}?drill={drill.id}").text
 
     assert "[BAR1] * 2</textarea>" in page
     assert "BAR1–BAR4" in page
@@ -362,16 +233,12 @@ def test_the_editor_shows_the_script_and_what_it_can_name(client, conn, drill):
 
 
 # @openspec drills#broken-script
-def test_the_editor_shows_a_saved_scripts_error(client, conn, drill):
+def test_the_editor_shows_a_saved_scripts_error(client, conn, stems, drill):
     drills.save(conn, drill_id=drill.id, source="[BAR19]", now=LATER)
 
-    page = client.get(f"/drills/{drill.id}").text
+    page = client.get(f"/studio/{stems}?drill={drill.id}").text
 
     assert "line 1, column 2: no bar called BAR19" in page
-
-
-def test_an_unknown_drill_is_a_404(client, conn):
-    assert client.get("/drills/404").status_code == 404
 
 
 def test_the_old_loop_pages_are_gone(client, drill, stems):
@@ -379,7 +246,7 @@ def test_the_old_loop_pages_are_gone(client, drill, stems):
     assert client.get(f"/groups/{stems}/loops").status_code == 404
 
 
-def test_saving_from_the_editor(client, conn, drill):
+def test_saving_from_the_editor_goes_back_to_the_studio(client, conn, stems, drill):
     response = client.post(
         f"/drills/{drill.id}",
         data={"name": "verse 2", "source": "[BAR2]"},
@@ -387,6 +254,7 @@ def test_saving_from_the_editor(client, conn, drill):
     )
 
     assert response.status_code == 303
+    assert response.headers["location"] == f"/studio/{stems}?drill={drill.id}"
     saved = repo.get_drill(conn, drill.id)
     assert saved is not None
     assert (saved.name, saved.source) == ("verse 2", "[BAR2]")
@@ -447,9 +315,9 @@ def test_audio_with_the_markers_gone_is_a_409(client, conn, drill, marker_file):
 
 
 # @openspec drills#deleted
-def test_deleting_goes_back_to_the_groups_drills(client, conn, drill, stems):
+def test_deleting_goes_back_to_the_studio(client, conn, drill, stems):
     response = client.post(f"/drills/{drill.id}/delete", follow_redirects=False)
 
     assert response.status_code == 303
-    assert response.headers["location"] == f"/groups/{stems}/drills"
+    assert response.headers["location"] == f"/studio/{stems}"
     assert repo.get_drill(conn, drill.id) is None

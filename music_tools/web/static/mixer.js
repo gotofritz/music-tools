@@ -28,6 +28,9 @@
 
   var players = [];
 
+  // A write is an undo step: tell the undo buttons, as an HTMX write would.
+  function changed() { document.body.dispatchEvent(new Event("undo-changed")); }
+
   function clock(seconds) {
     var whole = Math.max(0, Math.floor(seconds));
     var rest = whole % 60;
@@ -345,7 +348,7 @@
           if (!response.ok) throw new Error(response.status);
           return response.json();
         })
-        .then(function (answer) { readout.textContent = answer.text; })
+        .then(function (answer) { readout.textContent = answer.text; changed(); })
         .catch(function () { say("The speed could not be saved."); });
     });
 
@@ -393,40 +396,21 @@
       lane.dataset.muted = strip.mute.checked ? "1" : "0";
       var values = { gain: strip.gain.value, offset_ms: lane.dataset.offsetMs || "0" };
       if (strip.mute.checked) values.muted = "on";
-      // On the running card the attachment list shows the same columns, so it
-      // is redrawn from the answer; elsewhere the answer is not needed.
-      var list = document.getElementById("now-media-list");
-      if (window.htmx && list) {
-        htmx.ajax("PATCH", lane.dataset.describeUrl, {
-          target: "#now-media-list", swap: "outerHTML", values: values
-        });
-      } else {
-        fetch(lane.dataset.describeUrl, {
-          method: "PATCH", body: new URLSearchParams(values),
-          headers: { "HX-Request": "true" }
-        }).catch(function () { say("The mix could not be saved."); });
-      }
+      fetch(lane.dataset.describeUrl, {
+        method: "PATCH", body: new URLSearchParams(values),
+        headers: { "HX-Request": "true" }
+      }).then(function (response) {
+        if (!response.ok) throw new Error(response.status);
+        changed();
+      }).catch(function () { say("The mix could not be saved."); });
     }
 
-    // A gain or mute typed into the attachment list is the same column:
-    // the strip and the transport follow it.
-    player.follow = function () {
-      lanes.forEach(function (lane, i) {
-        var id = lane.dataset.id;
-        var gain = document.getElementById("media-" + id + "-gain");
-        var muted = document.getElementById("media-" + id + "-muted");
-        var strip = lane.strip;
-        if (!gain || !strip.gain) return;
-        var g = parseFloat(gain.value);
-        if (!isNaN(g) && g !== parseFloat(strip.gain.value)) {
-          strip.gain.value = g;
-          if (transport) transport.setGain(i, g);
-        }
-        if (muted.checked !== strip.mute.checked) {
-          strip.mute.checked = muted.checked;
-          if (transport) transport.setMuted(i, muted.checked);
-        }
-      });
+    // The studio's keys (see the bottom of this file).
+    player.toggle = function () { if (!playButton.disabled) playButton.click(); };
+    player.restart = function () {
+      if (!transport) return;
+      transport.seek(0);
+      draw();
     };
 
     window.addEventListener("resize", draw);
@@ -442,11 +426,28 @@
       return false;
     });
     document.querySelectorAll(".player").forEach(init);
-    players.forEach(function (player) { if (player.follow) player.follow(); });
   }
 
-  // HTMX swaps the card in when an exercise is started, so look again after
-  // every settle as well as on load.
+  // Look again after every settle as well as on load, for a player swapped in.
   document.addEventListener("DOMContentLoaded", scan);
+
+  // Space plays and pauses the page's player, Enter goes back to the start:
+  // but not while typing, or while a button or a link has the key.
+  function typing(target) {
+    return target.isContentEditable ||
+      /^(INPUT|TEXTAREA|SELECT|BUTTON|A|SUMMARY)$/.test(target.tagName);
+  }
+  document.addEventListener("keydown", function (event) {
+    if (event.ctrlKey || event.metaKey || event.altKey || typing(event.target)) return;
+    var player = players[0];
+    if (!player) return;
+    if (event.key === " ") {
+      event.preventDefault();
+      player.toggle();
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      player.restart();
+    }
+  });
   document.addEventListener("htmx:afterSettle", scan);
 })();

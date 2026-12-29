@@ -1,0 +1,66 @@
+{# The studio's editor: the open drill's script, or what to do when none is.
+   Its own fragment, so opening a drill swaps only this, and the render slot
+   above the lists (`_drill_render.html`) rides along out of band. The script
+   is a plain form: save posts it. drill_editor.js checks it as it is typed. #}
+<section id="studio-editor" class="studio-editor">
+  {% if script %}
+  <h2>{{ script.name }}</h2>
+  <div class="drill-editor" data-check-url="/drills/{{ script.id }}/check"
+       data-save-url="/drills/{{ script.id }}" data-audio-url="/drills/{{ script.id }}/audio">
+    <form class="drill-form" action="/drills/{{ script.id }}" method="post">
+      <label>name <input type="text" name="name" value="{{ script.name }}" required></label>
+      <textarea name="source" rows="14" cols="72" spellcheck="false" autocomplete="off"
+                aria-label="drill script"
+                placeholder="[BAR2:BAR6] * 8">{{ script.source }}</textarea>
+      <button type="submit">save</button>
+    </form>
+    <div class="drill-check" aria-live="polite">
+      <p class="drill-problem problem"{% if not (check.problem or check.error) %} hidden{% endif %}>
+        {{- check.problem or (check.error.text if check.error else "") -}}</p>
+      <p class="drill-summary muted"{% if check.problem or check.error %} hidden{% endif %}>
+        {%- if check.passes %}{{ check.passes | selectattr("opens") | list | length }} passes, {{ "%d:%02d" | format(check.duration // 60, check.duration % 60) }} before any speed change
+        {%- else %}Nothing to play yet{% endif %}</p>
+      <ul class="drill-warnings">
+        {% for warning in check.warnings %}<li>{{ warning }}</li>{% endfor %}
+      </ul>
+      <div class="drill-strip" aria-hidden="true">
+        {% for one in check.passes[:400] %}<span class="{{ "silent" if one.silent else "sound" }}{{ "" if one.opens else " continued" }}"
+          style="flex-grow: {{ "%g" | format(one.length) }}"></span>{% endfor %}
+      </div>
+    </div>
+    <dl class="drill-names">
+      <dt>tracks</dt>
+      <dd>{% for track in check.tracks %}<code>{{ track }}</code> or <code>t{{ loop.index }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+      {% if check.bars %}<dt>bars</dt><dd><code>{{ check.bars }}</code>, and a beat as <code>BAR2.B3</code></dd>{% endif %}
+      {% if check.cues %}<dt>cues</dt><dd>{% for cue in check.cues %}<code>{{ cue }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+      <dt>markers</dt><dd class="muted">{{ script.marker_path }}</dd>
+    </dl>
+    <details class="drill-help">
+      <summary>how to write one</summary>
+  <pre>[BAR2:BAR6] * 8          bars 2 to 6, the end of bar 6 included, eight times
+  [BAR2:BAR8] * 2m         as many whole passes as fill two minutes
+  [BAR3] silent            bar 3's length of silence
+  [BAR2:BAR8] bass=0       one pass without the bass (0–100, or -6dB)
+  [BAR2:BAR8] solo drums   one pass with only the drums; mute works the same
+  let verse = [BAR2:BAR8]  name a range, then: verse * 4
+  repeat 8:                a block, indented under it, eight times
+      verse bass=100
+      verse bass=0
+  speed 80%                at the top: the whole drill's speed (default: the row's)
+  pitch -2                 at the top: semitones
+
+  repeat n in 1..4:        n counts 1, 2, 3, 4; {…} works it out in a name
+      [BAR{n}:BAR{n+3}]
+  [BAR2:BAR8] drums=100    a line indented under a passage is one track's levels
+      bass: [BAR4]=0           over part of it
+      keys each bar: [B3:B4]=0 or over the same beats of every bar</pre>
+    </details>
+    <form class="delete-drill" action="/drills/{{ script.id }}/delete" method="post">
+      <button type="submit">delete this drill</button>
+    </form>
+  </div>
+  {% else %}
+  <p class="muted">Pick a drill or make one, and its script opens here.</p>
+  {% endif %}
+</section>
+{% if oob %}{% include "_drill_render.html" %}{% endif %}
