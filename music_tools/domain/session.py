@@ -38,12 +38,13 @@ from music_tools.domain.models import (
     PracticeEntry,
     StartResult,
 )
-from music_tools.domain.scheduling import Algorithm, next_due
+from music_tools.domain.scheduling import (
+    END_OF_DAY_HOUR,
+    Algorithm,
+    next_due,
+    practice_day_for,
+)
 from music_tools.domain.tempo import parse_tempo
-
-#: Practice past midnight belongs to the evening it started in. Declared but
-#: never used in Code.gs; adopted here.
-END_OF_DAY_HOUR = 4
 
 
 class UnknownExercise(LookupError):
@@ -64,11 +65,6 @@ class EntryClosed(RuntimeError):
 
 #: What a line is called when it was started with nothing said about it.
 DEFAULT_DESCRIPTION = "Practice"
-
-
-def practice_day_for(now: datetime) -> date:
-    """Which practice day an instant falls in, at the 4am boundary."""
-    return (now - timedelta(hours=END_OF_DAY_HOUR)).date()
 
 
 def start_day(
