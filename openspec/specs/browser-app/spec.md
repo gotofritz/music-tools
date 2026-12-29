@@ -7,10 +7,10 @@ Serves the practice app as a page on the player's own machine, usable with the n
 ## Requirements
 
 ### Requirement: Local server
-`practice serve` SHALL serve the app for the chosen database on `127.0.0.1`, port 8567 unless told otherwise, print the address and the database, log each request, and open a browser unless `--no-browser` is given.
+`make serve` SHALL serve the app for the database in `MUSIC_TOOLS_DB`, or the default one, on `127.0.0.1`, port 8567 unless `PORT` says otherwise. It SHALL print the address and the database, log each request, and open a browser unless `BROWSER=no` is given.
 
 #### Scenario: Served
-- **WHEN** `practice serve --no-browser` is run
+- **WHEN** the app is served with `BROWSER=no`
 - **THEN** it prints the database and `http://127.0.0.1:8567/`, and opens no browser
 
 #### Scenario: Requests logged

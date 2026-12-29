@@ -234,53 +234,27 @@ def _context(conn: sqlite3.Connection, drill: Drill) -> _Context:
     if exercise is None or not members:
         raise DrillProblem("this drill's tracks have been removed")
     paths = [_present(member.path or "") for member in members]
-    score, origin = score_for(_present(drill.marker_path), paths[0], whole=True)
+    score, origin = score_for(_present(drill.marker_path), paths[0])
     return _Context(exercise, members, paths, score, origin)
 
 
-def score_for(markers: Path, audio: Path, *, whole: bool) -> tuple[Score, float]:
+def score_for(markers: Path, audio: Path) -> tuple[Score, float]:
     """The score a marker export describes, and where its 0.0 falls in `audio`.
 
-    `whole`: the markers' timestamps are the file's own, so score time 0.0 —
-    the first marker — is that far into it. Otherwise `audio` is a snippet cut
-    in Transcribe! starting at the first marker, as the old `loop` CLI took
-    it, and score time is file time.
+    The markers' timestamps are the file's own, so score time 0.0 — the first
+    marker — is that far into it.
     """
     try:
         entries = parse_markers(markers)
         if not entries:
             raise DrillProblem(f"{markers} has no markers in it")
-        origin = entries[0][0] if whole else 0.0
+        origin = entries[0][0]
         length = renders.duration_seconds(audio)
         return Score.build(entries, length - origin), origin
     except click.ClickException as refused:
         raise DrillProblem(f"{markers.name}: {refused.message}") from None
     except renders.RenderError as unreadable:
         raise DrillProblem(str(unreadable)) from None
-
-
-def render_files(
-    source: str,
-    *,
-    audio: list[Path],
-    markers: Path,
-    whole: bool,
-    cache: Path | None = None,
-) -> tuple[Timeline, Path]:
-    """A script over files named directly, no database: `practice drill`.
-
-    Tracks are called by their files' stems, and a script with no `speed`
-    plays at full speed — there is no exercise to take one from.
-    """
-    score, origin = score_for(markers, audio[0], whole=whole)
-    timeline = compile_script(source, score=score, tracks=[path.stem for path in audio])
-    path = render_timeline(
-        timeline,
-        members=[Member(path) for path in audio],
-        cache=cache or renders.cache_dir(),
-        origin=origin,
-    )
-    return timeline, path
 
 
 def _present(path: str) -> Path:

@@ -1,4 +1,4 @@
-"""The app factory, and the launcher `practice serve` calls.
+"""The app factory, and the launcher `make serve` calls (`web/__main__.py`).
 
 `create_app(db_path)` takes a path rather than reading the environment, so a
 test gets a database of its own without setting `MUSIC_TOOLS_DB` and two apps
