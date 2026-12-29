@@ -6,7 +6,7 @@ Tests first in each: a failing test, then the code. Each test names its scenario
 ## 1. The journal
 
 - [ ] 1.1 `transaction()` as a savepoint that nests; a test that an inner failure rolls back the whole and an inner success commits only with the outer
-- [ ] 1.2 Migration `009_undo.sql`, the temp triggers made by `open_db`, and `domain/undo.py` (`step`, `undo`, `newest`, pruning); tests over a bare table for insert, update, delete, a cascade, `practice-database#pruned` and `undo#stops-at-the-day`
+- [ ] 1.2 Migration `009_undo.sql`, the temp triggers made by `open_db`, and `domain/undo.py` (`step`, `undo`, `redo`, `newest`, pruning); tests over a bare table for insert, update, delete, a cascade, `practice-database#pruned`, `undo#stops-at-the-day`, `undo#undo-then-redo` and `undo#a-write-empties-redo`
 
 ## 2. Every write is a step
 
@@ -16,9 +16,9 @@ Tests first in each: a failing test, then the code. Each test names its scenario
 
 ## 3. The button
 
-- [ ] 3.1 `GET /undo` and `POST /undo`, the button in `base.html`, the `HX-Trigger` middleware; tests for `undo#named`, `undo#nothing-to-undo`, `undo#refreshed-after-a-write`, `undo#keyboard`
-- [ ] 3.2 Cmd+Z in `app.js`; AGENTS.md and the user guide
-- [ ] 3.3 Check by hand: stop, switch, END, an exercise delete and a drill save undone from the button and from the keyboard
+- [ ] 3.1 `GET /undo`, `POST /undo` and `POST /redo`, both buttons in `base.html`, the `HX-Trigger` middleware; tests for `undo#named`, `undo#nothing-to-undo`, `undo#refreshed-after-a-write`, `undo#keyboard`, `undo#redo-named`
+- [ ] 3.2 Cmd+Z and Cmd+Shift+Z in `app.js`; AGENTS.md and the user guide
+- [ ] 3.3 Check by hand: stop, switch, END, an exercise delete and a drill save undone and redone from the buttons and from the keyboard
 
 ## Workflow follow-up
 

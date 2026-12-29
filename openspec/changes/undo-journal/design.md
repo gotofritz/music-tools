@@ -15,7 +15,6 @@ from `web/deps.py`; a practice day runs to 4am (`session.practice_day_for`).
 - One stack, today only, named on a button on every page.
 
 **Non-Goals:**
-- Redo (the decision card on the proposal can change this).
 - Undoing anything outside the database: renders, the cache, files.
 - Undo of an older step out of order.
 
@@ -37,6 +36,10 @@ from `web/deps.py`; a practice day runs to 4am (`session.practice_day_for`).
   transaction: deletes the rows it added, `UPDATE`s rows that still exist to their before image,
   and `INSERT`s rows that are gone, with their ids. Never `INSERT OR REPLACE`: a replace is a
   delete, and the cascade would take the children with it.
+- **Redo comes from the same triggers.** Undoing a step is itself recorded, as a step of kind
+  `redo` with the same label: its before images are the rows as the step left them. Redo applies
+  those images the same way, and that is recorded as a step of kind `undo` again. So redo needs no
+  after images of its own. Recording any other step deletes every `redo` step.
 - **A step is a context manager**, `undo.step(conn, label=..., now=...)`, used by each domain
   write in place of `transaction()`. The domain composes writes, so it is where the step and its
   label belong (it knows the names: `done le freak`, `delete module SLAP`). The label may be set
@@ -47,12 +50,13 @@ from `web/deps.py`; a practice day runs to 4am (`session.practice_day_for`).
   drill writes gain a `now` keyword, which the routes already have from `get_now`.
 - **The day limit**: recording a step, reading the button and undoing all first delete steps
   whose day is not the current practice day. So the stack is empty after 4am with no job to run.
-- **The button**: `GET /undo` answers the button fragment; `base.html` loads it with
+- **The buttons**: `GET /undo` answers both buttons; `base.html` loads it with
   `hx-trigger="load, undo-changed from:body"`. A middleware adds `HX-Trigger: undo-changed` to
   any answer whose request recorded a step (the step marks `request.state` through the
-  connection dependency). `POST /undo` undoes and answers `HX-Refresh: true`, or a redirect to
-  `Referer` without HTMX. 409 when the stack is empty. `app.js` presses the button on
-  Cmd+Z or Ctrl+Z unless the focus is in an input, textarea, select or contenteditable.
+  connection dependency). `POST /undo` and `POST /redo` answer `HX-Refresh: true`, or a redirect to
+  `Referer` without HTMX, and 409 when their stack is empty. `app.js` presses undo on Cmd+Z or
+  Ctrl+Z, and redo with Shift, unless the focus is in an input, textarea, select or
+  contenteditable.
 - **Labels** are short and say what the button will undo: `done le freak`, `switch to espresso`,
   `END`, `edit log line`, `delete exercise espresso`, `attach verse.wav`, `save drill verse`.
 

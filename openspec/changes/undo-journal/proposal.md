@@ -18,14 +18,15 @@ first write, so the journal comes first.
   into yesterday's log.
 - **An undo button on every page names the step** (`undo: done le freak`), and is disabled when
   there is nothing to undo. Cmd+Z, or Ctrl+Z, presses it when no text field has focus.
-- No redo for now (open on the proposal's decision card).
+- **Redo**: a redo button beside undo names the step it will redo, and Cmd+Shift+Z (or
+  Ctrl+Shift+Z) presses it. Any new write empties the redo stack.
 - Not recorded: rendering, the render cache, page state such as open days or chosen columns.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `undo`: the journal, what is a step, the day limit, and the undo button.
+- `undo`: the journal, what is a step, the day limit, redo, and the buttons.
 
 ### Modified Capabilities
 
@@ -34,14 +35,15 @@ first write, so the journal comes first.
 
 ## Impact
 
-- New migration `009_undo.sql`: `undo_step` (label, practice day, time) and `undo_row` (the
+- New migration `009_undo.sql`: `undo_step` (label, practice day, time, and whether it is on the undo or the redo stack) and `undo_row` (the
   table, the row id and its before image as JSON, or none for a row the step added).
 - New `domain/undo.py`. `db/connection.transaction()` becomes reentrant (a savepoint), so a
   step can hold the domain's own transaction.
 - Every write function in `domain/session.py`, `catalogue.py`, `media.py` and `drills.py` runs
   as a step with a label. Those in `catalogue.py`, `media.py` and `drills.py` take `now`, to
   know the practice day.
-- New routes `GET /undo` (the button) and `POST /undo`. The button is in `base.html`, and
-  refreshes after every write through an `HX-Trigger` header. `app.js` gains Cmd+Z.
+- New routes `GET /undo` (both buttons), `POST /undo` and `POST /redo`. The buttons are in
+  `base.html`, and refresh after every write through an `HX-Trigger` header. `app.js` gains
+  Cmd+Z and Cmd+Shift+Z.
 - AGENTS.md: the journal is a rule easy to break (every write is a step), and
   `transaction()` is reentrant. User guide: undo.

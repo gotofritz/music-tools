@@ -52,3 +52,18 @@ Every page SHALL have an undo button that names the newest step (`undo: done le 
 #### Scenario: Keyboard
 - **WHEN** a page is shown
 - **THEN** the button declares the shortcut `Meta+Z Control+Z`
+
+### Requirement: Redo
+Undoing a step SHALL put it on a redo stack, and redo SHALL make the newest undone step again, leaving every row it changed as it was after the step, and put it back on the undo stack. Any new write SHALL empty the redo stack. A redo button beside undo SHALL name the step it will redo (`redo: done le freak`), be disabled with nothing to redo, and be pressed by Cmd+Shift+Z or Ctrl+Shift+Z when no text field has focus. The redo stack SHALL hold only steps of the current practice day.
+
+#### Scenario: Undo then redo
+- **WHEN** the running exercise is stopped with `normal`, undone, then redone
+- **THEN** the exercise, the log line and the day are exactly as they were after the stop
+
+#### Scenario: A write empties redo
+- **WHEN** a step is undone, and then a note is edited
+- **THEN** there is nothing to redo, and the redo button is disabled
+
+#### Scenario: Redo named
+- **WHEN** the newest undone step is stopping `le freak`
+- **THEN** the redo button reads `redo: done le freak` and declares the shortcut `Meta+Shift+Z Control+Shift+Z`
