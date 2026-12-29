@@ -311,3 +311,48 @@ def test_a_new_drill_opens_in_the_studio(client, conn, stems, marker_file):
     created = drills.for_group(conn, group_id=stems)
     assert response.status_code == 303
     assert response.headers["location"] == f"/studio/{stems}?drill={created[0].id}"
+
+
+# @openspec studio#renamed-from-the-heading
+def test_the_drill_is_renamed_from_its_heading(client, conn, stems, drill):
+    page = client.get(f"/studio/{stems}?drill={drill.id}").text
+    editor = section(page, 'id="studio-editor"', "</section>")
+    heading = section(editor, '<h2 id="drill-heading"', "</h2>")
+
+    assert 'class="cell-text"' in heading  # text until it is clicked
+    assert f'hx-post="/drills/{drill.id}/name"' in heading
+    assert editor.count('name="name"') == 1  # no second box for the name
+
+    answer = client.post(
+        f"/drills/{drill.id}/name",
+        data={"name": "chorus"},
+        headers={"HX-Request": "true", "HX-Target": "drill-heading"},
+    )
+
+    assert answer.status_code == 200
+    assert answer.text.count('id="drill-heading"') == 1
+    assert "chorus" in section(answer.text, 'id="drill-heading"', "</h2>")
+    assert 'id="drill-list" hx-swap-oob="true"' in answer.text
+    assert ">chorus</a>" in section(answer.text, 'id="drill-list"', "</ul>")
+    assert 'id="drill-render" class="drill-render" hx-swap-oob="true"' in answer.text
+    assert "render chorus" in answer.text
+    assert 'id="studio-editor"' not in answer.text  # the script is left alone
+    assert drills.get(conn, drill.id).name == "chorus"
+
+
+def test_a_rename_without_htmx_goes_back_to_the_studio(client, conn, stems, drill):
+    answer = client.post(
+        f"/drills/{drill.id}/name", data={"name": "chorus"}, follow_redirects=False
+    )
+
+    assert answer.status_code == 303
+    assert answer.headers["location"] == f"/studio/{stems}?drill={drill.id}"
+
+
+def test_a_blank_name_from_the_heading_is_refused(client, conn, stems, drill):
+    answer = client.post(
+        f"/drills/{drill.id}/name", data={"name": " "}, headers={"HX-Request": "true"}
+    )
+
+    assert answer.status_code == 400
+    assert drills.get(conn, drill.id).name == "verse"

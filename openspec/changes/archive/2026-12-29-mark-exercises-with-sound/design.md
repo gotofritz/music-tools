@@ -55,6 +55,11 @@ studio (colours, type, the player's own look).
 - **Rounded fieldsets everywhere**: `fieldset { border-radius: 6px }`, once, so the running card
   and the switch dialog match the studio.
 
+- **The drill's name is a click-to-edit heading**, with the `editable` macro the log's cells
+  use, so `app.js` already opens it, saves on change and puts it back on Escape. It posts to
+  `POST /drills/{id}/name`, which answers with the heading, and the drills list and the render
+  link out of band. Not the whole editor: that would throw away a script being typed.
+
 ## Risks / Trade-offs
 
 - [A row is redrawn by a route that forgot `studios`] → the template treats a missing map as

@@ -30,7 +30,7 @@ Every track set SHALL have a studio page, as wide as the window. From top to bot
 - **THEN** it redirects to the studio, with that drill open
 
 ### Requirement: Drills in the studio
-The drills list SHALL list the set's drills, with a form for a new one. Opening a drill SHALL put it in the editor without leaving the page, and the address SHALL name it. With no drill open the editor SHALL say to pick or make one.
+The drills list SHALL list the set's drills, with a form for a new one. Opening a drill SHALL put it in the editor without leaving the page, and the address SHALL name it. The open drill's name SHALL be the editor's heading, and the only place to rename it: clicked, it SHALL become a box that saves when it changes, and the list SHALL follow. With no drill open the editor SHALL say to pick or make one.
 
 #### Scenario: Opened in place
 - **WHEN** a drill in the list is clicked
@@ -39,6 +39,10 @@ The drills list SHALL list the set's drills, with a form for a new one. Opening 
 #### Scenario: New drill in the studio
 - **WHEN** a drill is created from the list
 - **THEN** the studio opens with it in the editor
+
+#### Scenario: Renamed from the heading
+- **WHEN** the open drill's heading is clicked, and a new name typed in it
+- **THEN** the drill is saved with that name, the heading and the list show it, and the script being written is left as it is
 
 #### Scenario: None open
 - **WHEN** the studio is opened with no drill named

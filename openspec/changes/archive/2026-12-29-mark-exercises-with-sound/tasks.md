@@ -21,6 +21,7 @@ Tests first in each. Nothing starts before the proposal is accepted.
 - [x] 3.2 Left column: drills in a `<details open>`, markers and loops side by side under it; the editor on the right (`studio#layout`, `studio#drills-hidden`)
 - [x] 3.3 Rounded corners on fieldsets
 - [x] 3.4 Check by hand at a wide and a narrow window: the toggle hides and shows the drills, the editor still fits
+- [x] 3.5 The open drill's name is its heading, edited in place (`studio#renamed-from-the-heading`); the list and the render link follow
 
 ## 4. Finish
 

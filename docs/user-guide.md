@@ -314,7 +314,9 @@ Without JavaScript a set is a stack of separate players, not in sync.
 ## Drills, written as scripts
 
 A set's drills are listed in its studio. Click one and its script opens in the
-editor beside the list, without leaving the page. A drill is a few lines saying what
+editor beside the list, without leaving the page. Its name is the editor's
+heading: click it to rename the drill, and the list follows; the script you are
+writing is left alone. A drill is a few lines saying what
 to play and how, written against the tune's bars and tracks, and the page
 checks it as you type. To start one, open **new drill** under the list and give it a name and the Transcribe!
 marker export for the tune (an absolute path, like an attachment's). Then:

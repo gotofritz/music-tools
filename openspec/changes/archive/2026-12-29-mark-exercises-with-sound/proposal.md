@@ -29,6 +29,8 @@ the two lists side by side.
     loops lists side by side, a little narrower;
   - on the right, the script editor, narrower to make room, as tall as the left column;
   - fieldsets keep their border, with rounded corners, on every page.
+  - the open drill's name is the editor's heading, edited by clicking it, instead of a
+    heading and a name box.
 
 Not in this change: a filter that lists only the exercises with sound files. If the mark is
 not enough on its own, it can come later.
@@ -44,7 +46,7 @@ None.
 - `catalogue`: the exercises column marks an exercise that has a sound file.
 - `today-page`: the finder and the log mark an exercise that has a sound file.
 - `studio`: the page is full width, with the drills list above the markers and loops, which
-  sit side by side, and the editor to their right.
+  sit side by side, and the editor to their right. The drill is renamed from its heading.
 
 ## Impact
 

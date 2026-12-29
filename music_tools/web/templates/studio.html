@@ -18,17 +18,7 @@
   <div class="studio-lists">
     <details class="studio-drills" open>
       <summary>drills</summary>
-      {% if drills %}
-      <ul class="drill-list">
-        {% for each in drills %}
-        <li><a href="/studio/{{ group.id }}?drill={{ each.id }}"
-          hx-get="/studio/{{ group.id }}?drill={{ each.id }}" hx-target="#studio-editor"
-          hx-swap="outerHTML" hx-push-url="true">{{ each.name }}</a></li>
-        {% endfor %}
-      </ul>
-      {% else %}
-      <p class="muted">No drills for this one yet.</p>
-      {% endif %}
+      {% include "_drill_list.html" %}
       <details class="new-drill"{% if not drills %} open{% endif %}>
         <summary>new drill</summary>
         <form action="/groups/{{ group.id }}/drills" method="post">
