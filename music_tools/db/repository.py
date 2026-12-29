@@ -14,6 +14,7 @@ from typing import Any
 from music_tools.domain.models import (
     Drill,
     Exercise,
+    Loop,
     Marker,
     MediaGroup,
     MediaSource,
@@ -529,6 +530,41 @@ def update_marker(conn: sqlite3.Connection, marker_id: int, **fields: Any) -> Ma
 
 def delete_marker(conn: sqlite3.Connection, marker_id: int) -> None:
     conn.execute("DELETE FROM marker WHERE id = ?", (marker_id,))
+
+
+# --- loops -----------------------------------------------------------------
+
+
+def create_loop(
+    conn: sqlite3.Connection,
+    *,
+    group_id: int,
+    start_marker_id: int | None,
+    end_marker_id: int | None,
+    created_at: datetime,
+) -> Loop:
+    cursor = conn.execute(
+        "INSERT INTO loop (group_id, start_marker_id, end_marker_id, created_at)"
+        " VALUES (?, ?, ?, ?)",
+        (group_id, start_marker_id, end_marker_id, created_at.isoformat()),
+    )
+    return _require(get_loop(conn, _row_id(cursor)), "loop")
+
+
+def get_loop(conn: sqlite3.Connection, loop_id: int) -> Loop | None:
+    row = conn.execute("SELECT * FROM loop WHERE id = ?", (loop_id,)).fetchone()
+    return Loop.model_validate(dict(row)) if row else None
+
+
+def loops_for_group(conn: sqlite3.Connection, *, group_id: int) -> list[Loop]:
+    rows = conn.execute(
+        "SELECT * FROM loop WHERE group_id = ? ORDER BY id", (group_id,)
+    ).fetchall()
+    return [Loop.model_validate(dict(row)) for row in rows]
+
+
+def delete_loop(conn: sqlite3.Connection, loop_id: int) -> None:
+    conn.execute("DELETE FROM loop WHERE id = ?", (loop_id,))
 
 
 # --- days and entries -------------------------------------------------------

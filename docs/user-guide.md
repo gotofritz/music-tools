@@ -246,8 +246,7 @@ today's running card, or from the **♪** beside its name in the finder, the
 catalogue and the day log. The page is as wide as the window. From the top it
 has the player, the rendered drill, and then three columns: the markers list,
 the loops list, and the **drills** box, with the set's drills in a pulldown over
-the script editor. Loops are coming; for
-now their list says so.
+the script editor.
 
 Two keys work anywhere on the page except while you type in a box:
 **space** plays and pauses, and **Enter** goes back to the start.
@@ -260,8 +259,8 @@ and the set's drills play the bars and beats you mark (off beats not yet).
 
 Pick a tool in **marker tools**, in the player's controls, by its button or
 its key: **Esc** for the playhead (the button with the red pin), **S**
-section, **P** phrase, **M** bar, **B** beat, **O** off beat. Each button shows
-its key; hover over it for its name.
+section, **P** phrase, **M** bar, **B** beat, **O** off beat, and **L** for
+loops (see Loops). Each button shows its key; hover over it for its name.
 
 - **While it plays**, a tool's key drops that marker where the playhead is.
   Tap along: the taps go in about a second at a time, and each batch is one
@@ -300,6 +299,35 @@ it is playing, it plays on from there.
   (100 ms with shift); **Delete** or **Backspace** deletes it. Each is one
   step to undo.
 
+### Loops
+
+A loop is a stretch of the tune between two markers, or between a marker and
+the tune's **START** or **END**. It belongs to the track set, like the markers,
+and is named after its two ends: **M5 – M9**. It follows them: move M9 and the
+loop ends at the new time; add a bar before M5 and it becomes M6 – M10. Delete
+either marker and its loops go too, and undo brings back both.
+
+There are three ways to make one, and each is one step to undo:
+
+- **The loop tool.** Pick **L** and click near a marker on the waveform, then
+  near another: the loop runs between them. A click with no marker close by is
+  refused, and says so.
+- **From the markers list.** Select markers (shift-click a run) and press
+  **create loops**: you get a loop between each two that are next to each other.
+  Pairs that have a loop already are skipped.
+- **From a stretch you drag.** A drag across the waveform loops the player over
+  it, as before; **save as loop**, in **controls**, keeps it. Hold **Option**
+  (Alt) while you drag and each end snaps to the nearest marker. An end that is
+  on no marker gets an **off beat** made there, so the loop has two markers to
+  hang on; START and END count at the very ends of the tune.
+
+The **loops** list has a row for each, with its name and the times of its two
+ends. **Double-click** a row to loop the player over it. **Click**,
+**shift-click** and **Cmd-** or **Ctrl-click** select rows as in the markers
+list; then **merge** replaces the selected loops with one from the first start
+to the last end, and **delete** (or **Delete** or **Backspace**) removes them.
+The same two markers never make two loops.
+
 ### The player
 
 The studio shows the **waveform** with a red playhead, its pin on the time
@@ -330,6 +358,8 @@ The waves start with the whole tune across. To look closer:
 
 - **+** and **−** in **timeline**, or the keys **+** (or **=**) and **-**, zoom
   in and out around the playhead; **fit** or **0** shows the whole tune again.
+  With a stretch picked (dragged, or a loop double-clicked), **fit** zooms to
+  it first, with a little room either side; press it again for the whole tune.
 - **Cmd** or **Ctrl** with the mouse wheel, or a pinch on a trackpad, zooms
   around the pointer. The closest is two seconds across.
 - Zoomed in, the wheel or a sideways swipe over the waves moves along the tune.

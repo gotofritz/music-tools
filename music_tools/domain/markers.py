@@ -200,6 +200,11 @@ def _check_time(at_ms: int) -> None:
         raise BadMarker("a marker cannot be before the start")
 
 
+def on_moment(conn: sqlite3.Connection, *, group_id: int, at_ms: int) -> Marker | None:
+    """The set's marker within `MOMENT_MS` of `at_ms`, if there is one."""
+    return _on_moment(conn, group_id=group_id, at_ms=at_ms)
+
+
 def _on_moment(
     conn: sqlite3.Connection, *, group_id: int, at_ms: int, but: int | None = None
 ) -> Marker | None:

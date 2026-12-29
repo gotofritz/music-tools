@@ -28,6 +28,8 @@
   }
 
   function show() {
+    var create = document.querySelector("#markers-list .create-loops");
+    if (create) create.disabled = picked().length < 2;
     rows().forEach(function (row) {
       row.classList.toggle("selected", !!selected[row.dataset.id]);
       row.querySelectorAll("input").forEach(function (box) {
@@ -234,11 +236,33 @@
     if (box && box.closest && box.closest(".marker-row")) box.value = box.defaultValue;
   });
 
-  document.addEventListener("htmx:afterSettle", function () {
+  // Only the list's own swaps change the markers: the loops list, which asks
+  // for itself on markers-changed, settles too.
+  document.addEventListener("htmx:afterSettle", function (event) {
+    if (!event.target || event.target.id !== "markers-list") return;
     show();
     document.dispatchEvent(new Event("markers-changed"));
   });
+
+  // Create loops: one between each two selected markers next to each other,
+  // answered with the loops list.
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest && event.target.closest(".create-loops");
+    if (!button) return;
+    var problem = document.getElementById("problem");
+    if (problem) problem.textContent = "";
+    attempt("POST", button.dataset.loopsUrl, { id: picked() }, 1)
+      .then(function (html) {
+        htmx.swap("#loops-list", html, { swapStyle: "outerHTML" });
+        document.body.dispatchEvent(new Event("undo-changed"));
+      })
+      .catch(function (failed) { if (problem) problem.textContent = failed.message; });
+  });
+
+  function clear() { selected = {}; show(); }
   show();
 
-  window.studioMarkers = { send: send, add: add, pending: pending, save: save, list: list };
+  window.studioMarkers = {
+    send: send, add: add, pending: pending, save: save, list: list, clear: clear, attempt: attempt
+  };
 })();

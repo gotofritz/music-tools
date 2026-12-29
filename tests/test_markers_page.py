@@ -45,6 +45,7 @@ def test_the_tools_are_offered_with_their_keys(client, stems):
         ("bar", "m", "bar (M)"),
         ("beat", "b", "beat (B)"),
         ("offbeat", "o", "off beat (O)"),
+        ("loop", "l", "loop (L)"),
     ]:
         button = section(tools, f'data-tool="{tool}"', "</button>")
         assert f'aria-keyshortcuts="{key}"' in button
