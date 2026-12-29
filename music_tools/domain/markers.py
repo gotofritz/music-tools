@@ -43,23 +43,111 @@ def add(
     conn: sqlite3.Connection, *, group_id: int, kind: str, at_ms: int, now: datetime
 ) -> Marker:
     """A marker at `at_ms`, or the one already on that moment, raised if lower."""
+    _check_tap(conn, group_id=group_id, kind=kind, at_ms=at_ms)
+    there = _on_moment(conn, group_id=group_id, at_ms=at_ms)
+    if there is not None and rank(there.kind) >= rank(kind):
+        return there  # no step, so nothing to redo is lost
+    with undo.step(conn, label="", now=now) as step:
+        marker, step.label = _add(conn, group_id=group_id, kind=kind, at_ms=at_ms)
+        return marker
+
+
+def add_many(
+    conn: sqlite3.Connection,
+    *,
+    group_id: int,
+    taps: list[tuple[str, int]],
+    now: datetime,
+) -> list[Marker]:
+    """A batch of `(kind, at_ms)`, in order, each by the moment rule: one step."""
+    if len(taps) == 1:
+        kind, at_ms = taps[0]
+        return [add(conn, group_id=group_id, kind=kind, at_ms=at_ms, now=now)]
+    for kind, at_ms in taps:
+        _check_tap(conn, group_id=group_id, kind=kind, at_ms=at_ms)
+    with undo.step(conn, label=f"tap {len(taps)} markers", now=now):
+        return [
+            _add(conn, group_id=group_id, kind=kind, at_ms=at_ms)[0]
+            for kind, at_ms in taps
+        ]
+
+
+def nudge(
+    conn: sqlite3.Connection,
+    *,
+    group_id: int,
+    marker_ids: list[int],
+    by_ms: int,
+    now: datetime,
+) -> list[Marker]:
+    """Move markers by the same amount, all of them or, if one cannot, none."""
+    moving = _of_group(conn, group_id=group_id, marker_ids=marker_ids)
+    ids = {marker.id for marker in moving}
+    still = [
+        m for m in repo.markers_for_group(conn, group_id=group_id) if m.id not in ids
+    ]
+    for marker in moving:
+        _check_time(marker.at_ms + by_ms)
+        there = next(
+            (m for m in still if abs(m.at_ms - marker.at_ms - by_ms) <= MOMENT_MS), None
+        )
+        if there is not None:
+            raise BadMarker(f"{_shown(conn, there)} is in the way")
+    label = f"nudge {_several(conn, moving)}"
+    with undo.step(conn, label=label, now=now):
+        return [
+            repo.update_marker(conn, marker.id, at_ms=marker.at_ms + by_ms)
+            for marker in moving
+        ]
+
+
+def delete_many(
+    conn: sqlite3.Connection, *, group_id: int, marker_ids: list[int], now: datetime
+) -> None:
+    gone = _of_group(conn, group_id=group_id, marker_ids=marker_ids)
+    with undo.step(conn, label=f"delete {_several(conn, gone)}", now=now):
+        for marker in gone:
+            repo.delete_marker(conn, marker.id)
+
+
+def _check_tap(
+    conn: sqlite3.Connection, *, group_id: int, kind: str, at_ms: int
+) -> None:
     if repo.get_media_group(conn, group_id) is None:
         raise UnknownMarker(f"no track set {group_id}")
     if kind not in KINDS:
         raise BadMarker(f"a marker is one of {', '.join(KINDS)}, not {kind!r}")
     _check_time(at_ms)
+
+
+def _add(
+    conn: sqlite3.Connection, *, group_id: int, kind: str, at_ms: int
+) -> tuple[Marker, str]:
+    """One marker by the moment rule, inside a step: the marker, and what it did."""
     there = _on_moment(conn, group_id=group_id, at_ms=at_ms)
     if there is not None and rank(there.kind) >= rank(kind):
-        return there
-    with undo.step(conn, label="", now=now) as step:
-        if there is None:
-            added = repo.create_marker(conn, group_id=group_id, kind=kind, at_ms=at_ms)
-            step.label = f"add {_shown(conn, added)}"
-            return added
-        before = _shown(conn, there)
-        raised = repo.update_marker(conn, there.id, kind=kind)
-        step.label = f"raise {before} to {_shown(conn, raised)}"
-        return raised
+        return there, ""
+    if there is None:
+        added = repo.create_marker(conn, group_id=group_id, kind=kind, at_ms=at_ms)
+        return added, f"add {_shown(conn, added)}"
+    before = _shown(conn, there)
+    raised = repo.update_marker(conn, there.id, kind=kind)
+    return raised, f"raise {before} to {_shown(conn, raised)}"
+
+
+def _of_group(
+    conn: sqlite3.Connection, *, group_id: int, marker_ids: list[int]
+) -> list[Marker]:
+    found = [
+        repo.get_marker(conn, marker_id) for marker_id in dict.fromkeys(marker_ids)
+    ]
+    if not found or any(m is None or m.group_id != group_id for m in found):
+        raise UnknownMarker("those are not all markers of this track set")
+    return [marker for marker in found if marker is not None]
+
+
+def _several(conn: sqlite3.Connection, picked: list[Marker]) -> str:
+    return _shown(conn, picked[0]) if len(picked) == 1 else f"{len(picked)} markers"
 
 
 def move(
@@ -83,6 +171,8 @@ def rename(
     """Give the marker a custom name, or take it away with a blank one."""
     marker = _marker(conn, marker_id)
     called = name.strip() or None
+    if called is not None and called.casefold() in _counted(conn, marker):
+        called = None  # its own counted name: back to being called by it
     if called is not None:
         _check_name(conn, marker, called)
     before = _shown(conn, marker)
@@ -121,6 +211,15 @@ def _on_moment(
         ),
         None,
     )
+
+
+def _counted(conn: sqlite3.Connection, marker: Marker) -> set[str]:
+    named = next(
+        one
+        for one in for_group(conn, group_id=marker.group_id)
+        if one.marker.id == marker.id
+    )
+    return {alias.casefold() for alias in named.aliases if alias != marker.name}
 
 
 def _shown(conn: sqlite3.Connection, marker: Marker) -> str:

@@ -28,8 +28,9 @@ music_tools/
   web/routes/            thin: parse input, call the domain, render
   web/__main__.py        make serve; db/dump.py is make db-dump
   web/views.py           what a page reads; a write re-reads through it
-  web/static/            transport.js the audio, no DOM; mixer.js the player around it
-                         and its keys; both, with drill_editor.js, load on the studio only
+  web/static/            transport.js the audio, no DOM; mixer.js the player around it,
+                         its keys and the markers on it; markers.js the markers list and
+                         every marker write; all load on the studio only
   domain/                the rules: session (the day log), catalogue, media, tempo,
                          scheduling, render (the cache, ffmpeg), waveform, undo
   domain/loopscript/     the loop language: tokens, parse, compile to a Timeline
@@ -58,6 +59,7 @@ Easy to break, and not obvious from any one file:
 - **The database is the only record of the practice history.** Never lose a row of it.
 - **Migrations are append-only.** Never change what one does; add one.
 - **A marker's counted names (M3, B9) are worked out, never stored**; only a custom name is.
+  The canvas draws the markers from the list's rows, never from data of its own.
 - **A log line is a snapshot** of its exercise. Durations and totals are computed, never
   stored.
 - **Media files are referenced by path, never copied**, and only inside the allowed roots,

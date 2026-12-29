@@ -1,7 +1,7 @@
 {# A track set's studio, as wide as the window. From the top: the player, the
    rendered drill, then two columns. On the left the drills, which fold away,
    and under them the markers and loops side by side; on the right the script
-   editor. Markers and loops are coming; their lists say so. #}
+   editor. The markers tools are in the player's controls. Loops are coming. #}
 {% extends "base.html" %}
 {% block body_class %} class="wide"{% endblock %}
 {% block title %}studio — {{ exercise.name }}{% endblock %}
@@ -9,6 +9,7 @@
     <script src="/static/transport.js" defer></script>
     <script src="/static/mixer.js" defer></script>
     <script src="/static/drill_editor.js" defer></script>
+    <script src="/static/markers.js" defer></script>
 {% endblock %}
 {% block main %}
 <h1>{{ exercise.name }}{% if group.label %} <span class="muted">{{ group.label }}</span>{% endif %}</h1>
@@ -16,7 +17,7 @@
 {% include "_drill_render.html" %}
 <div class="studio-work">
   <div class="studio-lists">
-    <details class="studio-drills" open>
+    <details class="studio-drills">
       <summary>drills</summary>
       {% include "_drill_list.html" %}
       <details class="new-drill"{% if not drills %} open{% endif %}>
@@ -34,7 +35,7 @@
     <div class="studio-pair">
       <fieldset class="studio-list">
         <legend>markers</legend>
-        <p class="muted">Markers are coming: for now a drill reads a Transcribe! export.</p>
+        {% with group_id = group.id %}{% include "_markers_list.html" %}{% endwith %}
       </fieldset>
       <fieldset class="studio-list">
         <legend>loops</legend>

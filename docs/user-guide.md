@@ -246,18 +246,70 @@ today's running card, or from the **♪** beside its name in the finder, the
 catalogue and the day log. The page is as wide as the window. From the top it
 has the player, the rendered drill, and then two columns: on the left the
 **drills**, with the markers and loops lists side by side under them, and on
-the right the script editor. Click **drills** to fold the list away, and again
-to bring it back; it is open each time the page loads. Markers and loops are
-coming; for now their lists say so.
+the right the script editor. The drills list is folded away when the page
+loads: click **drills** to open it, and again to fold it. Loops are coming; for
+now their list says so.
 
 Two keys work anywhere on the page except while you type in a box:
 **space** plays and pauses, and **Enter** goes back to the start.
 
+### Markers
+
+A marker is a point in the tune: a **section**, **phrase**, **bar**, **beat**
+or **off beat**. They belong to the track set, so every track shares them.
+Drills do not read them yet: a drill still reads its Transcribe! file. That
+comes next.
+
+Pick a tool in **marker tools**, in the player's controls, by its button or
+its key: **Esc** for the playhead (the button with the red pin), **S**
+section, **P** phrase, **M** bar, **B** beat, **O** off beat. Each button shows
+its key; hover over it for its name.
+
+- **While it plays**, a tool's key drops that marker where the playhead is.
+  Tap along: the taps go in about a second at a time, and each batch is one
+  step to undo. If your taps land late, set the **tapping delay**: that many
+  milliseconds come off every tap. The browser remembers it.
+- **While it is stopped**, the key picks the tool, and a click on the
+  waveform places that marker. With the playhead, a click seeks as before.
+- **Drag a marker's line** with the playhead tool to move it.
+
+A marker you place or tap is in the list straight away, in grey italics until
+it is saved, which takes a moment. If saving fails it is tried again; if it
+fails twice the row turns red and says why, until you reload the page.
+
+Two markers are never within 50 ms of each other. A lower kind dropped on a
+higher one does nothing (a beat on a bar); a higher one raises the marker
+there (a bar on a beat makes it a bar). An off beat counts as the lowest.
+
+Markers are named as a score is counted, and the names follow when you add or
+delete one: each kind counts from 1 and never starts again, and a marker
+counts for its own kind and every one below it. A section, three beats, a bar,
+three beats and a phrase are **S1, B2, B3, B4, M2, B6, B7, B8, P2**. The list
+shows one name, and hovering over a row shows the rest: P2 is also M3 and B9.
+
+The **markers** list has a row for each, with its name, its time in seconds
+and its kind. **Double-click** the kind to move the playhead to the marker; if
+it is playing, it plays on from there.
+
+- **Double-click** a name or a time to change it. A name you give sticks
+  through any renumbering; clear it, or type the marker's own counted name, to
+  go back to the counted one. START, END, names like M7, and a name another
+  marker already answers to are refused. While you edit a time, **↑** and
+  **↓** (or the box's arrows) step it by 10 ms; it is saved when you press
+  Enter or leave the box. Times are in seconds: 65.5 is 1:05.5.
+- **Click** a row to select it, **shift-click** for a run and **Cmd-** or
+  **Ctrl-click** for one more. **←** and **→** nudge the selection 10 ms
+  (100 ms with shift); **Delete** or **Backspace** deletes it. Each is one
+  step to undo.
+
 ### The player
 
-The studio shows the **waveform** with a red playhead. Click anywhere on it to
-jump there; drag across it to pick a stretch to **loop**. **play**/**pause**,
-the time, and **loop** (your stretch, or the whole file) sit underneath, then:
+The studio shows the **waveform** with a red playhead, its pin on the time
+axis. Click anywhere on it to jump there; drag across it to pick a stretch to
+**loop**. Every control sits above the waves, in boxes: **controls** has
+**play**/**pause** and **loop** (your stretch, or the whole file), **marker
+tools** the markers, and **adjust** the three below. The time played and the
+tune's length are to the left of the time axis.
 
 - **speed** — a slider from 50% to 100% of the row's target BPM. It plays the
   file slower **without changing its pitch**, and writes the new speed back to
@@ -294,8 +346,8 @@ different take is a mistake worth catching early.
 
 A set plays as one tune: one player with a lane per track, every track locked
 to the same clock. The waveforms are stacked with nothing between them; to
-the left of each are the track's name (hover over it to see a long one in
-full), **M** (mute), **S** (solo — with any track soloed you hear only the
+the left of each, in a box headed with the track's name (hover over it to see
+a long one in full), are **M** (mute), **S** (solo — with any track soloed you hear only the
 soloed ones), its **gain** and its **shift**: how many milliseconds later
 (+) or earlier (−) it plays than the others, for a stem that was bounced a
 little out. The arrow keys nudge it by 1 ms, shift-arrow by 10, and the wave

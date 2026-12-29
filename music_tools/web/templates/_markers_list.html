@@ -1,0 +1,40 @@
+{# The set's markers, one row each: the shown name and the time in seconds,
+   each a box that saves on change (the time when it is left, so its arrows
+   can step it more than once); a double-click elsewhere on the row moves
+   the playhead there. The rows' data attributes are what the canvas draws
+   (mixer.js), and what markers.js selects, nudges and deletes. A marker placed
+   or tapped is shown at once from the template, marked as not saved yet, until
+   this comes back with it. Every marker write answers with this. `group_id`,
+   `markers`. #}
+<div id="markers-list" class="markers-list" data-group="{{ group_id }}"
+     data-add-url="/studio/{{ group_id }}/markers"
+     data-nudge-url="/studio/{{ group_id }}/markers/nudge"
+     data-delete-url="/studio/{{ group_id }}/markers/delete">
+  <table>
+    <tbody>
+    {% for named in markers %}
+    {% set marker = named.marker %}
+    <tr class="marker-row marker-{{ marker.kind }}" data-id="{{ marker.id }}"
+        data-at-ms="{{ marker.at_ms }}" data-kind="{{ marker.kind }}" data-name="{{ named.name }}"
+        title="{{ named.aliases | join(", ") }}">
+      <td><input type="text" name="name" value="{{ named.name }}" aria-label="name"
+                 hx-patch="/markers/{{ marker.id }}" hx-trigger="change"
+                 hx-target="#markers-list" hx-swap="outerHTML"></td>
+      <td><input type="number" name="time" value="{{ time_text(marker.at_ms) }}" aria-label="time in seconds"
+                 min="0" step="0.01"
+                 hx-patch="/markers/{{ marker.id }}" hx-trigger="focusout changed, keydown[key=='Enter']"
+                 hx-target="#markers-list" hx-swap="outerHTML"></td>
+      <td class="muted kind" title="double-click to move the playhead here">{{ marker.kind }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted empty"{% if markers %} hidden{% endif %}>No markers yet: pick a tool and click the waveform, or tap along while it plays.</p>
+  <template id="marker-pending">
+    <tr class="marker-row pending" data-at-ms="" data-kind="" data-name="" title="not saved yet">
+      <td class="name">…</td>
+      <td class="time"></td>
+      <td class="muted kind"></td>
+    </tr>
+  </template>
+</div>
