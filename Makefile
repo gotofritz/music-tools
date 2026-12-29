@@ -1,6 +1,7 @@
 PY_PATHS := .
 COV := music_tools
 COVERAGE_MIN := 95
+DUMP_TO ?= backups/practice.sql
 
 include mk/common.mk
 include mk/python.mk
@@ -8,8 +9,6 @@ include mk/python.mk
 .PHONY: db-dump scenarios serve
 
 qa: scenarios
-
-DUMP_TO ?= backups/practice.sql
 
 db-dump: ## Dump the practice database to DUMP_TO (backups/practice.sql)
 	uv run python -m music_tools.db.dump $(DUMP_TO)
