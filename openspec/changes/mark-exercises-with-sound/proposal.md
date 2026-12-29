@@ -1,10 +1,14 @@
-# Proposal: mark the exercises that have a sound file
+# Proposal: mark the exercises that have a sound file, and lay out the studio
 
 ## Why
 
 An exercise has a studio only once a sound file is attached to it, and today the only way
 to find out is to open its card. In a list of exercises, the ones with a sound file look
 the same as the ones without.
+
+The studio is the reading width of the other pages, with the markers, loops and drills lists
+stacked in a narrow column. Markers will be tied to their loops, and that is easier to see with
+the two lists side by side.
 
 ## What Changes
 
@@ -19,6 +23,14 @@ the same as the ones without.
 - With more than one track set, the mark goes to the first, the same one the card's
   **open in the studio** link opens.
 
+- The studio is laid out again, as a layout, not a design:
+  - the page is as wide as the window;
+  - the drills list goes across the whole width above the markers, loops and editor, with a
+    toggle that hides it;
+  - the markers and loops lists sit side by side, a little narrower, and the script editor
+    narrows to make room;
+  - fieldsets keep their border, with rounded corners, on every page.
+
 Not in this change: a filter that lists only the exercises with sound files. If the mark is
 not enough on its own, it can come later.
 
@@ -32,6 +44,8 @@ None.
 
 - `catalogue`: the exercises column marks an exercise that has a sound file.
 - `today-page`: the finder and the log mark an exercise that has a sound file.
+- `studio`: the page is full width, with the drills list above the markers and loops, which
+  sit side by side.
 
 ## Impact
 
@@ -39,5 +53,7 @@ None.
 - `web/views.py`: the contexts that draw these lists carry it.
 - Templates: `_catalogue_exercises.html`, `_finder_list.html`, `_entry_row.html`, and a
   shared macro for the mark. A little CSS.
-- `docs/user-guide.md`: the mark, in the catalogue and today sections.
+- `studio.html` and `app.css` for the studio's layout. The markers work (PR 88) touches the
+  markers box too, so whichever merges second takes the other's layout.
+- `docs/user-guide.md`: the mark, in the catalogue and today sections, and the studio's layout.
 - No migration, no new dependency, no JavaScript.

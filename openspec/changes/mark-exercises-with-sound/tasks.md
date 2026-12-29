@@ -15,7 +15,14 @@ Tests first in each. Nothing starts before the proposal is accepted.
 - [ ] 2.4 Day log: today's lines, earlier days' blocks and the day page, and a row redrawn after an edit
 - [ ] 2.5 Check by hand on the three pages: the mark shows, links to the studio, and the rows still start, switch and drag
 
-## 3. Finish
+## 3. The studio's layout
 
-- [ ] 3.1 `docs/user-guide.md`: the ♪ mark, in the catalogue and the today sections
-- [ ] 3.2 `make qa`
+- [ ] 3.1 The studio is full width, and the other pages keep their reading width
+- [ ] 3.2 Drills across the top in a `<details open>`, then markers, loops and the editor in one row (`studio#layout`, `studio#drills-hidden`)
+- [ ] 3.3 Rounded corners on fieldsets
+- [ ] 3.4 Check by hand at a wide and a narrow window: the toggle hides and shows the drills, the editor still fits
+
+## 4. Finish
+
+- [ ] 4.1 `docs/user-guide.md`: the ♪ mark, in the catalogue and the today sections, and the studio's layout
+- [ ] 4.2 `make qa`

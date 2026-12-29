@@ -13,8 +13,10 @@ also redrawn by the routes that edit a line.
 **Goals:** one cheap answer to "which exercises have a studio, and which one", used by every
 list.
 
-**Non-Goals:** a filter by sound file; marks for videos, scores or links; anything in the
-studio itself.
+For the studio: a layout that places the lists for the markers work to come.
+
+**Non-Goals:** a filter by sound file; marks for videos, scores or links; a visual design of the
+studio (colours, type, the player's own look).
 
 ## Decisions
 
@@ -39,9 +41,23 @@ studio itself.
   says (name, speed, group); the mark is a way to the exercise as it is today, like a link,
   and stores nothing. A line whose exercise was deleted has a null `exercise_id` and no mark.
 
+- **The studio's width** comes from a `wide` class on `<main>`, set by a block in `base.html`
+  that only the studio fills, so the 60rem reading width stays everywhere else. The catalogue's
+  `.miller` exception works the same way.
+- **The drills toggle is a `<details open>`**, its `<summary>` the list's heading. No JavaScript
+  and no stored state: the list is open each time the page loads. Remembering it would need
+  `localStorage` in `mixer.js`, and can come later if it is missed.
+- **The row under the drills is one grid**: `minmax(11rem, 15rem) minmax(11rem, 15rem) minmax(0, 1fr)`,
+  markers, loops, editor. Under about 60rem of window the markers and loops stack above the
+  editor rather than squeeze it.
+- **Rounded fieldsets everywhere**: `fieldset { border-radius: 6px }`, once, so the running card
+  and the switch dialog match the studio.
+
 ## Risks / Trade-offs
 
 - [A row is redrawn by a route that forgot `studios`] → the template treats a missing map as
   empty, so the mark goes missing rather than the page failing; the route tests check the mark
   on a redrawn row.
+- [PR 88 changes the markers box] → the layout here only moves the box; whichever PR merges
+  second keeps the other's contents in the new place.
 - [The ♪ is small] → it has a title and an aria-label; checked by hand on the three pages.
