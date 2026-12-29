@@ -44,7 +44,7 @@ A separator SHALL give four stems, named bass, drums, vocals and other, in that 
 - **THEN** the stems already written are used, and the separator does not run
 
 ### Requirement: Which separators
-Until the player has picked a separator once, a split SHALL run both BS-RoFormer and htdemucs_ft. After a pick, a split SHALL run the picked separator alone, unless the player asks to compare both.
+The separators SHALL be a fixed list, BS-RoFormer and htdemucs_ft to begin with. With two or more, until the player has picked one, a split SHALL run them all; after a pick it SHALL run the picked one alone, unless the player asks to compare. With one, a split SHALL run it alone.
 
 #### Scenario: First split
 - **WHEN** a file is split and no separator has been picked before
@@ -57,6 +57,14 @@ Until the player has picked a separator once, a split SHALL run both BS-RoFormer
 #### Scenario: Compare again
 - **WHEN** a file is split after a pick, with compare both asked for
 - **THEN** both separators run
+
+#### Scenario: One left
+- **WHEN** the list holds htdemucs_ft alone, and a file is split
+- **THEN** only htdemucs_ft runs, and its stems go in without waiting for a pick
+
+#### Scenario: Picked one taken out
+- **WHEN** the remembered pick is no longer in the list
+- **THEN** a split runs every separator in the list, as before any pick
 
 ### Requirement: Stems take the track's place
 When a split by one separator ends, its stems SHALL replace the track in its set, as one undo step: four tracks, each with gain 1, not muted, and the track's shift. The set, its label, its markers and its drills SHALL stay as they were, and the track's file SHALL be left on disk.
@@ -97,6 +105,21 @@ If the track was replaced or removed, or the set gained a track, before the stem
 #### Scenario: Replaced while splitting
 - **WHEN** the track's file is replaced while its split runs
 - **THEN** the stems are not put in, and the split ends saying the track changed
+
+### Requirement: Splitting from the command line
+A file SHALL be split from the command line into a folder, by one separator from the list or by each of them, without the app running and without the database. It SHALL follow the same rules for stems and models as a split in the app, and SHALL exit with an error that says why when it fails.
+
+#### Scenario: Split by hand
+- **WHEN** a file is split from the command line by htdemucs_ft into a folder
+- **THEN** the folder has bass, drums, vocals and other, each as long as the file, and the database is unchanged
+
+#### Scenario: Every separator
+- **WHEN** a file is split from the command line with no separator named
+- **THEN** the folder has the four stems of each separator in the list, each in a folder of its own
+
+#### Scenario: Unknown separator
+- **WHEN** a separator not in the list is named
+- **THEN** it exits with an error that names the separators in the list
 
 ### Requirement: Nothing fetched while serving
 The app SHALL NOT download a model while it serves. The models SHALL be downloaded by a command run beforehand.

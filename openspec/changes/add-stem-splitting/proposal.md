@@ -19,11 +19,15 @@ plain `pip` install, so the app can do the splitting itself.
   split is going.
 - The first time, the file is split by two separators, BS-RoFormer and htdemucs_ft, and the
   studio lets the player listen to both and pick one. The pick is remembered: after that, a
-  split uses that separator alone, unless the player asks to compare both again.
+  split uses that separator alone, unless the player asks to compare both again. The
+  separators are one list in the code: once it is clear which is better, the other is taken
+  out, and with one left a split runs it and never waits for a pick.
 - The stems take the single track's place in its set. The set, its markers and its drills stay
   as they were. Putting the stems in is one undo step.
 - The app writes the stems to a stems folder of its own, beside the database, and never
   deletes them. They are the first files the app writes that the database refers to.
+- `make split SRC=…` runs a separator on any file from the command line and writes the four
+  stems to a folder, without the app or the database.
 - The separators' models are downloaded once by a `make` target. The app itself still fetches
   nothing.
 
@@ -55,6 +59,7 @@ with others, cancelling a running split (#97), and cleaning up stems no track us
   split status, listening to a candidate and picking it; the studio template and `mixer.js`.
 - Dependencies: `mlx-audio-separator`, as an optional extra for Apple Silicon only. Linux CI
   and a machine without it run the app with splitting turned off.
-- `Makefile`: a target that downloads the two models into the app's data folder.
+- `Makefile`: `stems-models`, which downloads the models into the app's data folder, and
+  `split`, which splits a file from the command line.
 - `docs/user-guide.md`: splitting a tune into stems.
 - `audio-playground` is unchanged.

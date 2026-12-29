@@ -22,7 +22,7 @@ A set whose split waits for a pick SHALL offer each separator's stems to listen 
 
 #### Scenario: Waiting for a pick
 - **WHEN** the studio of a set whose split waits for a pick is opened
-- **THEN** it offers BS-RoFormer and htdemucs_ft, each with a way to listen and a button to pick it
+- **THEN** it offers each separator that ran, each with a way to listen and a button to pick it
 
 #### Scenario: Listened to
 - **WHEN** a separator's stems are loaded to listen to

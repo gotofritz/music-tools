@@ -47,7 +47,7 @@ An attachment SHALL refer to its file by path. Removing it SHALL leave the file 
 ## ADDED Requirements
 
 ### Requirement: Split from the box
-The box that adds a sound file, and the box that edits one, SHALL offer to split it into stems, with an option to compare both separators once one has been picked. They SHALL offer it only for a file alone in its set, and only where splitting is available. The file SHALL be saved first, and the split asked for after.
+The box that adds a sound file, and the box that edits one, SHALL offer to split it into stems, with an option to compare the separators once one has been picked, while there is more than one. They SHALL offer it only for a file alone in its set, and only where splitting is available. The file SHALL be saved first, and the split asked for after.
 
 #### Scenario: Added and split
 - **WHEN** a sound file is added with split ticked
@@ -56,6 +56,10 @@ The box that adds a sound file, and the box that edits one, SHALL offer to split
 #### Scenario: Refused file is not split
 - **WHEN** a file outside the allowed folders is added with split ticked
 - **THEN** it is refused, and nothing is queued
+
+#### Scenario: No compare with one separator
+- **WHEN** the list holds one separator, and the add box is opened
+- **THEN** it offers to split, with no option to compare
 
 #### Scenario: Not offered
 - **WHEN** the edit box of a track in a set of two is opened, or splitting is not available

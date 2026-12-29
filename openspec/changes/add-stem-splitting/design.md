@@ -48,9 +48,38 @@ process, with the interpreter named by `MUSIC_TOOLS_SPLITTER_PYTHON`, or else th
   memory would stay in the server process, and the separator's Python version would be pinned
   to the app's.
 
-`stems_cli.py` is the only code that imports the separator. It can't run on Linux, so it's
+`stems_cli.py` is the only code that imports the separator, and is also what `make split`
+runs (below). Its argument parsing and folder layout are in `domain/stems.py` and tested; what
+is left in the script is the call to the separator. It can't run on Linux, so it's
 left out of coverage, the way `rearrange` is, and checked by hand on the Mac (task 2.3). This
 is the one coverage exception the change asks for.
+
+### The separators are one list
+
+`stems.SEPARATORS` is a tuple of `(name, model file)`, BS-RoFormer and htdemucs_ft, and
+everything else reads it: which separators a split runs, whether the box offers to compare,
+and what the studio offers to pick. Taking one out is a one-line change, plus its model in
+`make stems-models`. With one left, a split never waits, and the compare option and the pick
+buttons don't appear. A remembered pick that isn't in the list is ignored. The `stem_split`
+rows of a removed separator stay as history, and its stems stay on disk.
+
+- *Alternative: an environment variable or a setting in the page.* The choice is made once,
+  after listening, and is the developer's. A setting would be one more thing to test and to
+  show for something that changes once.
+
+### `make split`: the same separator without the app
+
+`make split SRC=<file> [SEPARATOR=<name>] [OUT=<folder>]` runs `stems_cli.py` straight, the
+same script the worker runs, with the same interpreter, models and offline setting. It writes
+`<OUT>/<separator>/<stem>.flac`, `OUT` defaulting to a folder beside the source named after it,
+and splits by every separator in the list when none is named. It doesn't open the database or
+the stems folder, and doesn't check the allowed roots, because it is the player at a terminal
+and not the browser. That makes it the tool for the spike (task 1.1), and for comparing the
+separators on a tune before splitting it in the app.
+
+The Architecture section says `practice` has no command line beyond `make serve` and
+`make db-dump`. `make split` is added there as the third, and like those two, it's a make
+target and not a console script.
 
 ### One worker thread, with the queue in the database
 
@@ -154,4 +183,4 @@ any stems already put in are ordinary tracks.
 
 - Which BS-RoFormer checkpoint gives four stems with the best bass: a four-stem MUSDB
   checkpoint, or a six-stem one with guitar and piano folded into other? Task 1.1 decides it by
-  ear on two of the player's tunes. The spec, the tables and the tasks don't depend on it.
+  ear on two of the player's tunes, with `make split`. The spec, the tables and the tasks don't depend on it.
