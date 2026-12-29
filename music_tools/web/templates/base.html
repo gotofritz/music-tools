@@ -19,6 +19,7 @@
         <a href="/">today</a>
         <a href="/catalogue">catalogue</a>
       </nav>
+      <div id="undo" hx-get="/undo" hx-trigger="load" hx-swap="outerHTML"></div>
     </header>
     <main>
       {% include "_problem.html" %}
