@@ -456,3 +456,44 @@ def test_the_note_keeps_the_last_five_changes(conn, stems, drill):
     assert lines[0] == drills.MORE
     assert len(lines) == 6
     assert lines[-1].startswith("a new bar before")
+
+
+# @openspec drills#renumbered
+def test_the_note_shows_over_the_script_and_in_the_pulldown(client, conn, stems, drill):
+    markers.add(conn, group_id=stems, kind="bar", at_ms=1600, now=LATER)
+
+    page = client.get(f"/studio/{stems}?drill={drill.id}").text
+
+    note = page[
+        page.index('class="drill-note"') : page.index(
+            "</form>", page.index('class="drill-note"')
+        )
+    ]
+    assert "a new bar before M3" in note
+    assert f'hx-post="/drills/{drill.id}/note/dismiss"' in note
+    assert page.index('class="drill-note"') < page.index("<textarea")
+    assert 'class="drill-noted"' in page
+
+
+# @openspec drills#saved-or-dismissed
+def test_dismissing_the_note_answers_with_the_pulldown(client, conn, stems, drill):
+    markers.add(conn, group_id=stems, kind="bar", at_ms=1600, now=LATER)
+
+    answer = client.post(
+        f"/drills/{drill.id}/note/dismiss", headers={"HX-Request": "true"}
+    )
+
+    assert answer.status_code == 200
+    assert 'id="drill-list"' in answer.text and 'hx-swap-oob="true"' in answer.text
+    assert 'class="drill-noted"' not in answer.text
+    assert repo.get_drill(conn, drill.id).note is None
+
+
+def test_dismissing_without_javascript_goes_back_to_the_studio(
+    client, conn, stems, drill
+):
+    answer = client.post(f"/drills/{drill.id}/note/dismiss", follow_redirects=False)
+
+    assert answer.status_code == 303
+    assert answer.headers["location"] == f"/studio/{stems}?drill={drill.id}"
+    assert client.post("/drills/999/note/dismiss").status_code == 404

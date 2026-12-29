@@ -7,10 +7,20 @@
   {% if script %}
   <div class="drill-editor" data-check-url="/drills/{{ script.id }}/check"
        data-save-url="/drills/{{ script.id }}" data-audio-url="/drills/{{ script.id }}/audio">
+    {% if script.note %}
+    <div class="drill-note" role="status">
+      <p>The markers changed since this drill was saved. Check that it still plays what you meant:</p>
+      <ul>{% for line in script.note.splitlines() %}<li>{{ line }}</li>{% endfor %}</ul>
+      <form action="/drills/{{ script.id }}/note/dismiss" method="post"
+            hx-post="/drills/{{ script.id }}/note/dismiss" hx-target="closest .drill-note" hx-swap="delete">
+        <button type="submit">dismiss</button>
+      </form>
+    </div>
+    {% endif %}
     <form class="drill-form" action="/drills/{{ script.id }}" method="post">
       <textarea name="source" rows="14" cols="72" spellcheck="false" autocomplete="off"
                 aria-label="drill script"
-                placeholder="[BAR2:BAR6] * 8">{{ script.source }}</textarea>
+                placeholder="[M2:M6] * 8">{{ script.source }}</textarea>
       <button type="submit">save</button>
     </form>
     <div class="drill-check" aria-live="polite">
@@ -35,12 +45,14 @@
     </dl>
     <details class="drill-help">
       <summary>how to write one</summary>
-  <pre>[BAR2:BAR6] * 8          bars 2 to 6, the end of bar 6 included, eight times
-  [BAR2:BAR8] * 2m         as many whole passes as fill two minutes
-  [BAR3] silent            bar 3's length of silence
-  [BAR2:BAR8] bass=0       one pass without the bass (0–100, or -6dB)
-  [BAR2:BAR8] solo drums   one pass with only the drums; mute works the same
-  let verse = [BAR2:BAR8]  name a range, then: verse * 4
+  <pre>[M2:M6] * 8              bars 2 to 6, the end of bar 6 included, eight times
+  [M2..M6] * 8             bars 2 to 5: up to where bar 6 starts
+  [M2:M8] * 2m             as many whole passes as fill two minutes
+  [M3] silent              bar 3's length of silence
+  [M2.B3:B12]              any marker by any name: S2, P3, M7, B27, O4, chorus
+  [M2:M8] bass=0           one pass without the bass (0–100, or -6dB)
+  [M2:M8] solo drums       one pass with only the drums; mute works the same
+  let verse = [M2:M8]      name a range, then: verse * 4
   repeat 8:                a block, indented under it, eight times
       verse bass=100
       verse bass=0
@@ -48,9 +60,9 @@
   pitch -2                 at the top: semitones
 
   repeat n in 1..4:        n counts 1, 2, 3, 4; {…} works it out in a name
-      [BAR{n}:BAR{n+3}]
-  [BAR2:BAR8] drums=100    a line indented under a passage is one track's levels
-      bass: [BAR4]=0           over part of it
+      [M{n}:M{n+3}]
+  [M2:M8] drums=100        a line indented under a passage is one track's levels
+      bass: [M4]=0             over part of it
       keys each bar: [B3:B4]=0 or over the same beats of every bar</pre>
     </details>
   </div>

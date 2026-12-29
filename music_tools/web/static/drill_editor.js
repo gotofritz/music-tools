@@ -111,6 +111,10 @@
       fetch(root.dataset.saveUrl, { method: "POST", body: values, headers: { "HX-Request": "true" } })
         .then(function (response) {
           if (!response.ok) return response.text().then(function (body) { throw new Error(plain(body)); });
+          // A changed script was saved, which clears the markers' note.
+          var note = root.querySelector(".drill-note");
+          if (note && text.value !== text.defaultValue) note.remove();
+          text.defaultValue = text.value;
           status.textContent = "Rendering…";
           return fetch(root.dataset.audioUrl);
         })
