@@ -1,0 +1,29 @@
+{# The set's markers, one row each: the shown name and the time, each a box
+   that saves on change. The rows' data attributes are what the canvas draws
+   (mixer.js), and what markers.js selects, nudges and deletes. Every marker
+   write answers with this. `group_id`, `markers`. #}
+<div id="markers-list" class="markers-list" data-group="{{ group_id }}"
+     data-add-url="/studio/{{ group_id }}/markers"
+     data-nudge-url="/studio/{{ group_id }}/markers/nudge"
+     data-delete-url="/studio/{{ group_id }}/markers/delete">
+  {% if markers %}
+  <table>
+    {% for named in markers %}
+    {% set marker = named.marker %}
+    <tr class="marker-row marker-{{ marker.kind }}" data-id="{{ marker.id }}"
+        data-at-ms="{{ marker.at_ms }}" data-kind="{{ marker.kind }}" data-name="{{ named.name }}"
+        title="{{ named.aliases | join(", ") }}">
+      <td><input type="text" name="name" value="{{ named.name }}" aria-label="name"
+                 hx-patch="/markers/{{ marker.id }}" hx-trigger="change"
+                 hx-target="#markers-list" hx-swap="outerHTML"></td>
+      <td><input type="text" name="time" value="{{ time_text(marker.at_ms) }}" aria-label="time"
+                 hx-patch="/markers/{{ marker.id }}" hx-trigger="change"
+                 hx-target="#markers-list" hx-swap="outerHTML"></td>
+      <td class="muted">{{ marker.kind }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">No markers yet: pick a tool and click the waveform, or tap along while it plays.</p>
+  {% endif %}
+</div>

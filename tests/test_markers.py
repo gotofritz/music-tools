@@ -329,6 +329,14 @@ def test_a_blank_name_clears_the_custom_one(db, group, phrase):
     assert cleared is not None and cleared.name is None
 
 
+def test_its_own_counted_name_clears_the_custom_one(db, group, phrase):
+    markers.rename(db, marker_id=phrase.id, name="chorus", now=NOW)
+
+    markers.rename(db, marker_id=phrase.id, name="m3", now=NOW)
+
+    assert shown(db, group)[-1] == "P2"
+
+
 def test_a_name_is_trimmed(db, group, phrase):
     renamed = markers.rename(db, marker_id=phrase.id, name="  chorus ", now=NOW)
 
@@ -392,3 +400,147 @@ def test_the_undo_labels_name_the_marker(db, group, phrase):
     assert label() == "rename chorus to P2"
     markers.delete(db, marker_id=bar.id, now=NOW)
     assert label() == "delete S2"
+
+
+# Several at once
+
+
+@pytest.fixture
+def other_group(db, group):
+    first = repo.get_media_group(db, group)
+    assert first is not None
+    return repo.create_media_group(
+        db, exercise_id=first.exercise_id, position=1, added_at=NOW
+    ).id
+
+
+def steps(db) -> int:
+    return db.execute("SELECT COUNT(*) FROM undo_step").fetchone()[0]
+
+
+# @openspec track-markers#added-together
+def test_a_batch_is_added_in_one_step(db, group):
+    before = steps(db)
+
+    added = markers.add_many(
+        db,
+        group_id=group,
+        taps=[("beat", 500), ("beat", 1000), ("beat", 1500)],
+        now=NOW,
+    )
+
+    assert [marker.at_ms for marker in added] == [500, 1000, 1500]
+    assert shown(db, group) == ["B1", "B2", "B3"]
+    assert steps(db) == before + 1
+    assert undo.newest(db, now=NOW).undo == "tap 3 markers"
+    undo.undo(db, now=NOW)
+    assert shown(db, group) == []
+
+
+def test_a_batch_of_one_is_named_as_an_add(db, group):
+    markers.add_many(db, group_id=group, taps=[("bar", 0)], now=NOW)
+
+    assert undo.newest(db, now=NOW).undo == "add M1"
+
+
+def test_a_batch_follows_the_moment_rule_in_order(db, group):
+    markers.add_many(
+        db,
+        group_id=group,
+        taps=[("beat", 1000), ("bar", 1020), ("offbeat", 1010)],
+        now=NOW,
+    )
+
+    listed = markers.for_group(db, group_id=group)
+    assert [(n.marker.kind, n.marker.at_ms) for n in listed] == [("bar", 1000)]
+
+
+def test_a_batch_with_a_bad_tap_adds_none(db, group):
+    with pytest.raises(markers.BadMarker):
+        markers.add_many(
+            db, group_id=group, taps=[("beat", 500), ("beat", -3)], now=NOW
+        )
+
+    assert shown(db, group) == []
+
+
+# @openspec track-markers#nudged-together
+def test_markers_are_nudged_together(db, group):
+    one, two, still = (add(db, group, "beat", at) for at in (0, 500, 2000))
+
+    markers.nudge(db, group_id=group, marker_ids=[one.id, two.id], by_ms=10, now=NOW)
+
+    assert [n.marker.at_ms for n in markers.for_group(db, group_id=group)] == [
+        10,
+        510,
+        2000,
+    ]
+    assert undo.newest(db, now=NOW).undo == "nudge 2 markers"
+
+
+def test_markers_next_to_each_other_can_be_nudged_into_each_others_place(db, group):
+    one, two = (add(db, group, "beat", at) for at in (1000, 1060))
+
+    markers.nudge(db, group_id=group, marker_ids=[one.id, two.id], by_ms=40, now=NOW)
+
+    assert [n.marker.at_ms for n in markers.for_group(db, group_id=group)] == [
+        1040,
+        1100,
+    ]
+
+
+# @openspec track-markers#nudge-refused
+def test_a_nudge_onto_a_still_marker_or_before_the_start_moves_none(db, group):
+    one, two, _ = (add(db, group, "beat", at) for at in (0, 500, 600))
+    before = journaled_rows(db)
+
+    with pytest.raises(markers.BadMarker):
+        markers.nudge(
+            db, group_id=group, marker_ids=[one.id, two.id], by_ms=80, now=NOW
+        )
+    with pytest.raises(markers.BadMarker):
+        markers.nudge(db, group_id=group, marker_ids=[one.id], by_ms=-1, now=NOW)
+
+    assert journaled_rows(db) == before
+
+
+# @openspec track-markers#deleted-together
+def test_markers_are_deleted_together(db, group):
+    kept, *gone = (add(db, group, "bar", at) for at in (0, 1000, 2000, 3000))
+    last = add(db, group, "bar", 4000)
+
+    markers.delete_many(
+        db, group_id=group, marker_ids=[marker.id for marker in gone], now=NOW
+    )
+
+    assert [n.marker.id for n in markers.for_group(db, group_id=group)] == [
+        kept.id,
+        last.id,
+    ]
+    assert shown(db, group) == ["M1", "M2"]
+    assert undo.newest(db, now=NOW).undo == "delete 3 markers"
+
+
+# @openspec track-markers#another-set-s-marker
+def test_another_sets_marker_is_refused(db, group, other_group):
+    mine = add(db, group, "bar", 0)
+    theirs = add(db, other_group, "bar", 0)
+    before = journaled_rows(db)
+
+    with pytest.raises(markers.UnknownMarker):
+        markers.nudge(
+            db, group_id=group, marker_ids=[mine.id, theirs.id], by_ms=10, now=NOW
+        )
+    with pytest.raises(markers.UnknownMarker):
+        markers.delete_many(db, group_id=group, marker_ids=[theirs.id], now=NOW)
+
+    assert journaled_rows(db) == before
+
+
+def test_one_marker_nudged_or_deleted_is_named(db, group):
+    bar = add(db, group, "bar", 0)
+
+    markers.nudge(db, group_id=group, marker_ids=[bar.id], by_ms=10, now=NOW)
+    assert undo.newest(db, now=NOW).undo == "nudge M1"
+    markers.delete_many(db, group_id=group, marker_ids=[bar.id], now=NOW)
+    assert undo.newest(db, now=NOW).undo == "delete M1"

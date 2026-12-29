@@ -1,0 +1,15 @@
+{# The markers tools. The picked one is pressed; a click on the waveform
+   places its marker, or with the playhead seeks. While playing, a tool's key
+   drops its marker at the playhead, less the tapping delay (kept in the
+   browser). mixer.js does the work. #}
+<fieldset class="marker-tools">
+  <legend>marker tools</legend>
+  {% for tool, key, shown in [("playhead", "Escape", "playhead (Esc)"), ("section", "s", "section (s)"),
+                              ("phrase", "p", "phrase (p)"), ("bar", "m", "bar (m)"),
+                              ("beat", "b", "beat (b)"), ("offbeat", "o", "off beat (o)")] %}
+  <button type="button" class="tool" data-tool="{{ tool }}" aria-keyshortcuts="{{ key }}"
+          aria-pressed="{{ "true" if tool == "playhead" else "false" }}">{{ shown }}</button>
+  {% endfor %}
+  <label class="tap-delay" title="how late your taps land, taken off each one">tapping delay
+    <input type="number" name="tap_delay" min="0" max="500" step="5" value="0"> ms</label>
+</fieldset>

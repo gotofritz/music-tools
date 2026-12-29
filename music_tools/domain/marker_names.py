@@ -8,6 +8,7 @@ on their own. A marker is shown by its custom name, or else by its letter and
 counter, and answers to that and to every counted name below it.
 """
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
@@ -49,3 +50,23 @@ def names(markers: Iterable[Marker]) -> list[Named]:
             Named(marker, name=(custom + counted)[0], aliases=custom + counted)
         )
     return named
+
+
+def time_text(at_ms: int) -> str:
+    """A marker's time as the list shows it: `1:02.350`."""
+    minutes, rest = divmod(at_ms, 60_000)
+    return f"{minutes}:{rest // 1000:02d}.{rest % 1000:03d}"
+
+
+TIME = re.compile(r"^(?:(\d+):)?(\d+(?:\.\d*)?)$")
+
+
+def parse_time(text: str) -> int:
+    """`1:05.5`, `1:05.500` or `65.5` as milliseconds. Raises ValueError otherwise."""
+    found = TIME.match(text.strip())
+    if found is None:
+        raise ValueError(
+            f"{text.strip() or 'nothing'} is not a time: write 1:05.5 or 65.5"
+        )
+    minutes, seconds = found.groups()
+    return round((int(minutes or 0) * 60 + float(seconds)) * 1000)

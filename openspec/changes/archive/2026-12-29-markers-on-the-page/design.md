@@ -1,7 +1,8 @@
 ## Context
 
-The studio (`studio.html`) has the player (`_player.html`, driven by `mixer.js` over
-`transport.js`) and a placeholder markers list. `domain/markers.py` adds, moves, renames and
+The studio (`studio.html`, full width since PR 90) has the player (`_player.html`, driven by
+`mixer.js` over `transport.js`), and under the drills list the markers and loops lists side by
+side, both placeholders. `domain/markers.py` adds, moves, renames and
 deletes one marker at a time, each an undo step, and `marker_names` works out the names. The
 canvas maps x to tune seconds already: `at(event)` in `mixer.js`, so a click or a drag is a
 time in the set.
@@ -45,6 +46,8 @@ time in the set.
 - **Dragging**: with the playhead tool, a mousedown within 4 px of a marker line grabs it; the
   line follows the mouse and the mouseup sends `PATCH /markers/{id}` with `at_ms`. Elsewhere a
   mousedown seeks or loops, as now.
+- **The tools sit above the player**, as the plan's layout has it, in a fieldset like the
+  lists. The time axis is drawn for a lone file too, so its markers have names.
 - **Drawn**: a 1 px line per marker across each lane, 2 px for phrases and 3 px for sections,
   off beats dashed, and the shown name on the axis, skipped where it would overlap the last.
 

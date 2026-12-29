@@ -21,7 +21,7 @@
   <p class="muted">A track set of {{ card.sources | length }}, played as one.</p>
   {% endif %}
   <div class="tracks">
-    {% if card.is_set %}<canvas class="axis" aria-hidden="true"></canvas>{% endif %}
+    <canvas class="axis" aria-hidden="true"></canvas>
     {% for track in card.sources %}
     <div class="track" data-id="{{ track.id }}"
          data-audio-url="/media/{{ track.id }}/audio"

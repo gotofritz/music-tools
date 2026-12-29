@@ -7,11 +7,11 @@ One page for each track set: its player, the rendered drill, the markers, loops 
 ## Requirements
 
 ### Requirement: A studio for each track set
-Every track set SHALL have a studio page, as wide as the window. From top to bottom it SHALL show the exercise's name and the set's, the player, the rendered drill, and then two columns: on the left the drills list, and under it the markers and loops lists side by side, together as wide as the drills list; on the right the script editor, as tall as the left column. The drills list SHALL have a toggle that hides it and shows it again. A set that is gone SHALL be a 404.
+Every track set SHALL have a studio page, as wide as the window. From top to bottom it SHALL show the exercise's name and the set's, the markers tools, the player, the rendered drill, and then two columns: on the left the drills list, and under it the markers and loops lists side by side, together as wide as the drills list; on the right the script editor, as tall as the left column. The drills list SHALL have a toggle that hides it and shows it again. A set that is gone SHALL be a 404.
 
 #### Scenario: Layout
 - **WHEN** the studio of a set with two tracks is opened
-- **THEN** it has the player with two lanes and the rendered drill area, then the drills list above the markers and loops lists, with the editor to their right
+- **THEN** it has the markers tools, the player with two lanes and the rendered drill area, then the drills list above the markers and loops lists, with the editor to their right
 
 #### Scenario: Drills hidden
 - **WHEN** the drills list's toggle is pressed
@@ -19,7 +19,7 @@ Every track set SHALL have a studio page, as wide as the window. From top to bot
 
 #### Scenario: Placeholders
 - **WHEN** the studio is opened
-- **THEN** the markers and loops lists say they are coming
+- **THEN** the loops list says it is coming
 
 #### Scenario: No such set
 - **WHEN** the studio of a set that does not exist is asked for
@@ -49,8 +49,68 @@ The drills list SHALL list the set's drills, with a form for a new one. Opening 
 - **THEN** the editor says to pick a drill or make one
 
 ### Requirement: Studio keys
-Space SHALL stop and continue the player, and Enter SHALL jump to the start, unless a text box, a menu or a button has focus.
+Space SHALL stop and continue the player, and Enter SHALL jump to the start. Esc SHALL pick the playhead tool. While playing, `s`, `p`, `m`, `b` and `o` SHALL drop a section, phrase, bar, beat or off beat at the playhead; while stopped they SHALL pick that tool. No key SHALL act while a text box, a menu or a button has focus.
 
 #### Scenario: Keys declared
 - **WHEN** the studio is shown
-- **THEN** the player declares the shortcuts `Space` and `Enter`
+- **THEN** the player declares the shortcuts `Space` and `Enter`, and each tool its own key
+
+### Requirement: Markers tools
+The studio SHALL have a fieldset of tools: playhead, section, phrase, bar, beat and off beat, with the playhead picked first, and a tapping delay in milliseconds that is taken off every tap. With a marker tool picked, a click on the waveform SHALL place that marker where it was clicked; with the playhead, it SHALL seek.
+
+#### Scenario: Tools
+- **WHEN** the studio is opened
+- **THEN** it offers the six tools with their keys, the playhead picked, and the tapping delay
+
+#### Scenario: Placed
+- **WHEN** a bar is placed at 2.5 s
+- **THEN** the set has a bar at 2500 ms and the list shows it
+
+### Requirement: Taps
+Markers tapped during playback SHALL be sent together, and a batch SHALL be one undo step. Each tap SHALL follow the moment rule as if added alone.
+
+#### Scenario: A batch
+- **WHEN** four beats are tapped and sent together
+- **THEN** the set has four more beats, and one undo takes them all away
+
+#### Scenario: A tap on a marker
+- **WHEN** a beat is tapped 20 ms from a bar
+- **THEN** the bar stays as it is
+
+### Requirement: Markers on the canvas
+Every marker SHALL be drawn across every lane at its time, with its name on the time axis. Dragging a marker with the playhead tool SHALL move it.
+
+#### Scenario: Drawn
+- **WHEN** the studio of a set with markers is shown
+- **THEN** each marker is on the page with its kind, its time and its shown name, for the canvas to draw
+
+#### Scenario: Dragged
+- **WHEN** a marker is dragged to 3.2 s
+- **THEN** it is at 3200 ms, and a drag onto another marker is refused with a message
+
+### Requirement: Markers list
+The markers list SHALL show each marker's shown name and its time as minutes, seconds and milliseconds, both editable in place. A time SHALL be accepted as `m:ss.mmm` or as seconds. Selected markers SHALL be nudged together by the left and right keys, 10 ms at a time or 100 ms with shift, and deleted together by Delete or Backspace, each as one undo step. A refused edit SHALL say why and change nothing.
+
+#### Scenario: Listed
+- **WHEN** a set has a bar at 62.35 s
+- **THEN** the list shows it as M1 at 1:02.350
+
+#### Scenario: Renamed in place
+- **WHEN** the name box of P2 is changed to chorus
+- **THEN** only the list is redrawn, with chorus
+
+#### Scenario: Retimed in place
+- **WHEN** a time box is changed to 1:05.5 or to 65.5
+- **THEN** the marker is at 65500 ms
+
+#### Scenario: Edit refused
+- **WHEN** a name box is changed to END, or a time box to a time on another marker or to no time at all
+- **THEN** the answer is a 400 that says why, and the marker is unchanged
+
+#### Scenario: Nudged
+- **WHEN** two selected markers are nudged right by 10 ms
+- **THEN** both are 10 ms later, and one undo puts them back
+
+#### Scenario: Deleted together
+- **WHEN** three selected markers are deleted
+- **THEN** they are gone, and one undo brings them back

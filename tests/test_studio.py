@@ -44,7 +44,8 @@ def test_the_studio_has_the_player_render_lists_and_editor_in_order(
 ):
     page = client.get(f"/studio/{stems}").text
 
-    parts = ['class="player set"', 'id="drill-render"', 'class="studio-lists"']
+    parts = ['class="marker-tools"', 'class="player set"', 'id="drill-render"']
+    parts += ['class="studio-lists"']
     parts += ["<summary>drills</summary>", "<legend>markers</legend>"]
     parts += ["<legend>loops</legend>", 'id="studio-editor"']
     at = [page.index(part) for part in parts]
@@ -79,13 +80,13 @@ def test_the_drills_list_is_a_toggle_open_on_load(client, stems, drill):
 
 
 # @openspec studio#placeholders
-def test_the_markers_and_loops_lists_are_placeholders(client, stems):
+def test_the_loops_list_is_a_placeholder(client, stems):
     page = client.get(f"/studio/{stems}").text
     lists = section(page, 'class="studio-lists"', 'id="studio-editor"')
 
-    assert "<legend>markers</legend>" in lists
     assert "<legend>loops</legend>" in lists
-    assert lists.count("coming") == 2
+    assert lists.count("coming") == 1
+    assert 'id="markers-list"' in lists
 
 
 # @openspec studio#no-such-set

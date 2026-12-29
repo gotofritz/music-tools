@@ -244,14 +244,53 @@ Every sound file is in a track set, and every set has a **studio**: open it
 from the exercise's card in the catalogue, or from the **studio** link on
 today's running card, or from the **♪** beside its name in the finder, the
 catalogue and the day log. The page is as wide as the window. From the top it
-has the player, the rendered drill, and then two columns: on the left the
+has the marker tools, the player, the rendered drill, and then two columns: on the left the
 **drills**, with the markers and loops lists side by side under them, and on
 the right the script editor. Click **drills** to fold the list away, and again
-to bring it back; it is open each time the page loads. Markers and loops are
-coming; for now their lists say so.
+to bring it back; it is open each time the page loads. Loops are coming; for
+now their list says so.
 
 Two keys work anywhere on the page except while you type in a box:
 **space** plays and pauses, and **Enter** goes back to the start.
+
+### Markers
+
+A marker is a point in the tune: a **section**, **phrase**, **bar**, **beat**
+or **off beat**. They belong to the track set, so every track shares them.
+Drills do not read them yet: a drill still reads its Transcribe! file. That
+comes next.
+
+Pick a tool in **marker tools**, by its button or its key: **Esc** for the
+playhead, **s** section, **p** phrase, **m** bar, **b** beat, **o** off beat.
+
+- **While it plays**, a tool's key drops that marker where the playhead is.
+  Tap along: the taps go in about a second at a time, and each batch is one
+  step to undo. If your taps land late, set the **tapping delay**: that many
+  milliseconds come off every tap. The browser remembers it.
+- **While it is stopped**, the key picks the tool, and a click on the
+  waveform places that marker. With the playhead, a click seeks as before.
+- **Drag a marker's line** with the playhead tool to move it.
+
+Two markers are never within 50 ms of each other. A lower kind dropped on a
+higher one does nothing (a beat on a bar); a higher one raises the marker
+there (a bar on a beat makes it a bar). An off beat counts as the lowest.
+
+Markers are named as a score is counted, and the names follow when you add or
+delete one: each kind counts from 1 and never starts again, and a marker
+counts for its own kind and every one below it. A section, three beats, a bar,
+three beats and a phrase are **S1, B2, B3, B4, M2, B6, B7, B8, P2**. The list
+shows one name, and hovering over a row shows the rest: P2 is also M3 and B9.
+
+The **markers** list has a row for each, with its name, time and kind.
+
+- **Double-click** a name or a time to change it. A name you give sticks
+  through any renumbering; clear it, or type the marker's own counted name, to
+  go back to the counted one. START, END, names like M7, and a name another
+  marker already answers to are refused. A time is `1:05.5` or `65.5`.
+- **Click** a row to select it, **shift-click** for a run and **Cmd-** or
+  **Ctrl-click** for one more. **←** and **→** nudge the selection 10 ms
+  (100 ms with shift); **Delete** or **Backspace** deletes it. Each is one
+  step to undo.
 
 ### The player
 

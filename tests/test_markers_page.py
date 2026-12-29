@@ -1,0 +1,283 @@
+"""Markers in the studio: the tools, the list, and the writes behind them."""
+
+import pytest
+
+from music_tools.db import repository as repo
+from music_tools.domain import markers
+from tests.conftest import DRILL_NOW as NOW
+
+pytestmark = pytest.mark.usefixtures("cache_home")
+
+HTMX = {"HX-Request": "true"}
+
+
+def section(page: str, start: str, end: str) -> str:
+    return page[page.index(start) :].split(end)[0]
+
+
+def add(conn, group, kind, at_ms):
+    return markers.add(conn, group_id=group, kind=kind, at_ms=at_ms, now=NOW)
+
+
+def listed(conn, group) -> list[tuple[str, str, int]]:
+    return [
+        (named.name, named.marker.kind, named.marker.at_ms)
+        for named in markers.for_group(conn, group_id=group)
+    ]
+
+
+def row(page: str, marker_id: int) -> str:
+    return section(page, f'data-id="{marker_id}"', "</tr>")
+
+
+# The page
+
+
+# @openspec studio#tools
+def test_the_tools_are_offered_with_their_keys(client, stems):
+    page = client.get(f"/studio/{stems}").text
+    tools = section(page, 'class="marker-tools"', "</fieldset>")
+
+    for tool, key in [
+        ("playhead", "Escape"),
+        ("section", "s"),
+        ("phrase", "p"),
+        ("bar", "m"),
+        ("beat", "b"),
+        ("offbeat", "o"),
+    ]:
+        assert f'data-tool="{tool}"' in tools
+        assert f'aria-keyshortcuts="{key}"' in tools
+    assert tools.count('aria-pressed="true"') == 1
+    assert 'aria-pressed="true"' in section(tools, 'data-tool="playhead"', ">")
+    assert 'name="tap_delay"' in tools
+
+
+# @openspec studio#keys-declared
+def test_the_studio_declares_its_keys(client, stems):
+    page = client.get(f"/studio/{stems}").text
+
+    assert 'aria-keyshortcuts="Space Enter"' in page
+    assert 'aria-keyshortcuts="m"' in page
+
+
+# @openspec studio#listed
+def test_the_list_shows_each_marker_by_name_and_time(client, conn, stems):
+    bar = add(conn, stems, "bar", 62350)
+
+    page = client.get(f"/studio/{stems}").text
+    line = row(page, bar.id)
+
+    assert 'value="M1"' in line
+    assert 'value="1:02.350"' in line
+    assert f'hx-patch="/markers/{bar.id}"' in line
+
+
+def test_an_empty_list_says_how_to_start(client, stems):
+    page = client.get(f"/studio/{stems}").text
+
+    assert "No markers yet" in section(page, 'id="markers-list"', "</fieldset>")
+
+
+# @openspec studio#drawn
+def test_each_marker_is_on_the_page_for_the_canvas(client, conn, stems):
+    bar = add(conn, stems, "bar", 1000)
+    markers.rename(conn, marker_id=bar.id, name="intro", now=NOW)
+
+    line = row(client.get(f"/studio/{stems}").text, bar.id)
+
+    assert 'data-at-ms="1000"' in line
+    assert 'data-kind="bar"' in line
+    assert 'data-name="intro"' in line
+
+
+# Adding
+
+
+# @openspec studio#placed
+def test_a_click_places_the_tools_marker(client, conn, stems):
+    response = client.post(
+        f"/studio/{stems}/markers",
+        data={"kind": "bar", "at_ms": "2500"},
+        headers=HTMX,
+    )
+
+    assert response.status_code == 200
+    assert listed(conn, stems) == [("M1", "bar", 2500)]
+    assert response.text.count('id="markers-list"') == 1
+    assert 'value="0:02.500"' in response.text
+    assert "<html" not in response.text
+
+
+# @openspec studio#a-batch
+def test_a_batch_of_taps_is_one_undo_step(client, conn, stems):
+    client.post(
+        f"/studio/{stems}/markers",
+        data={"kind": ["beat"] * 4, "at_ms": ["500", "1000", "1500", "2000"]},
+        headers=HTMX,
+    )
+
+    assert [name for name, _, _ in listed(conn, stems)] == ["B1", "B2", "B3", "B4"]
+    client.post("/undo", headers=HTMX)
+    assert listed(conn, stems) == []
+
+
+# @openspec studio#a-tap-on-a-marker
+def test_a_tap_on_a_bar_leaves_it(client, conn, stems):
+    add(conn, stems, "bar", 1000)
+
+    client.post(
+        f"/studio/{stems}/markers", data={"kind": "beat", "at_ms": "1020"}, headers=HTMX
+    )
+
+    assert listed(conn, stems) == [("M1", "bar", 1000)]
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"kind": "bar", "at_ms": "-5"},
+        {"kind": "downbeat", "at_ms": "5"},
+        {"kind": ["bar", "beat"], "at_ms": "5"},
+    ],
+)
+def test_a_bad_tap_is_refused(client, conn, stems, data):
+    response = client.post(f"/studio/{stems}/markers", data=data, headers=HTMX)
+
+    assert response.status_code == 400
+    assert response.headers["HX-Retarget"] == "#problem"
+    assert listed(conn, stems) == []
+
+
+def test_markers_for_no_set_are_a_404(client, conn):
+    response = client.post("/studio/404/markers", data={"kind": "bar", "at_ms": "0"})
+
+    assert response.status_code == 404
+
+
+# Editing in place
+
+
+@pytest.fixture
+def phrase(conn, stems):
+    for at, kind in enumerate(["bar", "beat", "beat", "beat"]):
+        add(conn, stems, kind, at * 500)
+    return add(conn, stems, "phrase", 2000)
+
+
+# @openspec studio#renamed-in-place
+def test_a_name_box_renames_the_marker(client, conn, stems, phrase):
+    response = client.patch(
+        f"/markers/{phrase.id}", data={"name": "chorus"}, headers=HTMX
+    )
+
+    assert response.status_code == 200
+    assert listed(conn, stems)[-1][0] == "chorus"
+    assert 'value="chorus"' in row(response.text, phrase.id)
+    assert "<html" not in response.text
+
+
+def test_a_name_box_given_its_own_counted_name_clears_the_custom_one(
+    client, conn, stems, phrase
+):
+    markers.rename(conn, marker_id=phrase.id, name="chorus", now=NOW)
+
+    client.patch(f"/markers/{phrase.id}", data={"name": "m2"}, headers=HTMX)
+
+    assert listed(conn, stems)[-1][0] == "P1"
+
+
+# @openspec studio#retimed-in-place
+@pytest.mark.parametrize("time", ["1:05.5", "65.5", "1:05.500", " 65.500 "])
+def test_a_time_box_moves_the_marker(client, conn, stems, phrase, time):
+    client.patch(f"/markers/{phrase.id}", data={"time": time}, headers=HTMX)
+
+    assert listed(conn, stems)[-1][2] == 65500
+
+
+# @openspec studio#dragged
+def test_a_drag_moves_the_marker_and_onto_another_is_refused(
+    client, conn, stems, phrase
+):
+    moved = client.patch(f"/markers/{phrase.id}", data={"at_ms": "3200"}, headers=HTMX)
+    refused = client.patch(f"/markers/{phrase.id}", data={"at_ms": "20"}, headers=HTMX)
+
+    assert moved.status_code == 200
+    assert refused.status_code == 400
+    assert "M1 is already there" in refused.text
+    assert listed(conn, stems)[-1][2] == 3200
+
+
+# @openspec studio#edit-refused
+@pytest.mark.parametrize(
+    "data",
+    [{"name": "END"}, {"time": "0:00.010"}, {"time": "soon"}, {"time": ""}, {}],
+)
+def test_a_refused_edit_says_why_and_changes_nothing(client, conn, stems, phrase, data):
+    before = listed(conn, stems)
+
+    response = client.patch(f"/markers/{phrase.id}", data=data, headers=HTMX)
+
+    assert response.status_code == 400
+    assert response.text.strip()
+    assert listed(conn, stems) == before
+
+
+def test_editing_no_marker_is_a_404(client, conn):
+    assert client.patch("/markers/404", data={"name": "x"}).status_code == 404
+
+
+# Several at once
+
+
+# @openspec studio#nudged
+def test_selected_markers_are_nudged_together(client, conn, stems, phrase):
+    first, second = markers.for_group(conn, group_id=stems)[:2]
+
+    response = client.post(
+        f"/studio/{stems}/markers/nudge",
+        data={"id": [first.marker.id, second.marker.id], "by_ms": "10"},
+        headers=HTMX,
+    )
+
+    assert response.status_code == 200
+    assert [at for _, _, at in listed(conn, stems)][:2] == [10, 510]
+    client.post("/undo", headers=HTMX)
+    assert [at for _, _, at in listed(conn, stems)][:2] == [0, 500]
+
+
+# @openspec studio#deleted-together
+def test_selected_markers_are_deleted_together(client, conn, stems, phrase):
+    three = [named.marker.id for named in markers.for_group(conn, group_id=stems)[1:4]]
+
+    response = client.post(
+        f"/studio/{stems}/markers/delete", data={"id": three}, headers=HTMX
+    )
+
+    assert response.status_code == 200
+    assert [name for name, _, _ in listed(conn, stems)] == ["M1", "P1"]
+    client.post("/undo", headers=HTMX)
+    assert len(listed(conn, stems)) == 5
+
+
+def test_a_nudge_onto_another_marker_is_refused(client, conn, stems, phrase):
+    first = markers.for_group(conn, group_id=stems)[0].marker
+
+    response = client.post(
+        f"/studio/{stems}/markers/nudge",
+        data={"id": [first.id], "by_ms": "480"},
+        headers=HTMX,
+    )
+
+    assert response.status_code == 400
+    still = repo.get_marker(conn, first.id)
+    assert still is not None and still.at_ms == 0
+
+
+def test_another_sets_markers_are_refused(client, conn, stems, phrase):
+    response = client.post(
+        f"/studio/{stems}/markers/delete", data={"id": ["999"]}, headers=HTMX
+    )
+
+    assert response.status_code == 400
+    assert len(listed(conn, stems)) == 5
