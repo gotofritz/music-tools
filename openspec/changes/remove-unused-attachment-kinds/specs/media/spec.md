@@ -55,17 +55,6 @@ Every file SHALL be in a set, alone at first. A set SHALL hold at most eight fil
 - **WHEN** the last file of a set is removed
 - **THEN** the set is gone
 
-### Requirement: Order
-An exercise's attachments SHALL be shown in the order they were added, a set as one, and each SHALL be movable one place up or down among those shown.
-
-#### Scenario: Moved up
-- **WHEN** an attachment is moved up
-- **THEN** it changes places with the one shown before it
-
-#### Scenario: Already first
-- **WHEN** the first is moved up
-- **THEN** nothing changes
-
 ## ADDED Requirements
 
 ### Requirement: One box for a sound file
@@ -79,16 +68,20 @@ What is typed in the add box SHALL be a path to a sound file. A web address, a s
 - **WHEN** a link, a sentence, a `.pdf` path or a `.mp4` path is typed
 - **THEN** it is refused, and the message says only sound files are attached
 
-### Requirement: Retired kinds stay stored
-Videos, links, scores and texts attached before this change SHALL stay in the database untouched, and SHALL not be shown, played or offered for editing. A set holding a video SHALL be hidden whole, with its drills and markers.
+### Requirement: Retired kinds are deleted
+Videos, links, scores and texts attached before this change SHALL be deleted from the database once, when it is upgraded, with any set left with no file and that set's drills and markers. The files on disk SHALL be left alone, and every other row SHALL be kept.
 
-#### Scenario: Stored link
-- **WHEN** an exercise has a link attached from before
-- **THEN** its card and the today page do not show it, and the row is still in the database
+#### Scenario: Stored link, score and text
+- **WHEN** the database is upgraded with a link, a score and a text attached
+- **THEN** they are gone, and the exercise and its sound files are as they were
 
 #### Scenario: Stored video
-- **WHEN** an exercise has a video attached from before
-- **THEN** neither it nor its set is shown, and its studio is not found
+- **WHEN** the database is upgraded with a video alone in its set, and another in a set with a sound file
+- **THEN** both videos are gone, the first set with its drills and markers, and the second set keeps its sound file
+
+#### Scenario: Files on disk
+- **WHEN** the database is upgraded
+- **THEN** the deleted attachments' files are still on disk
 
 ## REMOVED Requirements
 
@@ -98,4 +91,4 @@ Videos, links, scores and texts attached before this change SHALL stay in the da
 
 ### Requirement: YouTube links
 **Reason**: Links are no longer attached.
-**Migration**: None. A stored link is kept in the database and not shown.
+**Migration**: None. A stored link is deleted (see "Retired kinds are deleted").

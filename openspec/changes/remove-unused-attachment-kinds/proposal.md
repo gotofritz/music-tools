@@ -20,9 +20,9 @@ kind that matters. They can come back as a change of their own.
   video goes.
 - The icons for the other kinds (▶, 📄, ¶) and their wording in the add box, its **?**
   help and the user guide go.
-- Rows of the other kinds already in the database are kept and not shown. This is an
-  assumption, not yet your choice: the other way is a migration that deletes them, which
-  cannot be undone (see the design).
+- **BREAKING** A migration deletes the attachments of the other kinds already in the
+  database, and with a video its set, drills and markers if the video was all the set held.
+  The player chose this over keeping them hidden. Nothing on disk is touched.
 - Practice notes on an exercise and on a log line are not attachments, and stay.
 
 ## Capabilities
@@ -33,8 +33,8 @@ None.
 
 ### Modified Capabilities
 
-- `media`: one kind of attachment, a sound file; the YouTube requirement goes; stored rows
-  of a retired kind are kept and not shown.
+- `media`: one kind of attachment, a sound file; the YouTube requirement goes; stored
+  attachments of a retired kind are deleted.
 - `playback`: a video's sound is no longer played or drawn.
 - `catalogue`: the card's add box takes a sound file only.
 
@@ -49,5 +49,5 @@ None.
 - Templates: `_row_media.html`, `_media_list.html`, `_media_form.html`, `_now_playing.html`.
 - `docs/user-guide.md`: "Attaching the tune to the row" and the player's note on video.
 - Tests for the retired kinds, the embed and video playback are removed with them.
-- No migration if the rows are kept. PR 88 (markers) and PR 90 (♪ marks and studio
+- Database: migration `011` deletes the retired rows and clears the undo journal. PR 88 (markers) and PR 90 (♪ marks and studio
   layout) touch some of the same templates; whichever merges second rebases.

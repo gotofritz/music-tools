@@ -10,8 +10,8 @@ The waveform SHALL be drawn from the lowest and highest sample in each of a requ
 - **THEN** there is a lowest and a highest value for every slice, and the length of the file
 
 #### Scenario: Video
-- **WHEN** the peaks of a video attached before videos were refused are asked for
-- **THEN** it is not found
+- **WHEN** the peaks of a video are asked for
+- **THEN** it is refused, as only sound files are attached
 
 #### Scenario: Too many slices
 - **WHEN** more slices are asked for than could be drawn, or none
@@ -37,8 +37,8 @@ A file SHALL be served at 50% to 100% speed with its pitch kept, up to 12 semito
 - **THEN** it is refused
 
 #### Scenario: Video
-- **WHEN** a video attached before videos were refused is asked for
-- **THEN** it is not found
+- **WHEN** a video is asked for
+- **THEN** it is refused, as only sound files are attached
 
 #### Scenario: Track of a set
 - **WHEN** a track is asked for in mono
