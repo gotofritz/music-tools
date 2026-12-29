@@ -596,3 +596,150 @@ def test_changes_a_move_that_keeps_the_order_changes_nothing():
     moved = Marker(id=1000, group_id=1, kind="bar", at_ms=1500)
 
     assert changed(before, [before[0], moved]) == []
+
+
+# The grid
+
+
+def picks(conn, stems) -> list[int]:
+    """Two bars a second apart, at 0.5 s and 1.5 s of the four second stems."""
+    return [
+        markers.add(conn, group_id=stems, kind="bar", at_ms=at, now=NOW).id
+        for at in (500, 1500)
+    ]
+
+
+def lay(conn, stems, ids, **meter):
+    settings = {"bars": 1, "beats": 4, "offbeats": False, "phrase_every": 2} | meter
+    return markers.lay_grid(conn, group_id=stems, marker_ids=ids, now=NOW, **settings)
+
+
+def kinds_at(conn, stems) -> dict[int, str]:
+    return {
+        one.marker.at_ms: one.marker.kind
+        for one in markers.for_group(conn, group_id=stems)
+    }
+
+
+# @openspec track-markers#laid
+def test_a_grid_is_laid_from_two_bars_in_one_step(conn, stems):
+    ids = picks(conn, stems)
+
+    lay(conn, stems, ids, offbeats=True)
+
+    at = kinds_at(conn, stems)
+    assert [t for t, kind in at.items() if kind == "phrase"] == [500, 2500]
+    assert [t for t, kind in at.items() if kind == "bar"] == [1500, 3500]
+    assert at[750] == "beat" and at[875] == "offbeat" and at[0] == "beat"
+    assert undo.undo(conn, now=NOW) == "lay a grid of 4 bars"
+    assert kinds_at(conn, stems) == {500: "bar", 1500: "bar"}
+
+
+# @openspec track-markers#hand-markers-kept
+def test_a_grid_keeps_the_markers_placed_by_hand(conn, stems):
+    ids = picks(conn, stems)
+    hit = markers.add(conn, group_id=stems, kind="beat", at_ms=2510, now=NOW)
+    markers.rename(conn, marker_id=hit.id, name="hit", now=NOW)
+    markers.add(conn, group_id=stems, kind="bar", at_ms=1760, now=NOW)
+
+    lay(conn, stems, ids, phrase_every=0)
+
+    raised = repo.get_marker(conn, hit.id)
+    assert raised is not None
+    assert (raised.kind, raised.at_ms, raised.name, raised.laid) == (
+        "bar",
+        2510,
+        "hit",
+        False,
+    )
+    at = kinds_at(conn, stems)
+    assert at[1760] == "bar" and 1750 not in at
+
+
+# @openspec track-markers#laid-again
+def test_laying_again_replaces_only_the_last_grid(conn, stems):
+    ids = picks(conn, stems)
+    lay(conn, stems, ids, beats=4)
+
+    lay(conn, stems, ids, beats=2)
+
+    at = kinds_at(conn, stems)
+    assert 750 not in at and at[1000] == "beat"
+    assert len(at) == len(set(at))
+
+
+# @openspec track-markers#edited-grid-marker-stays
+def test_an_edited_grid_marker_is_the_players(conn, stems):
+    ids = picks(conn, stems)
+    lay(conn, stems, ids, phrase_every=0)
+    found = {
+        one.marker.at_ms: one.marker for one in markers.for_group(conn, group_id=stems)
+    }
+    markers.move(conn, marker_id=found[2500].id, at_ms=2600, now=NOW)
+    markers.rename(conn, marker_id=found[3500].id, name="out", now=NOW)
+    markers.nudge(conn, group_id=stems, marker_ids=[found[750].id], by_ms=-10, now=NOW)
+
+    lay(conn, stems, ids, phrase_every=0)
+
+    kept = {
+        one.marker.at_ms: one.marker for one in markers.for_group(conn, group_id=stems)
+    }
+    assert not kept[2600].laid and kept[3500].name == "out" and not kept[740].laid
+    assert kept[2500].laid
+
+
+# @openspec track-markers#cleared
+def test_clearing_the_grid_leaves_the_players_markers(conn, stems):
+    ids = picks(conn, stems)
+    lay(conn, stems, ids)
+    laid = len(markers.for_group(conn, group_id=stems))
+
+    markers.clear_grid(conn, group_id=stems, now=NOW)
+
+    assert sorted(kinds_at(conn, stems)) == [500, 1500]
+    assert undo.undo(conn, now=NOW) == "clear the grid"
+    assert len(markers.for_group(conn, group_id=stems)) == laid
+
+
+def test_clearing_with_no_grid_is_refused(conn, stems):
+    with pytest.raises(markers.BadMarker, match="no grid"):
+        markers.clear_grid(conn, group_id=stems, now=NOW)
+
+
+# @openspec track-markers#refused
+def test_a_grid_needs_two_bar_markers_of_the_set(conn, stems, le_freak):
+    ids = picks(conn, stems)
+    group = repo.create_media_group(
+        conn, exercise_id=le_freak.id, position=1, added_at=NOW
+    ).id
+    beat = markers.add(conn, group_id=stems, kind="beat", at_ms=3000, now=NOW)
+    other = markers.add(conn, group_id=group, kind="bar", at_ms=0, now=NOW)
+
+    with pytest.raises(markers.BadMarker, match="two bar markers"):
+        lay(conn, stems, [ids[0]])
+    with pytest.raises(markers.BadMarker, match="two bar markers"):
+        lay(conn, stems, [ids[0], beat.id])
+    with pytest.raises(markers.UnknownMarker):
+        lay(conn, stems, [ids[0], other.id])
+    with pytest.raises(markers.BadMarker, match="200 ms"):
+        lay(conn, stems, ids, bars=8)
+    assert len(markers.for_group(conn, group_id=stems)) == 3
+
+
+def test_a_grid_needs_a_track_to_lay_over(db, group):
+    ids = [
+        markers.add(db, group_id=group, kind="bar", at_ms=at, now=NOW).id
+        for at in (0, 1000)
+    ]
+
+    with pytest.raises(markers.BadMarker, match="no track"):
+        markers.lay_grid(
+            db,
+            group_id=group,
+            marker_ids=ids,
+            bars=1,
+            beats=4,
+            offbeats=False,
+            phrase_every=4,
+            now=NOW,
+        )

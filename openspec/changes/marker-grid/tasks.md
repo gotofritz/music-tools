@@ -5,9 +5,9 @@ Tests first in each: a failing test, then the code. Each test names its scenario
 
 ## 1. The grid
 
-- [ ] 1.1 `domain/marker_grid.py`, pure: bars, beats, off beats and phrases from two times and a meter, both ways to the ends, no drift
-- [ ] 1.2 Migration `015_marker_laid.sql`; move, rename, nudge and a raise clear `laid`
-- [ ] 1.3 `markers.lay_grid` and `markers.clear_grid`: the moment rule, laying again replaces only untouched grid markers, refusals, one step each
+- [x] 1.1 `domain/marker_grid.py`, pure: bars, beats, off beats and phrases from two times and a meter, both ways to the ends, no drift
+- [x] 1.2 Migration `015_marker_laid.sql`; move, rename, nudge and a raise clear `laid`
+- [x] 1.3 `markers.lay_grid` and `markers.clear_grid`: the moment rule, laying again replaces only untouched grid markers, refusals, one step each
 
 ## 2. The studio
 
