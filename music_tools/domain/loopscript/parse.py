@@ -469,7 +469,7 @@ class _Parser:
     def address(self) -> Address:
         token = self.token
         if token.kind not in ("NAME", "STRING"):
-            raise self.fail("expected a bar, beat or cue")
+            raise self.fail("expected a bar, beat or name")
         self.take()
         name = token.text.strip('"') if token.kind == "STRING" else token.text
         return Address(name, token.text, Where(token.line, token.column))

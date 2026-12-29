@@ -25,17 +25,6 @@ A drill SHALL belong to a track set, have a name and a script, and be removed wi
 - **WHEN** a drill is deleted
 - **THEN** it is gone and the page goes back to the studio
 
-### Requirement: Markers of a drill
-A drill SHALL read its bars, beats and cues from a Transcribe! export named when it is made, which SHALL exist and be in the allowed folders. The times in it SHALL be the tune's own.
-
-#### Scenario: File refused
-- **WHEN** the export is missing or outside the allowed folders
-- **THEN** the drill is not made and the page says why
-
-#### Scenario: Tune with an intro
-- **WHEN** the first marker is one second into the tune
-- **THEN** bar 1 plays from there
-
 ### Requirement: Saved as written
 A script SHALL be saved whether it is valid or not.
 
@@ -44,7 +33,7 @@ A script SHALL be saved whether it is valid or not.
 - **THEN** it is kept, and the editor shows it with its error
 
 ### Requirement: Checked while typed
-The editor SHALL show a script's error, or its length, passes and warnings, without saving it, and what a script can name: the tracks, the bars and the cues. A missing file SHALL be shown as a problem.
+The editor SHALL show a script's error, or its length, passes and warnings, without saving it, and what a script can name: the tracks and the bars. A set with no bars, or a missing file, SHALL be shown as a problem.
 
 #### Scenario: Valid
 - **WHEN** a script is checked
@@ -59,8 +48,8 @@ The editor SHALL show a script's error, or its length, passes and warnings, with
 - **THEN** it lists the tracks and the bars
 
 #### Scenario: Markers gone
-- **WHEN** the marker file was deleted
-- **THEN** the check names it as the problem
+- **WHEN** every bar marker of the set is deleted
+- **THEN** the check says to mark the bars in the studio
 
 ### Requirement: Rendered sound
 A drill SHALL render to one sound file as long as its passes, each track at its level, gain and shift, at the script's speed or else the exercise's, with its pitch kept. A muted track SHALL sound only where the script sets its level. Cuts SHALL be faded so that they do not click.
@@ -92,3 +81,18 @@ A drill SHALL render to one sound file as long as its passes, each track at its 
 #### Scenario: Cannot be rendered
 - **WHEN** the script has an error, or a file is gone
 - **THEN** there is no sound and the message says why
+
+### Requirement: Read from the set's markers
+A drill SHALL read its bars and beats from its track set's markers each time it is checked or rendered, so that it follows every marker added, moved, renamed or deleted. It SHALL read no marker file, and none SHALL be asked for when a drill is made.
+
+#### Scenario: New drill, name only
+- **WHEN** a drill is made with a name and nothing else
+- **THEN** it is made, reading its set's markers
+
+#### Scenario: Tune with an intro
+- **WHEN** the first bar marker is one second into the tune
+- **THEN** bar 1 plays from there
+
+#### Scenario: Follows the markers
+- **WHEN** a bar marker is moved after the drill is written
+- **THEN** the next render plays bar 1 from its new time

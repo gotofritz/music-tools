@@ -46,13 +46,11 @@ def render_timeline(
     *,
     members: Sequence[Member],
     cache: Path,
-    origin: float = 0.0,
 ) -> Path:
     """The drill as one cached wav.
 
-    `members` are the set's tracks in the timeline's order. `origin` is where
-    score time 0.0 falls in the files: the first marker's own timestamp when
-    the score was built from a file that starts before it. A timeline's speed
+    `members` are the set's tracks in the timeline's order, and score time is
+    the files' own time. A timeline's speed
     of None is taken as full speed; the caller decides what the exercise's own
     speed is and puts it on the timeline first.
     """
@@ -64,7 +62,7 @@ def render_timeline(
     if not timeline.clips:
         raise ValueError("the timeline plays nothing, so there is nothing to render")
     speed = timeline.speed or 1.0
-    key = _key(timeline, members, speed=speed, origin=origin)
+    key = _key(timeline, members, speed=speed)
 
     def produce(out: Path) -> None:
         sources = [
@@ -82,7 +80,7 @@ def render_timeline(
             for source in sources
         ]
         tracks = [
-            _track(timeline.clips, index, source, member, speed=speed, origin=origin)
+            _track(timeline.clips, index, source, member, speed=speed)
             for index, (source, member) in enumerate(zip(sources, members, strict=True))
         ]
         mixed = tracks[0]
@@ -100,7 +98,6 @@ def _track(
     member: Member,
     *,
     speed: float,
-    origin: float,
 ) -> AudioSegment:
     """One member's part of the drill: every clip, cut from its file, in order."""
     rate = source.frame_rate
@@ -115,7 +112,7 @@ def _track(
         if factor <= 0:
             pieces.append(_silence(source, frames).raw_data)
             continue
-        start = round((origin + clip.start - shift) / speed * rate)
+        start = round((clip.start - shift) / speed * rate)
         piece = _frames(source, start, frames).apply_gain(20 * math.log10(factor))
         fade = min(FADE_MS, int(len(piece) / 2))
         before = clips[position - 1] if position else None
@@ -160,9 +157,7 @@ def _silence(source: AudioSegment, frames: int) -> AudioSegment:
     return source._spawn(b"\0" * (frames * source.frame_width))
 
 
-def _key(
-    timeline: Timeline, members: Sequence[Member], *, speed: float, origin: float
-) -> str:
+def _key(timeline: Timeline, members: Sequence[Member], *, speed: float) -> str:
     """Every member's content and mix, and every clip: one name for the result."""
     wanted = {
         "version": _VERSION,
@@ -178,7 +173,6 @@ def _key(
         "clips": [[clip.start, clip.end, list(clip.levels)] for clip in timeline.clips],
         "speed": speed,
         "pitch": timeline.pitch,
-        "origin": origin,
         "engine": "rubberband" if render.has_rubberband() else "atempo",
     }
     return hashlib.sha256(json.dumps(wanted, sort_keys=True).encode()).hexdigest()

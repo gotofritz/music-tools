@@ -45,16 +45,13 @@ def group_drills(
 def create_drill(
     group_id: int,
     name: str = Form(""),
-    marker_path: str = Form(""),
     conn: sqlite3.Connection = Depends(get_conn),
     now: datetime = Depends(get_now),
 ) -> Response:
     """A new drill, then the studio with it open."""
     _group(conn, group_id)
     with _reporting():
-        drill = drills.create(
-            conn, group_id=group_id, name=name, marker_path=marker_path, now=now
-        )
+        drill = drills.create(conn, group_id=group_id, name=name, now=now)
     return RedirectResponse(_studio(drill), status_code=303)
 
 

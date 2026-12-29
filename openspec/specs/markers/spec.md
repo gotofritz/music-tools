@@ -2,15 +2,15 @@
 
 ## Purpose
 
-Reads the marks of a tune, exported from Transcribe!, into a score of bars, beats and cues that a loop script can name.
+Builds the score a script names from a track set's markers: bars of beats, in the tune's own time.
 
 ## Requirements
 
-### Requirement: Bars and beats
-Section and measure markers SHALL open bars, and beat and auto markers SHALL be beats of the bar they fall in. A bar's own marker SHALL be its first beat. Bars and beats SHALL cover the score with no gap or overlap.
+### Requirement: Bars and beats from the set
+A drill's score SHALL be built from its track set's markers. Every section, phrase and bar SHALL open a bar, and every beat SHALL be a beat of the bar it falls in. A bar's own marker SHALL be its first beat. Bars and beats SHALL cover the score from the first bar to its end with no gap or overlap. Off beats SHALL not be read.
 
 #### Scenario: Four bars of four
-- **WHEN** a file marks four bars and their beats
+- **WHEN** a set has four bars and the beats between them
 - **THEN** the score has four bars of four beats
 
 #### Scenario: No gaps
@@ -21,70 +21,43 @@ Section and measure markers SHALL open bars, and beat and auto markers SHALL be 
 - **WHEN** a bar has five beats marked
 - **THEN** it has five beats
 
-#### Scenario: Auto markers
-- **WHEN** Transcribe! worked some beats out itself
-- **THEN** they count as beats
+#### Scenario: Sections and phrases
+- **WHEN** a set has a section, then two bars, then a phrase
+- **THEN** the score has four bars, the section and the phrase among them
 
-### Requirement: Cues
-A text block SHALL be a cue: a point in time with its text as its name. One after the end of the score SHALL still name its point.
+#### Scenario: Off beats
+- **WHEN** a bar has off beats between its beats
+- **THEN** they are not beats of the score
 
-#### Scenario: Named
-- **WHEN** a text block says `JOHN`
-- **THEN** `JOHN` names its time
-
-#### Scenario: Past the end
-- **WHEN** a text block comes after the end of the score
-- **THEN** it can still be named
-
-### Requirement: Where the score starts and ends
-The first marker SHALL be time 0. The score SHALL end with the audio, or at a marker called `END`. A last bar marker with no beats SHALL close the last bar and not shorten the score.
+### Requirement: Tune time
+Score time SHALL be the tune's own time. The first bar SHALL begin at its marker, and the last bar SHALL end with the audio. `START` SHALL name 0 and `END` the end of the audio.
 
 #### Scenario: First marker
-- **WHEN** the first marker is 12 seconds into the tune
-- **THEN** the first bar begins at 0
+- **WHEN** the first bar marker is 12 seconds into the tune
+- **THEN** the first bar begins at 12 seconds, and `START` is still 0
 
 #### Scenario: Last bar
-- **WHEN** nothing closes the last bar
-- **THEN** it ends with the audio
+- **WHEN** nothing follows the last bar marker
+- **THEN** the last bar ends with the audio
 
-#### Scenario: Closing barline
-- **WHEN** the last bar marker has no beats after it
-- **THEN** it can be named, is not played as a bar, and the score still ends with the audio
-
-#### Scenario: END marker
-- **WHEN** a marker is called `END`
-- **THEN** the score ends there
-
-### Requirement: Numbering
-Bars SHALL be numbered from 1. A first bar shorter than the usual SHALL be a pickup, numbered 0, and beats before the first bar marker SHALL form one. When two bar lengths are as common, the longer SHALL be the usual one.
-
-#### Scenario: Pickup
-- **WHEN** the first bar is short
-- **THEN** it is bar 0 and the first full bar is bar 1
-
-#### Scenario: No pickup
-- **WHEN** the first bar is full
-- **THEN** it is bar 1
-
-#### Scenario: Loose beats
+#### Scenario: Beats before the first bar
 - **WHEN** there are beats before the first bar marker
-- **THEN** they are bar 0
+- **THEN** they belong to no bar
 
-#### Scenario: Tie
-- **WHEN** bars have 2, 4, 4 and 2 beats
-- **THEN** the usual length is 4
+### Requirement: Bar numbers and names
+Bars SHALL be numbered from 1 in time order, and beats from 1 within their bar. A marker's custom name SHALL name its bar or beat as well.
 
-### Requirement: Unusable markers
-A file with no markers, with no bar markers, or whose markers do not fit the audio SHALL be refused with the reason.
+#### Scenario: Numbered
+- **WHEN** a set has three bars
+- **THEN** they are bars 1, 2 and 3, and the first beat of bar 2 is 2.1
 
-#### Scenario: Empty file
-- **WHEN** the file has no markers
-- **THEN** the message says so
+#### Scenario: Custom name
+- **WHEN** a phrase is renamed chorus
+- **THEN** chorus names that bar
 
-#### Scenario: Beats only
-- **WHEN** the file has beats and no bars
-- **THEN** the message says that bar markers are missing
+### Requirement: A set with no bars
+A set with no section, phrase or bar marker SHALL have no score, and its drills SHALL say so.
 
-#### Scenario: Another tune's markers
-- **WHEN** the markers run past the end of the audio
-- **THEN** the message says they do not belong to it
+#### Scenario: No bars
+- **WHEN** a set has only beats, or no markers at all
+- **THEN** a check of its drill says to mark the bars in the studio

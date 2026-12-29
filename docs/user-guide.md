@@ -256,9 +256,8 @@ Two keys work anywhere on the page except while you type in a box:
 ### Markers
 
 A marker is a point in the tune: a **section**, **phrase**, **bar**, **beat**
-or **off beat**. They belong to the track set, so every track shares them.
-Drills do not read them yet: a drill still reads its Transcribe! file. That
-comes next.
+or **off beat**. They belong to the track set, so every track shares them,
+and the set's drills play the bars and beats you mark (off beats not yet).
 
 Pick a tool in **marker tools**, in the player's controls, by its button or
 its key: **Esc** for the playhead (the button with the red pin), **S**
@@ -383,8 +382,9 @@ editor beside the list, without leaving the page. Its name is the editor's
 heading: click it to rename the drill, and the list follows; the script you are
 writing is left alone. A drill is a few lines saying what
 to play and how, written against the tune's bars and tracks, and the page
-checks it as you type. To start one, open **new drill** under the list and give it a name and the Transcribe!
-marker export for the tune (an absolute path, like an attachment's). Then:
+checks it as you type. Mark the bars first (see Markers): bar 1 is the first
+section, phrase or bar you marked. To start one, open **new drill** under the
+list and give it a name. Then:
 
 ```
 [BAR2:BAR6] * 8          bars 2 to 6, the end of bar 6 included, eight times
@@ -501,35 +501,27 @@ drill the old `loop` command had.
 
 - **The audio.** A snippet of the tune, or the whole tune, as `.wav` or
   `.mp3` — or up to four stems of it.
-- **A marker file**, exported from
-  [Transcribe!](https://www.seventhstring.com/xscribe/overview.html), saying
-  where each bar and each beat falls.
-- **A script.** A short text file, say `verse.loop`, saying what to play.
+- **Markers**, made in the studio, saying where each bar and each beat falls.
+- **A script**, saying what to play.
 
-## Marking up the snippet
+## Marking up the tune
 
-In Transcribe!, drop a marker on every barline, and a beat marker on every
-beat. Then **File → Export markers** to a `.txt` file next to your audio.
+In the studio, mark every barline as a **bar** (or a **section** or a
+**phrase**, which are bars too), and every beat you want to name as a
+**beat**. Tapping along while it plays is quickest; zoom in to put them right.
 
 Three things are worth knowing:
 
-- **Mark the pickup.** A drill lines the first bar up with the very start of
-  the snippet. Any audio *before* your first marker cannot be reached, and it
-  pushes everything else out of place. If your snippet starts on an upbeat,
-  put a marker on that upbeat.
-- **A short first bar is a pickup.** If the first bar has fewer beats than the
-  rest, it is treated as an upbeat rather than a bar, and calls it bar
-  **0**. Bar **1** is still the first full bar. Beat markers before your first
-  barline count as that pickup too, so a snippet that starts mid-bar needs no
-  barline of its own on the upbeat.
-- **A last marker with nothing under it is a barline, not the end.** If you
-  dropped a marker on the closing barline, it closes the last bar and is never
-  played, and you can end a span on it. It does not cut the snippet short: a
-  marker dropped by hand sits a little before the audio stops, and that tail
-  is played as the end of the last bar. 
+- **The times are the tune's own.** Bar 1 is the first bar you marked, and it
+  plays from where you marked it. Anything before it is still there:
+  `[START:BAR1]` plays the intro and bar 1.
+- **Bars are numbered from 1, in order.** Insert a bar before bar 7 and the old
+  bar 7 is bar 8: a drill naming `BAR7` plays the new one.
+- **The last bar runs to the end of the tune.** There is no closing barline to
+  mark; end a range on the bar you want instead.
 
-You can name markers whatever you like — `A1`, `D51`, `CHORUS`. Those names
-become names a script can use: `[CHORUS]`.
+A marker you give a name — `CHORUS`, `big hit` — is a name a script can use:
+`[CHORUS]` is that bar, or that beat.
 
 ## Writing a script
 
@@ -541,14 +533,14 @@ range of the tune in square brackets:
 [BAR2:BAR8] * 2m         as many whole passes as fill two minutes (or 90s)
 [BAR3] silent            bar 3's length of silence
 [BAR2.B1:BAR2.B3]        beats 1 to 3 of bar 2
-[START:CHORUS]           from the top to the marker named CHORUS
+[START:CHORUS]           from the top to the end of the bar named CHORUS
 [CHORUS:END]             from CHORUS to the end
 ```
 
 A bar or beat is a stretch of time, so a range runs from the start of the
-first to the end of the last; a named cue (a text block) is a point. A bar
-can also be named by its label — `[A2]`, `[D51]` — and a label with spaces
-in quotes: `["big hit":END]`.
+first to the end of the last; `START` and `END` are points. A bar or beat
+can also be called by the name you gave its marker — `[A2]`, `[D51]` — and a
+name with spaces in quotes: `["big hit":END]`.
 
 With a set of stems, a passage can change how loud each track is, from 0 to
 100 (or in dB, like `-6dB`). A track is called by its name in the set, or its
@@ -622,10 +614,9 @@ anything the named drills never offered.
 
 ## Running it
 
-Write the script in the **studio** of a set that has the
-audio and the marker file. It is checked as you type, and **render** mixes it
-into a `.wav` you can play and download. The markers' times are the audio
-file's own: mark up the whole tune, not a snippet cut from it.
+Write the script in the **studio** of the set, once its bars are marked. It is
+checked as you type, and **render** mixes it into a `.wav` you can play and
+download. Move a marker and the next render follows it.
 
 ## When it complains
 
@@ -635,14 +626,14 @@ be read:
 - **"no bar called BAR19; the score has BAR1–BAR16"** — the script names a
   bar the markers do not have; the message says which bars there are.
 - **"no track called piano; this set has bass, drums"** — likewise for tracks.
-- **"UP1 is a point, not a span"** — a cue on its own is a moment, not a
-  stretch of time; give the range an end, like `[UP1:END]`.
+- **"START is a point, not a span"** — `START` or `END` on its own is a
+  moment, not a stretch of time; give the range an end, like `[START:BAR2]`.
 - **"[BAR6:BAR2] ends before it starts, so it plays nothing"** — a warning,
   not an error; the rest of the drill plays.
 - **"… is for the whole passage, so it goes on the passage's own line"** —
   `bass=0` indented under a passage; move it up onto the passage's line.
-- **"Markers run past the end of the snippet"** — the marker file and the
-  audio are not the same passage.
+- **"this set has no bars"** — nothing is marked as a bar, phrase or section
+  yet: mark them in the studio.
 
 An error never leaves a half-written file behind. Fix the line it names and
 render it again.

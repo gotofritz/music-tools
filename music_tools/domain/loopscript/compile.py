@@ -3,8 +3,7 @@
 Addresses are resolved here, with the new language's own rule: a range runs
 from the start of its first unit to the *end* of its last, so `[BAR2:BAR6]`
 includes bar 6. That is the opposite of the CLI's `[2-6]`, which is why it
-is written with a colon. A cue (a text block) is a point, and names that
-point at either end.
+is written with a colon. `START` and `END` are points, at either end.
 
 A passage with level lanes under it is split into contiguous clips wherever a
 lane's level changes; only the first of them `opens_pass`. Loop variables
@@ -38,9 +37,9 @@ from music_tools.domain.loopscript.parse import (
     Where,
     parse,
 )
+from music_tools.domain.loopscript.score import Bar, Score
 from music_tools.domain.loopscript.timeline import Clip, Timeline
 from music_tools.domain.tempo import parse_tempo
-from music_tools.loop import Bar, Score
 
 #: A script plays at most this many of a set's tracks.
 MAX_SCRIPT_TRACKS = 4
@@ -427,10 +426,10 @@ class _Compiler:
         return _Span(start, end)
 
     def address(self, address: Address, env: Env) -> _Span | _Point:
-        """One name: a bar or beat is a span, a cue or START/END a point.
+        """One name: a bar or beat is a span, START or END a point.
 
-        A literal label is tried first, as the CLI does, so a bar someone
-        called BAR2 is that bar whatever its number.
+        A custom name is tried first, so a bar someone called BAR2 is that
+        bar whatever its number.
         """
         name = self.substitute(address, env)
         key = name.lower()
@@ -444,11 +443,6 @@ class _Compiler:
         for beat in self.score.beats:
             if beat.label and beat.label.lower() == key:
                 return _Span(beat.start, beat.end)
-        for block in self.score.textblocks:
-            if block.name.lower() == key:
-                return _Point(block.start)
-        if self.score.end_marker and self.score.end_marker.name.lower() == key:
-            return _Point(self.score.end_marker.start)
         if match := _BAR.match(key):
             bar = self.bar(int(match.group(1)), address)
             return _Span(bar.start, bar.end)
@@ -462,7 +456,7 @@ class _Compiler:
                 )
             beat = beats[beat_number - 1]
             return _Span(beat.start, beat.end)
-        raise self.missing(address, f"no bar, beat or cue called {name}")
+        raise self.missing(address, f"no bar, beat or name called {name}")
 
     def bar(self, number: int, address: Address) -> Bar:
         first = self.score.numbered_from
