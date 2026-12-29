@@ -382,6 +382,7 @@ The waves start with the whole tune across. To look closer:
 
 - **+** and **−** in **timeline**, or the keys **+** (or **=**) and **-**, zoom
   in and out around the playhead; **fit** or **0** shows the whole tune again.
+  Undo and redo leave the zoom and the playhead where they were.
   With a stretch picked (dragged, or a loop double-clicked), **fit** zooms to
   it first, with a little room either side; press it again for the whole tune.
 - **Cmd** or **Ctrl** with the mouse wheel, or a pinch on a trackpad, zooms

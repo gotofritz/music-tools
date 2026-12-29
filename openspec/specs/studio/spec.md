@@ -114,7 +114,7 @@ The markers list SHALL show each marker's shown name and its time in seconds to 
 - **THEN** they are gone, and one undo brings them back
 
 ### Requirement: Zoom
-The lanes SHALL zoom in and out together, from the whole tune down to two seconds across the lane, with buttons to zoom in, zoom out and fit in a timeline fieldset among the player's controls, the keys `+` or `=`, `-` and `0`, and Cmd or Ctrl with the mouse wheel or a trackpad pinch, which zoom around the pointer. Zoom SHALL be page state: not saved, and not an undo step.
+The lanes SHALL zoom in and out together, from the whole tune down to two seconds across the lane, with buttons to zoom in, zoom out and fit in a timeline fieldset among the player's controls, the keys `+` or `=`, `-` and `0`, and Cmd or Ctrl with the mouse wheel or a trackpad pinch, which zoom around the pointer. Zoom SHALL be page state: not saved, and not an undo step. Undo and redo SHALL leave the zoom and the playhead where they were.
 
 #### Scenario: Zoom controls
 - **WHEN** the studio is shown
