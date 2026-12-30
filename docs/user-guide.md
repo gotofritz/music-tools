@@ -499,7 +499,7 @@ A track is called by its name in the set, or `t1`, `t2`… in order. A track
 the script does not mention plays as the mixer has it. With no `speed` line
 the drill plays at the row's speed. Anything wrong is shown under the text
 with its line and column; **render**, above the lists, saves the script and plays the result there,
-which you can also download. A set of more than four tracks starts with a
+and **download** beside it saves it as a `.wav` named after the drill. A set of more than four tracks starts with a
 `tracks` line naming the four the drill uses.
 
 ## How fast you are playing it
@@ -716,8 +716,10 @@ anything the named drills never offered.
 ## Running it
 
 Write the script in the **studio** of the set, once its bars are marked. It is
-checked as you type, and **render** mixes it into a `.wav` you can play and
-download. Move a marker and the next render follows it.
+checked as you type, and **render** mixes it into a `.wav` you can play. Once
+it has played, **download** beside it saves that file, named after the drill
+(`verse.wav`); it goes while you edit the script, and comes back with the next
+render. Move a marker and the next render follows it.
 
 ## When it complains
 

@@ -484,3 +484,14 @@ def test_the_overview_strip_is_over_the_axis(client, stems):
     timeline = section(page, 'class="timeline"', 'class="track"')
 
     assert timeline.index('class="overview"') < timeline.index('class="axis"')
+
+
+# @openspec studio#download-link
+def test_the_render_area_has_a_hidden_download_link(client, conn, stems, drill):
+    page = client.get(f"/studio/{stems}?drill={drill.id}").text
+    area = section(page, 'id="drill-render"', "</section>")
+
+    link = section(area, 'class="download"', "</a>")
+    assert f'href="/drills/{drill.id}/audio"' in link
+    assert 'download="verse.wav"' in link
+    assert "hidden" in link
