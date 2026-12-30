@@ -15,6 +15,7 @@ from music_tools.domain.models import DaySummary, Exercise, Module, PracticeEntr
 from music_tools.domain.session import (
     current_entry,
     day_summary,
+    last_close,
     practice_day_for,
     recent_days,
 )
@@ -89,7 +90,7 @@ def today_context(
     summary = DaySummary(day=today) if ended else day_summary(conn, day=today, now=now)
     return {
         **chrome(conn, now=now),
-        **finder_context(conn, q=q, module_id=module_id),
+        **finder_context(conn, now=now, q=q, module_id=module_id),
         "day": today,
         "summary": summary,
         "day_ended": ended,
@@ -178,7 +179,11 @@ def search_context(conn: sqlite3.Connection, *, q: str = "") -> dict[str, Any]:
 
 
 def finder_context(
-    conn: sqlite3.Connection, *, q: str = "", module_id: int | None = None
+    conn: sqlite3.Connection,
+    *,
+    now: datetime,
+    q: str = "",
+    module_id: int | None = None,
 ) -> dict[str, Any]:
     """The finder: its box, its menu, and the live exercises they narrow to.
 
@@ -191,6 +196,10 @@ def finder_context(
         "finder_modules": repo.list_modules(conn),
         "finder_q": q,
         "finder_module": module_id,
+        # With nothing running, a row can still be logged as already played:
+        # the start that was never pressed (`session.stop_exercise`).
+        "backfill": current_entry(conn, now=now) is None
+        and last_close(conn, now=now) is not None,
         "found": found,
         "modules_by_id": modules_by_id(conn),
         "studios": repo.studio_groups(conn),
