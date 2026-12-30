@@ -92,6 +92,11 @@ than closed at a time nobody chose.
   **cancel**. Pick a stop or discard and the running one closes that way and
   the new one starts. Starting or switching clears the finder; after a stop
   or a discard, what you had typed and chosen is still there.
+- **Forgot to start it?** With nothing running, and once a line has been
+  logged today, each exercise in the finder has a small **done** beside it.
+  Click it and pick one of the five stops: the log gets a line for that
+  exercise from the end of the last line until now, and its schedule moves on,
+  just as if you had started it on time. **cancel** changes nothing.
 - **Log** is today, line by line, with the entry that is running now counting
   up. **Totals** underneath is the subtotal per log group and the total for the
   day. A line whose exercise has a sound file has a **♪** after its name,

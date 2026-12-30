@@ -244,6 +244,19 @@ document.addEventListener("click", (event) => {
   dialog.showModal();
 });
 
+// Done beside a row with nothing running: the start that was never pressed.
+// Ask how it ended. The link is the same question as a page without JavaScript.
+document.addEventListener("click", (event) => {
+  const pick = event.target.closest && event.target.closest("[data-done]");
+  if (!pick) return;
+  const dialog = document.getElementById("done-dialog");
+  if (!dialog) return;
+  event.preventDefault();
+  dialog.querySelector('input[name="exercise_id"]').value = pick.dataset.done;
+  dialog.querySelector(".done-with").textContent = pick.dataset.name;
+  dialog.showModal();
+});
+
 // Cmd+Z (Ctrl+Z elsewhere) presses undo, and with Shift, redo — unless the
 // focus is somewhere that has an undo of its own: a text box, a menu.
 document.addEventListener("keydown", (event) => {
