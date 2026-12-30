@@ -336,7 +336,7 @@ def summary(rows: list[dict]) -> None:
         return
     print("## All sets\n")
     print(
-        "| set | beat-this bars on | librosa bars on | grid | grid snapped to beat-this |"
+        "| set | beat-this bars on | librosa bars on | grid | grid snapped |"
     )
     print("|---|---|---|---|---|")
     for row in done:
