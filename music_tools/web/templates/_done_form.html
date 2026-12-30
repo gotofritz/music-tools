@@ -1,0 +1,20 @@
+{# A start that was never pressed: how the exercise ended. `done_with` is the
+   exercise, when it is known (the page); in the dialog `app.js` fills it in. #}
+<form action="/exercises/done" method="post"
+      hx-post="/exercises/done" hx-target="#day-log"
+      hx-swap="outerHTML" hx-include="#finder">
+  <p>Log <strong class="done-with">{{ done_with.name if done_with else "" }}</strong>
+    from the end of the last line until now. How did it end?</p>
+  <input type="hidden" name="exercise_id" value="{{ done_with.id if done_with else "" }}">
+  <fieldset class="stop-box">
+    <legend>stop</legend>
+    {% for algorithm in ("normal", "short", "long", "rotate", "hold") %}
+    <button type="submit" name="algorithm" value="{{ algorithm }}">{{ algorithm }}</button>
+    {% endfor %}
+  </fieldset>
+  {% if dialog %}
+  <button type="button" data-closes>cancel</button>
+  {% else %}
+  <a href="/">cancel</a>
+  {% endif %}
+</form>

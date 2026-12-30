@@ -1,6 +1,8 @@
 {# What the finder found, due first. With nothing running a row is a start;
    with something running it opens the switch dialog, which asks how the
-   running line ends (`app.js`). Without JavaScript that is a page of its own. #}
+   running line ends (`app.js`). Without JavaScript that is a page of its own.
+   With nothing running and a line closed today, `done` beside a row logs it as
+   played since then: the start that was never pressed (the done dialog). #}
 {% from "_studio_mark.html" import studio_mark with context %}
 <ul id="finder-list" class="finder-list">
   {% for exercise in found %}
@@ -14,6 +16,11 @@
           hx-swap="outerHTML">
       <button type="submit" class="pick">{{ exercise.name }}</button>
     </form>
+    {% if backfill %}
+    <a class="done" href="/exercises/{{ exercise.id }}/done"
+       data-done="{{ exercise.id }}" data-name="{{ exercise.name }}"
+       title="I was already playing this: log it from the end of the last line">done</a>
+    {% endif %}
     {% endif %}
     {{ studio_mark(exercise.id, exercise.name) }}
     <span class="muted">{{ modules_by_id[exercise.module_id].name }}

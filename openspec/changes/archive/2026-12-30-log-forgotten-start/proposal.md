@@ -21,7 +21,8 @@ With the module pages gone (#71, PR 73), nothing on the page can say "I was alre
 ## Impact
 
 - `music_tools/web/templates/_finder_list.html`: the **done** link, and a dialog beside the switch dialog (`_switch_form.html` is the model).
-- `music_tools/web/routes/practice.py`: `GET /exercises/{id}/done` (the page without JavaScript) and `POST /exercises/{id}/done` (calls `session.stop_exercise`, answers with the day log like the stops do).
+- `music_tools/web/routes/practice.py`: `GET /exercises/{id}/done` (the page without JavaScript) and `POST /exercises/done` with the exercise in the form, as the switch dialog sends it (calls `session.stop_exercise`, answers with the day log like the stops do).
+- `music_tools/domain/session.py`: `last_close`, the read the finder needs to know whether to offer **done**, shared with the backfill.
 - `music_tools/web/static/app.js`: open the dialog from `data-done`, as it does from `data-switch`.
 - `docs/user-guide.md`: a paragraph in "A practice session".
-- No domain change, no migration.
+- No migration.
