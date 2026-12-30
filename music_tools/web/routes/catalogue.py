@@ -16,6 +16,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import date, datetime
 from typing import Any
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -51,6 +52,25 @@ EXERCISES_COLUMN = "exercises-column"
 CARD_COLUMN = "card-column"
 
 
+@router.get("/catalogue/search", response_class=HTMLResponse)
+def search(
+    request: Request,
+    q: str = "",
+    conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
+) -> Response:
+    """What the search box found; the catalogue with the list filled without HTMX."""
+    if not is_htmx(request):
+        return RedirectResponse(f"/catalogue?{urlencode({'q': q})}", 303)
+    return HTMLResponse(
+        render(
+            "_catalogue_search_list.html",
+            **views.search_context(conn, q=q),
+            today=practice_day_for(now),
+        )
+    )
+
+
 @router.get("/catalogue", response_class=HTMLResponse)
 def catalogue_page(
     request: Request,
@@ -58,6 +78,7 @@ def catalogue_page(
     exercise: int | None = None,
     edit: bool = False,
     archived: bool = False,
+    q: str = "",
     conn: sqlite3.Connection = Depends(get_conn),
     now: datetime = Depends(get_now),
 ) -> HTMLResponse:
@@ -76,7 +97,9 @@ def catalogue_page(
         return HTMLResponse(_exercises_and_card(context))
     if target == CARD_COLUMN:
         return HTMLResponse(render("_catalogue_card.html", **context))
-    return HTMLResponse(render("catalogue.html", **context))
+    return HTMLResponse(
+        render("catalogue.html", **context, **views.search_context(conn, q=q))
+    )
 
 
 @router.post("/catalogue/modules")
