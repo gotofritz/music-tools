@@ -6,13 +6,11 @@ readme = "README.md"
 requires-python = "==3.14.*"
 dependencies = [
     "audioop-lts>=0.3.1",
-    "click>=8.1.7",
     "fastapi>=0.115",
     "jinja2>=3.1.6",
     "pydantic>=2.10.6",
     "pydub>=0.25.1",
     "python-multipart>=0.0.20",
-    "pyyaml>=6.0.2",
     "uvicorn>=0.34",
 ]
 
@@ -22,9 +20,6 @@ dependencies = [
 # freezes the project on whatever was current the day it was written. Needs
 # uv >= 0.11, which is where relative values were understood.
 exclude-newer = "7 days"
-
-[project.scripts]
-rearrange="music_tools.main:main"
 
 [dependency-groups]
 dev = [
@@ -47,14 +42,6 @@ testpaths = ["tests"]
 
 [tool.coverage.run]
 source = ["music_tools"]
-# The rearrange half is out of scope for the practice app and has no suite of
-# its own; measuring it would report a number about code nobody is changing.
-omit = [
-    "music_tools/config.py",
-    "music_tools/generator.py",
-    "music_tools/main.py",
-    "music_tools/markers.py",
-]
 
 [tool.coverage.report]
 exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
@@ -70,18 +57,3 @@ extend-exclude = ["docs"]
 # the existing code was written against, plus import sorting. Widening it is a
 # clean-up of its own.
 select = ["E", "F", "I"]
-
-[tool.ruff.lint.per-file-ignores]
-# Two long log lines in the rearrange half of the repo. Out of scope for the
-# practice app, and formatting cannot split a single string literal.
-"music_tools/generator.py" = ["E501"]
-
-[tool.ty.src]
-# The rearrange half of the repo predates any type checking and is out of
-# scope for the practice app.
-exclude = [
-    "music_tools/config.py",
-    "music_tools/generator.py",
-    "music_tools/main.py",
-    "music_tools/markers.py",
-]
