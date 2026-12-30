@@ -1,4 +1,4 @@
-"""Bass practice tooling: the practice app, and `rearrange`."""
+"""Bass practice tooling: the practice app."""
 
 import warnings
 

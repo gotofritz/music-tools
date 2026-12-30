@@ -961,9 +961,17 @@
       (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) && !target.readOnly);
   }
   document.addEventListener("keydown", function (event) {
-    if (event.ctrlKey || event.metaKey || event.altKey || typing(event.target)) return;
+    if (typing(event.target)) return;
     var player = players[0];
     if (!player) return;
+    // Cmd or Ctrl with an arrow zooms: taken before the browser goes back.
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey &&
+        (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
+      event.preventDefault();
+      if (event.key === "ArrowRight") player.zoomIn(); else player.zoomOut();
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     var pressable = /^(BUTTON|A|SUMMARY)$/.test(event.target.tagName);
     if (event.key === " " && !pressable) {
       event.preventDefault();
