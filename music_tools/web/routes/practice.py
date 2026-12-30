@@ -58,7 +58,7 @@ def finder(
     """The finder's list for what is typed and chosen; today's page without HTMX."""
     if not is_htmx(request):
         return RedirectResponse(f"/?{urlencode({'q': q, 'module': module})}", 303)
-    context = views.finder_context(conn, q=q, module_id=_module_id(module))
+    context = views.finder_context(conn, now=now, q=q, module_id=_module_id(module))
     running = views.running_entry(conn, now=now)
     today = practice_day_for(now)
     return HTMLResponse(
@@ -172,6 +172,53 @@ async def done(
     except session.EntryClosed:
         raise HTTPException(
             status_code=409, detail="that entry is already finished"
+        ) from None
+    return fragment_or_redirect(request, _redraw(conn, now=now, **_finder(form)))
+
+
+@router.get("/exercises/{exercise_id}/done", response_class=HTMLResponse)
+def done_page(
+    exercise_id: int,
+    conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
+) -> HTMLResponse:
+    """How a forgotten start ends, as a page: the done dialog without JavaScript."""
+    exercise = repo.get_exercise(conn, exercise_id)
+    if exercise is None:
+        raise HTTPException(status_code=404, detail="no exercise with that id")
+    return HTMLResponse(
+        render("done.html", done_with=exercise, **views.chrome(conn, now=now))
+    )
+
+
+@router.post("/exercises/done")
+async def done_forgotten(
+    request: Request,
+    conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
+    rng: random.Random = Depends(get_rng),
+) -> Response:
+    """It was being played all along: the line START would have opened, closed now.
+
+    It runs from just after today's last line closed, and the exercise is
+    scheduled by the stop chosen. With nothing to follow on from it writes
+    nothing (`session.stop_exercise`).
+    """
+    form = await _form(request)
+    algorithm = _algorithm(request, form)
+    try:
+        exercise_id = int(form.get("exercise_id", ""))
+    except ValueError:
+        raise HTTPException(
+            status_code=400, detail="done with which exercise?"
+        ) from None
+    try:
+        session.stop_exercise(
+            conn, exercise_id=exercise_id, algorithm=algorithm, now=now, rng=rng
+        )
+    except session.UnknownExercise:
+        raise HTTPException(
+            status_code=404, detail="no exercise with that id"
         ) from None
     return fragment_or_redirect(request, _redraw(conn, now=now, **_finder(form)))
 

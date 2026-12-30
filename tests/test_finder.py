@@ -480,3 +480,152 @@ def test_finder_the_mark_is_outside_the_start_and_the_switch(
         assert row[:mark].count("<form") == row[:mark].count("</form>")
     assert client.get(f"/studio/{le_freak_wav}").status_code == 200
     assert live(conn).exercise_id == espresso.id
+
+
+# --- done: the start that was never pressed -------------------------------------
+
+
+EARLIER = NOW - timedelta(minutes=30)
+STOPPED = NOW - timedelta(minutes=20)
+
+
+@pytest.fixture
+def logged_earlier(client, conn, le_freak):
+    """Le freak played from half an hour ago until ten minutes after; now idle."""
+    client.app.dependency_overrides[get_now] = lambda: EARLIER
+    picked(client, le_freak)
+    entry = live_at(conn, EARLIER)
+    client.app.dependency_overrides[get_now] = lambda: STOPPED
+    client.post(f"/entries/{entry.id}/done", headers=hx())
+    client.app.dependency_overrides[get_now] = lambda: NOW
+    return entry
+
+
+def live_at(conn, when):
+    entry = session.current_entry(conn, now=when)
+    assert entry is not None
+    return entry
+
+
+# @openspec today-page#done-with-a-stop
+def test_done_writes_the_forgotten_line_from_the_last_one_to_now(
+    client, conn, logged_earlier, espresso
+):
+    answer = client.post(
+        "/exercises/done",
+        data={"exercise_id": espresso.id, "algorithm": "short"},
+        headers=hx(),
+    )
+
+    assert answer.status_code == 200
+    assert 'id="day-log"' in answer.text
+    lines = repo.entries_for_day(conn, logged_earlier.day_id)
+    assert [line.exercise_id for line in lines] == [
+        logged_earlier.exercise_id,
+        espresso.id,
+    ]
+    forgotten = lines[-1]
+    assert forgotten.started_at == STOPPED + timedelta(microseconds=1)
+    assert forgotten.ended_at == NOW
+    scheduled = repo.get_exercise(conn, espresso.id)
+    assert scheduled is not None and scheduled.next_due != date(2026, 7, 20)
+    assert running(conn) is None
+
+
+def test_done_offers_the_five_stops_and_cancel_in_a_dialog(
+    client, conn, logged_earlier, espresso
+):
+    page = client.get(f"/?module={espresso.module_id}").text
+
+    assert f'data-done="{espresso.id}"' in finder_row(page, "espresso")
+    assert f'href="/exercises/{espresso.id}/done"' in finder_row(page, "espresso")
+    dialog = page[
+        page.index('id="done-dialog"') : page.index(
+            "</dialog>", page.index('id="done-dialog"')
+        )
+    ]
+    assert 'hx-post="/exercises/done"' in dialog
+    for algorithm in ("normal", "short", "long", "rotate", "hold"):
+        assert f'name="algorithm" value="{algorithm}"' in dialog
+
+
+# @openspec today-page#done-cancelled
+def test_done_cancel_is_a_button_that_posts_nothing(
+    client, conn, logged_earlier, espresso
+):
+    page = client.get("/").text
+    dialog = page[page.index('id="done-dialog"') :]
+    cancel = re.search(
+        r'<button type="button"[^>]*data-closes[^>]*>cancel</button>', dialog
+    )
+
+    assert cancel is not None
+    assert len(repo.entries_for_day(conn, logged_earlier.day_id)) == 1
+
+
+def test_done_without_htmx_is_a_page_with_the_same_form(
+    client, conn, logged_earlier, espresso
+):
+    page = client.get(f"/exercises/{espresso.id}/done")
+
+    assert page.status_code == 200
+    assert 'action="/exercises/done"' in page.text
+    assert f'name="exercise_id" value="{espresso.id}"' in page.text
+    assert 'name="algorithm" value="hold"' in page.text
+    assert '<a href="/">cancel</a>' in page.text
+
+
+def test_done_for_an_unknown_exercise_is_not_found(client, logged_earlier):
+    assert client.get("/exercises/999/done").status_code == 404
+    answer = client.post("/exercises/done", data={"exercise_id": 999}, headers=hx())
+    assert answer.status_code == 404
+
+
+def test_done_without_an_exercise_is_refused(client, logged_earlier):
+    answer = client.post("/exercises/done", data={}, headers=hx())
+    assert answer.status_code == 400
+
+
+# @openspec today-page#nothing-logged-yet
+def test_done_is_not_offered_with_nothing_logged_today(client, conn, espresso):
+    page = client.get(f"/?module={espresso.module_id}").text
+
+    assert "data-done" not in page
+    assert 'id="done-dialog"' not in page
+
+
+# @openspec today-page#something-running
+def test_done_is_not_offered_while_something_runs(
+    client, conn, logged_earlier, le_freak, espresso
+):
+    picked(client, le_freak)
+
+    page = client.get(f"/?module={espresso.module_id}").text
+    listed = client.get(f"/picker?module={espresso.module_id}", headers=hx()).text
+
+    assert "data-done" not in page and "data-done" not in listed
+    assert 'id="done-dialog"' not in page
+    assert f'data-switch="{espresso.id}"' in page
+
+
+def test_done_is_offered_in_the_finder_list_too(client, logged_earlier, espresso):
+    listed = client.get(f"/picker?module={espresso.module_id}", headers=hx()).text
+
+    assert f'data-done="{espresso.id}"' in listed
+
+
+def test_done_is_offered_straight_after_a_stop(client, conn, le_freak, espresso):
+    """The stop's own redraw has the same clock as the stop, and must offer it."""
+    client.app.dependency_overrides[get_now] = lambda: EARLIER
+    picked(client, le_freak)
+    entry = live_at(conn, EARLIER)
+    client.app.dependency_overrides[get_now] = lambda: STOPPED
+
+    answer = client.post(
+        f"/entries/{entry.id}/done",
+        data={"module": str(espresso.module_id)},
+        headers=hx(),
+    )
+
+    assert f'data-done="{espresso.id}"' in answer.text
+    assert 'id="done-dialog"' in answer.text

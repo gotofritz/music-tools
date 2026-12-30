@@ -48,4 +48,9 @@
   {% elif day_has_entries and not day_ended %}
   {% include "_end_day.html" %}
   {% endif %}
+  {% if backfill and not running %}
+  <dialog id="done-dialog" class="media-dialog">
+    {% with dialog = True, done_with = None %}{% include "_done_form.html" %}{% endwith %}
+  </dialog>
+  {% endif %}
 </div>
