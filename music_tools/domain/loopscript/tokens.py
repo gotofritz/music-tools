@@ -12,12 +12,14 @@ from dataclasses import dataclass
 from music_tools.domain.loopscript.errors import ScriptError
 
 _PATTERNS = [
+    # A console's drill script, which may run over several lines.
+    ("TRIPLE", r'"""[\s\S]*?"""'),
     ("STRING", r'"[^"\n]*"'),
     ("NUMBER", r"[+-]?\d+(?:\.\d+)?(?:%|dB|ms|m|s)?(?![A-Za-z0-9_])"),
     # A name may carry `{…}` arithmetic on loop variables: `B{5-n}`.
     # A dot joins a bar to its beat (`M7.B3`); two dots are a range's `..`.
     ("NAME", r"[A-Za-z_](?:[A-Za-z0-9_]|\.(?!\.)|\{[^}\n]*\})*"),
-    ("PUNCT", r"\.\.|[\[\]:*=,]"),
+    ("PUNCT", r"\.\.|\+=|-=|[\[\]:*=,]"),
     ("BRACE", r"\{[^}\n]*\}"),  # a loop bound worked out from an outer loop
     ("SPACE", r"[ \t]+"),
     ("COMMENT", r"#.*"),
@@ -28,7 +30,7 @@ _NUMBER = re.compile(r"([+-]?\d+(?:\.\d+)?)(%|dB|ms|m|s)?$")
 
 @dataclass(frozen=True)
 class Token:
-    kind: str  # NAME STRING NUMBER PUNCT BRACE NEWLINE INDENT DEDENT EOF
+    kind: str  # NAME STRING TRIPLE NUMBER PUNCT BRACE NEWLINE INDENT DEDENT EOF
     text: str
     line: int
     column: int
@@ -46,7 +48,7 @@ def tokenize(source: str) -> list[Token]:
     tokens: list[Token] = []
     indents = [0]
     number = 0
-    for number, text in enumerate(source.splitlines(), start=1):
+    for number, text in _logical_lines(source):
         line = _line(text, number)
         if not line:
             continue
@@ -68,6 +70,27 @@ def tokenize(source: str) -> list[Token]:
     tokens.extend(Token("DEDENT", "", number + 1, 1) for _ in indents[1:])
     tokens.append(Token("EOF", "", number + 1, 1))
     return tokens
+
+
+def _logical_lines(source: str) -> list[tuple[int, str]]:
+    """Each line with its number, a triple-quoted string's lines joined into one."""
+    physical = source.splitlines()
+    joined: list[tuple[int, str]] = []
+    at = 0
+    while at < len(physical):
+        number, text = at + 1, physical[at]
+        while text.count('"""') % 2:
+            at += 1
+            if at == len(physical):
+                raise ScriptError(
+                    'this """ is never closed',
+                    line=number,
+                    column=text.index('"""') + 1,
+                )
+            text += "\n" + physical[at]
+        joined.append((number, text))
+        at += 1
+    return joined
 
 
 def _line(text: str, number: int) -> list[Token]:

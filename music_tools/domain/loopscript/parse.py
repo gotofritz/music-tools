@@ -24,6 +24,10 @@ from music_tools.domain.loopscript.tokens import Token, tokenize
 
 HEADERS = ("speed", "pitch", "tracks")
 
+#: What a drill never does: these edit data, and only the console runs them.
+CONSOLE_ONLY = "commands run in the console, not in a drill"
+COMMAND_WORDS = ("del", "name", "drill")
+
 
 @dataclass(frozen=True)
 class Where:
@@ -279,7 +283,16 @@ class _Parser:
             return self.let(where)
         if word == "repeat":
             return self.repeat(where)
+        if word in COMMAND_WORDS and self.command_follows():
+            raise self.fail(CONSOLE_ONLY)
         return self.passage(where)
+
+    def command_follows(self) -> bool:
+        """`del M3`, not a range named `del` with a level after it: `del bass=50`."""
+        after, then = self.tokens[self.at + 1], self.tokens[self.at + 2]
+        if after.kind == "STRING" or (after.kind, after.text) == ("PUNCT", "["):
+            return True
+        return after.kind == "NAME" and (then.kind, then.text) != ("PUNCT", "=")
 
     def let(self, where: Where) -> Let:
         self.take()
@@ -387,6 +400,8 @@ class _Parser:
                 words.append(kind(self.names(), here))
             elif self.looking_at("NAME"):
                 words.append(self.level())
+            elif self.looking_at("PUNCT", "+=") or self.looking_at("PUNCT", "-="):
+                raise self.fail(CONSOLE_ONLY)
             else:
                 raise self.fail(f"unexpected {token.text!r}")
         self.take()

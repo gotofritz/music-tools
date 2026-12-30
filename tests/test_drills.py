@@ -535,3 +535,21 @@ def test_dismissing_without_javascript_goes_back_to_the_studio(
     assert answer.status_code == 303
     assert answer.headers["location"] == f"/studio/{stems}?drill={drill.id}"
     assert client.post("/drills/999/note/dismiss").status_code == 404
+
+
+# @openspec command-scripts#command-in-a-drill
+@pytest.mark.parametrize(
+    ("source", "column"),
+    [("M3 += 1s", 4), ("[M1:M2]\nM3 -= 20ms", 4), ("del M3", 1), ('name M3 "x"', 1)],
+)
+def test_a_command_in_a_drill_script_is_an_error_that_changes_nothing(
+    conn, drill, source, column
+):
+    before = markers.for_group(conn, group_id=drill.group_id)
+
+    checked = drills.check(conn, drill_id=drill.id, source=source)
+
+    assert checked.error is not None
+    assert "commands run in the console" in checked.error.message
+    assert checked.error.column == column
+    assert markers.for_group(conn, group_id=drill.group_id) == before

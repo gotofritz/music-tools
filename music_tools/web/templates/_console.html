@@ -1,0 +1,13 @@
+{# The console: a command script run once against the set, as one undo step
+   (`domain/console.py`). It may change the markers, the loops and the drills
+   at once, so a run reloads the studio; an error lands in the problem slot and
+   the text stays to be fixed. Nothing typed here is kept. #}
+<fieldset id="console" class="studio-console">
+  <legend>console</legend>
+  <form action="/studio/{{ group.id }}/console" method="post"
+        hx-post="/studio/{{ group.id }}/console" hx-swap="none">
+    <textarea name="script" rows="4" spellcheck="false" aria-label="commands to run once"
+              placeholder="M3 += 120ms · [M5..M9] -= 40ms · name M3 &quot;chorus&quot; · del M3 · loop [M5:M9] · drill &quot;verse&quot; = &quot;&quot;&quot;…&quot;&quot;&quot;"></textarea>
+    <button type="submit">run</button>
+  </form>
+</fieldset>

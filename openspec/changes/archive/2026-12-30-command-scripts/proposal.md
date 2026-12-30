@@ -6,7 +6,7 @@ Fixing a set's markers, loops and drills is all clicks and drags today: nudging 
 
 ## What Changes
 
-- A **console** in the studio, beside the drills box: a text box and a **run** button. What is typed is run once against the set and is not saved.
+- A **console** in the studio, under the markers, loops and drills: a text box and a **run** button. What is typed is run once against the set and is not saved.
 - Commands, one per line, using the names and ranges drill scripts already use:
   - `M3 += 2.933s`, `M3 -= 120ms`: move a marker by an offset. `M3 = 62.5s`: move it to a time in the tune.
   - `name M3 "chorus"`: give a marker a custom name; `name M3 ""` takes it away.
@@ -29,6 +29,6 @@ Fixing a set's markers, loops and drills is all clicks and drags today: nudging 
 
 - `music_tools/domain/loopscript/`: `tokens.py` gains `+=`, `-=` and triple-quoted strings; a new `commands.py` parses a command script into a list of commands, reusing the range parser and the score's names.
 - `music_tools/domain/console.py` (new): runs the commands through `markers`, `loops` and `drills`, inside one `undo.step`.
-- `music_tools/web/routes/studio.py` and a `_console.html` template: the box, **run**, and the redrawn markers, loops and drills lists out of band.
+- `music_tools/web/routes/studio.py` and a `_console.html` template: the box and **run**. A run reloads the studio (`HX-Refresh`), as undo does, since it can touch every list and the open drill; an error goes to the problem slot.
 - `docs/user-guide.md`: a "Console" section under the studio.
 - No migration: every command is an existing write.

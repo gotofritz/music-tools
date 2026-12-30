@@ -5,7 +5,7 @@ A console in the studio that runs a short script once, to edit the set's markers
 ## ADDED Requirements
 
 ### Requirement: The console
-The studio SHALL have a console beside the drills box: a text box and a **run** button. Run SHALL apply the script to the set once and SHALL not save its text. The markers, loops and drills lists SHALL be redrawn with the result.
+The studio SHALL have a console under the markers, loops and drills: a text box and a **run** button. Run SHALL apply the script to the set once and SHALL not save its text. The studio SHALL be drawn again with the result, the console empty; an error SHALL leave the text in the box.
 
 #### Scenario: Run
 - **WHEN** `M3 += 1s` is run

@@ -1372,3 +1372,19 @@ fieldset {
   font-size: 0.85em;
   color: var(--muted);
 }
+
+/* The console, under the three columns: a script run once, then forgotten. */
+.studio-console {
+  margin-top: 0.6rem;
+}
+
+.studio-console form {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-end;
+}
+
+.studio-console textarea {
+  flex: 1;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
