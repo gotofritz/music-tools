@@ -10,6 +10,7 @@ is happy with that, and it keeps the app free of any long-lived global state —
 """
 
 import random
+import re
 import sqlite3
 from collections.abc import Iterator
 from datetime import datetime
@@ -112,6 +113,16 @@ def group_cells(
     ]
 
 
+#: What a file system refuses in a name: made hyphens in a download's.
+_REFUSED = re.compile(r'[/\\:*?"<>|\x00-\x1f\x7f]')
+
+
+def download_name(name: str) -> str:
+    """The drill's name as a wav's file name, safe for any file system."""
+    safe = _REFUSED.sub("-", name).strip(" .-")
+    return f"{safe or 'drill'}.wav"
+
+
 def _environment() -> Environment:
     env = Environment(
         loader=FileSystemLoader(TEMPLATES),
@@ -134,6 +145,7 @@ def _environment() -> Environment:
         "exercise_ratio": exercise_ratio,
         "duration_text": duration_text,
         "file_name": file_name,
+        "download_name": download_name,
         "group_cells": group_cells,
         "media_roots": media_roots,
         "max_offset_ms": MAX_OFFSET_MS,

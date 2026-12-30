@@ -27,7 +27,7 @@ from music_tools.domain import render as renders
 from music_tools.domain.loopscript import ScriptError
 from music_tools.domain.models import Drill, MediaGroup
 from music_tools.web import views
-from music_tools.web.deps import get_conn, get_now, is_htmx, render
+from music_tools.web.deps import download_name, get_conn, get_now, is_htmx, render
 
 router = APIRouter()
 
@@ -169,7 +169,9 @@ def drill_audio(
         raise HTTPException(status_code=422, detail=str(error)) from None
     except (drills.DrillProblem, renders.RenderError) as problem:
         raise HTTPException(status_code=409, detail=str(problem)) from None
-    return FileResponse(path, media_type="audio/wav", filename=f"{drill.name}.wav")
+    return FileResponse(
+        path, media_type="audio/wav", filename=download_name(drill.name)
+    )
 
 
 @router.post("/drills/{drill_id}/delete")
