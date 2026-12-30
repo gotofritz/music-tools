@@ -140,6 +140,11 @@ right, like a file browser:
 A click only redraws the columns to its right, and what you chose is in the
 address, so a reload, the back button or a bookmark opens the same columns.
 
+**Find an exercise** above the columns searches every module: type three
+letters or more of a name and the exercises that contain them are listed, most
+overdue first, each with its module. Click one to open its module and its card.
+Archived exercises are not listed.
+
 - **+** at the bottom of the first column adds a module (a name and a log
   group); it goes last. **+** at the bottom of the second adds an exercise to
   that module, due today, and opens its card. A name already in use is refused

@@ -1,0 +1,14 @@
+{# The catalogue's search: part of a name, across every module. The box sends
+   itself as it is typed and the list under it is redrawn; without JavaScript,
+   find reloads the catalogue with the list filled in. A result is a plain link
+   to its module and card, so picking one loads the columns and empties the box. #}
+<div class="catalogue-search">
+  <form id="catalogue-search" action="/catalogue" method="get"
+        hx-get="/catalogue/search" hx-target="#catalogue-search-list" hx-swap="outerHTML"
+        hx-trigger="input changed delay:300ms from:#catalogue-q, submit">
+    <input type="search" id="catalogue-q" name="q" value="{{ search_q }}"
+           placeholder="find an exercise" aria-label="find an exercise" autocomplete="off">
+    <noscript><button type="submit">find</button></noscript>
+  </form>
+  {% include "_catalogue_search_list.html" %}
+</div>

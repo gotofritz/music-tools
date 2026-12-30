@@ -152,6 +152,31 @@ def modules_by_id(conn: sqlite3.Connection) -> dict[int, Module]:
 FINDER_MIN = 3
 
 
+def matching_exercises(
+    conn: sqlite3.Connection, *, q: str, module_id: int | None = None
+) -> list[Exercise]:
+    """The live exercises whose names contain `q`, case aside, due first.
+
+    One rule for today's finder and the catalogue's search, so the two never
+    disagree on what matches.
+    """
+    text = q.strip().casefold()
+    return [
+        exercise
+        for exercise in repo.exercises_due(conn, module_id=module_id)
+        if text in exercise.name.casefold()
+    ]
+
+
+def search_context(conn: sqlite3.Connection, *, q: str = "") -> dict[str, Any]:
+    """The catalogue's search: its box, and what it found across every module.
+
+    Nothing until the box has `FINDER_MIN` characters, as in the finder.
+    """
+    found = matching_exercises(conn, q=q) if len(q.strip()) >= FINDER_MIN else []
+    return {"search_q": q, "search_found": found, "modules_by_id": modules_by_id(conn)}
+
+
 def finder_context(
     conn: sqlite3.Connection, *, q: str = "", module_id: int | None = None
 ) -> dict[str, Any]:
@@ -160,17 +185,8 @@ def finder_context(
     Nothing is listed until the box has `FINDER_MIN` characters or a module is
     chosen: a list of every exercise is the catalogue's job, not today's.
     """
-    text = q.strip()
-    asked = len(text) >= FINDER_MIN or module_id is not None
-    found = (
-        [
-            exercise
-            for exercise in repo.exercises_due(conn, module_id=module_id)
-            if text.casefold() in exercise.name.casefold()
-        ]
-        if asked
-        else []
-    )
+    asked = len(q.strip()) >= FINDER_MIN or module_id is not None
+    found = matching_exercises(conn, q=q, module_id=module_id) if asked else []
     return {
         "finder_modules": repo.list_modules(conn),
         "finder_q": q,
