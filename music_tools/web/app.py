@@ -15,6 +15,7 @@ from starlette.exceptions import HTTPException
 
 from music_tools.db.connection import open_db
 from music_tools.db.migrate import migrate
+from music_tools.domain import render as renders
 from music_tools.web.deps import STATIC, is_htmx, render
 from music_tools.web.routes import (
     catalogue,
@@ -145,6 +146,7 @@ def serve(
     import uvicorn
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(message)s")
+    renders.evict(renders.cache_dir(), max_bytes=renders.MAX_CACHE_BYTES)
     app = create_app(db_path, prerender=True)
     if open_browser:
         webbrowser.open(f"http://{host}:{port}/")

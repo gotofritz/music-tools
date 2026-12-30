@@ -1,7 +1,11 @@
 """`make serve`: `python -m music_tools.web`, over the database in `MUSIC_TOOLS_DB`."""
 
+import os
+import time
+
 import pytest
 
+from music_tools.domain import render
 from music_tools.web import __main__ as web_main
 
 
@@ -58,3 +62,42 @@ def test_main_logs_every_request(db, uvicorn_run, opened):
     web_main.main({"BROWSER": "no"})
 
     assert uvicorn_run[0][1]["log_level"] == "info"
+
+
+def _aged(path, *, size, age):
+    """A cache file of `size` bytes, last used `age` seconds ago."""
+    path.write_bytes(b"x" * size)
+    os.utime(path, (time.time() - age, time.time() - age))
+    return path
+
+
+# @openspec playback#over-the-limit
+def test_main_trims_the_cache_before_serving_oldest_first(
+    db, uvicorn_run, opened, monkeypatch
+):
+    cache = db.parent / "cache"
+    cache.mkdir()
+    oldest = _aged(cache / "oldest.wav", size=10, age=300)
+    older = _aged(cache / "older.wav", size=10, age=200)
+    newest = _aged(cache / "newest.wav", size=10, age=100)
+    monkeypatch.setattr(render, "MAX_CACHE_BYTES", 15)
+
+    web_main.main({"BROWSER": "no"})
+
+    assert (oldest.exists(), older.exists(), newest.exists()) == (False, False, True)
+    assert uvicorn_run
+
+
+# @openspec playback#under-the-limit
+def test_main_leaves_a_cache_under_the_limit_alone(db, uvicorn_run, opened):
+    cache = db.parent / "cache"
+    cache.mkdir()
+    kept = _aged(cache / "kept.wav", size=10, age=100)
+
+    web_main.main({"BROWSER": "no"})
+
+    assert kept.exists()
+
+
+def test_the_cache_limit_is_one_gigabyte():
+    assert render.MAX_CACHE_BYTES == 1024**3

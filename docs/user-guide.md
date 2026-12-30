@@ -568,6 +568,12 @@ make db-dump    # writes backups/practice.sql
 That is plain text, one line per row, so it can live in a git repository and be
 read in a diff.
 
+The sounds the app makes (other speeds, pitches, rendered drills, waveforms) are
+kept in a `cache` folder beside the database. Nothing in it needs a backup: any
+of it can be deleted, and it is made again when it is next needed. Each time
+`make serve` starts it trims that folder to 1 GB, throwing out what was used
+least recently.
+
 ---
 
 # Part 2 — Building a practice track
