@@ -6,7 +6,7 @@ from datetime import datetime
 import pytest
 
 from music_tools.db import repository as repo
-from music_tools.domain import drills, media
+from music_tools.domain import drills, markers, media
 
 pytestmark = pytest.mark.usefixtures("cache_home")
 
@@ -495,3 +495,71 @@ def test_the_render_area_has_a_hidden_download_link(client, conn, stems, drill):
     assert f'href="/drills/{drill.id}/audio"' in link
     assert 'download="verse.wav"' in link
     assert "hidden" in link
+
+
+# The console
+
+
+# @openspec command-scripts#run
+def test_the_console_runs_a_script_and_reloads_the_studio(client, conn, stems, drill):
+    page = client.get(f"/studio/{stems}").text
+    box = section(page, 'id="console"', "</form>")
+    assert f'hx-post="/studio/{stems}/console"' in box
+    assert 'name="script"' in box
+
+    answer = client.post(
+        f"/studio/{stems}/console",
+        data={"script": "M3 += 100ms"},
+        headers={"HX-Request": "true"},
+    )
+
+    assert answer.status_code == 200
+    assert answer.headers["HX-Refresh"] == "true"
+    moved = [one for one in markers.for_group(conn, group_id=stems) if one.name == "M3"]
+    assert moved[0].marker.at_ms == 2100
+
+
+# @openspec command-scripts#not-saved
+def test_the_console_keeps_nothing_of_the_script(client, conn, stems, drill):
+    client.post(
+        f"/studio/{stems}/console",
+        data={"script": 'drill "chorus" = "[M1]"'},
+        headers={"HX-Request": "true"},
+    )
+
+    page = client.get(f"/studio/{stems}").text
+
+    box = section(page, 'id="console"', "</form>")
+    assert re.search(r"<textarea[^>]*>\s*</textarea>", box)
+    sources = [one.source for one in drills.for_group(conn, group_id=stems)]
+    assert sorted(sources) == ["", "[M1]"]
+    assert 'drill "chorus"' not in "".join(sources)
+
+
+def test_the_console_reports_an_error_in_the_problem_slot(client, conn, stems, drill):
+    answer = client.post(
+        f"/studio/{stems}/console",
+        data={"script": "M1 += 10ms\nM99 += 1s"},
+        headers={"HX-Request": "true"},
+    )
+
+    assert answer.status_code == 422
+    assert answer.headers["HX-Retarget"] == "#problem"
+    assert "line 2, column 1: there is no marker called M99" in answer.text
+
+
+def test_the_console_without_javascript_goes_back_to_the_studio(client, stems, drill):
+    answer = client.post(
+        f"/studio/{stems}/console",
+        data={"script": "M1 += 10ms"},
+        headers={"referer": f"http://testserver/studio/{stems}"},
+        follow_redirects=False,
+    )
+
+    assert answer.status_code == 303
+    assert answer.headers["location"].endswith(f"/studio/{stems}")
+
+
+def test_the_console_of_no_set_is_a_404(client):
+    answer = client.post("/studio/999/console", data={"script": "M1 += 1s"})
+    assert answer.status_code == 404

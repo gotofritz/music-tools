@@ -20,7 +20,7 @@ repository.
 Bass practice tooling for one player, on one machine. `practice` is a tracker of
 exercises: a local browser app (FastAPI, Jinja2, HTMX) over one domain, in SQLite.
 It has no command line: `make serve` starts it and `make db-dump` backs it up. The app's pages are today (the session and its log), the catalogue
-(modules, exercises and their cards, in miller columns) and the studio (a track set's player, its markers, and its drills in a pulldown over the script editor, `/studio/{group}`). Its drills are built from scripts.
+(modules, exercises and their cards, in miller columns) and the studio (a track set's player, its markers, and its drills in a pulldown over the script editor, `/studio/{group}`, with a console under them). Its drills are built from scripts.
 
 ```
 music_tools/
@@ -34,7 +34,9 @@ music_tools/
   domain/                the rules: session (the day log), catalogue, media, tempo,
                          scheduling, render (the cache, ffmpeg), waveform, undo
   domain/loopscript/     the loop language: tokens, parse, the score (a set's markers as
-                         bars of beats, and every marker by its names), compile to a Timeline
+                         bars of beats, and every marker by its names), compile to a Timeline;
+                         commands.py, the console's own grammar, sharing tokens and ranges
+  domain/console.py      runs a command script once: existing writes, in one outer step
   domain/drills.py       stored drills; drill_render.py mixes a Timeline into a wav
   domain/markers.py      a track set's markers; marker_names.py, pure, what they are called
                          and what a change renamed; every marker write notes that on drills
@@ -70,6 +72,8 @@ Easy to break, and not obvious from any one file:
 - **Every sound file is in a media group**, even alone. Drills hang off the group.
 - **The render cache is disposable.** Its keys are content and settings; the database never
   refers to it.
+- **A drill script never writes; a command script only writes.** The console runs once, is
+  never stored, and composes the domain's existing writes inside one `undo.step`.
 - **The compiler knows nothing about audio, and the renderer nothing about syntax.** A
   `Timeline` is all that passes between them. It is counted in sample frames, so that
   drills do not drift.

@@ -512,6 +512,36 @@ with its line and column; **render**, above the lists, saves the script and play
 and **download** beside it saves it as a `.wav` named after the drill. A set of more than four tracks starts with a
 `tracks` line naming the four the drill uses.
 
+### The console
+
+Under the three columns is the **console**: a box for a few lines that edit
+the set once, and **run**. It is for the jobs that are a dozen clicks by hand.
+Each line is one command, and it names markers the way drills do (`M3`, `B9`,
+`M7.B3`, a custom name, quoted if it has spaces):
+
+```
+M3 += 120ms            # move a marker later, or -= earlier; s or ms
+M3 = 62.5s             # move it to a time in the tune
+[M5..M9] -= 40ms       # move every marker from M5 up to where M9 starts
+name M3 "chorus"       # give it a name; name chorus "" takes it away
+del M3                 # delete it; del [B9:B12] deletes all of those
+loop [M5:M9]           # make the loop from M5 to M9; del loop [M5:M9]
+drill "verse" = """
+[M1:M4] * 2
+"""                    # make the drill, or replace its script; del drill "verse"
+```
+
+`[x:y]` runs to the end of `y` (to the next marker of its kind or higher) and
+`[x..y]` stops where `y` starts, as in drills. The lines run in order, and each
+sees what the ones above it did: after `del M3`, the bar that was M4 is M3.
+
+A run is all or nothing. If any line cannot be done, nothing changes, and the
+message at the top of the page says which line and why; the text stays in the
+box to fix. A run that works reloads the studio with the box empty, and
+**undo** takes the whole run back in one go. Nothing typed in the console is
+kept. A drill's own script can never hold a command: rendering a drill never
+changes anything.
+
 ## How fast you are playing it
 
 The speed column understands two dialects, because Transcribe! counts in

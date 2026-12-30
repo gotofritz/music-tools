@@ -1,6 +1,6 @@
 {# A track set's studio, as wide as the window. From the top: the player, the
    rendered drill, then one grid of three columns: the markers, the loops, and
-   the drills box (its pulldown over the script editor).
+   the drills box (its pulldown over the script editor); under them the console.
    The markers tools are in the player's controls. #}
 {% extends "base.html" %}
 {% block body_class %} class="wide"{% endblock %}
@@ -33,4 +33,5 @@
     {% include "_studio_editor.html" %}
   </fieldset>
 </div>
+{% include "_console.html" %}
 {% endblock %}
