@@ -11,6 +11,7 @@ from pydub import AudioSegment
 from music_tools.db import repository as repo
 from music_tools.domain import drills, markers, undo
 from music_tools.domain.loopscript import ScriptError
+from music_tools.web.deps import download_name
 
 NOW = datetime(2026, 12, 27, 1, 0)
 LATER = datetime(2026, 12, 27, 1, 5)
@@ -328,6 +329,41 @@ def test_the_audio_is_the_rendered_drill(client, conn, drill):
 
     assert response.status_code == 200
     assert response.headers["content-type"] == "audio/wav"
+
+
+# @openspec drills#named-after-the-drill
+def test_the_audio_downloads_under_the_drills_name(client, conn, drill):
+    drills.save(conn, drill_id=drill.id, source="speed 100%\n[M1]", now=LATER)
+
+    response = client.get(f"/drills/{drill.id}/audio")
+
+    assert response.headers["content-disposition"] == 'attachment; filename="verse.wav"'
+
+
+# @openspec drills#name-a-file-system-refuses
+@pytest.mark.parametrize(
+    ("name", "file"),
+    [("A/B: slow", "A-B- slow.wav"), ('  "?"  ', "drill.wav"), ("x\ty", "x-y.wav")],
+)
+def test_a_name_a_file_system_refuses_is_made_safe(name, file):
+    assert download_name(name) == file
+
+
+# @openspec drills#no-second-render
+def test_a_download_after_a_render_comes_from_the_cache(
+    client, conn, drill, monkeypatch
+):
+    drills.save(conn, drill_id=drill.id, source="speed 100%\n[M1]", now=LATER)
+    first = client.get(f"/drills/{drill.id}/audio")
+
+    def no_mixing(*args, **kwargs):
+        raise AssertionError("rendered again")
+
+    monkeypatch.setattr("music_tools.domain.drill_render._track", no_mixing)
+    again = client.get(f"/drills/{drill.id}/audio")
+
+    assert again.status_code == 200
+    assert again.content == first.content
 
 
 # @openspec drills#cannot-be-rendered
