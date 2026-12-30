@@ -51,7 +51,8 @@ def main() -> None:
     print(f"beat-this: {args.beat_this}; beats per bar: {args.beats_per_bar}\n")
     rows = []
     for group in args.group:
-        rows.append(analyse(conn, group, args))
+        for track in args.track or ["mix"]:
+            rows.append(analyse(conn, group, args, track))
     summary(rows)
 
 
@@ -68,6 +69,12 @@ def parse() -> argparse.Namespace:
     )
     parser.add_argument("--small", action="store_true", help="the small bundled model")
     parser.add_argument("--beats-per-bar", type=int, default=4)
+    parser.add_argument(
+        "--track",
+        action="append",
+        help="what to analyse: mix (the default), or one track by its label"
+        " (drums) or place (t2); repeat to compare, as --track mix --track drums",
+    )
     return parser.parse_args()
 
 
@@ -77,7 +84,7 @@ def list_sets(conn: sqlite3.Connection) -> None:
     for row in conn.execute(
         """
         SELECT g.id, e.name AS exercise, g.label,
-               (SELECT count(*) FROM media_source s
+               (SELECT group_concat(coalesce(s.label, '?'), ', ') FROM media_source s
                  WHERE s.group_id = g.id AND s.kind = 'file') AS tracks,
                sum(m.kind IN ('section', 'phrase', 'bar') AND NOT m.laid) AS hand,
                sum(m.kind IN ('section', 'phrase', 'bar') AND m.laid) AS grid,
@@ -99,7 +106,9 @@ def list_sets(conn: sqlite3.Connection) -> None:
 # One set
 
 
-def analyse(conn: sqlite3.Connection, group: int, args: argparse.Namespace) -> dict:
+def analyse(
+    conn: sqlite3.Connection, group: int, args: argparse.Namespace, track: str
+) -> dict:
     markers = conn.execute(
         "SELECT kind, at_ms, laid FROM marker WHERE group_id = ? ORDER BY at_ms",
         (group,),
@@ -112,7 +121,7 @@ def analyse(conn: sqlite3.Connection, group: int, args: argparse.Namespace) -> d
         " WHERE g.id = ?",
         (group,),
     ).fetchone()
-    title = f"set {group}" + (f", {name[0]}" if name else "")
+    title = f"set {group}" + (f", {name[0]}" if name else "") + f", {track}"
     print(f"## {title}\n")
     if len(bars) < 2:
         print("Fewer than two bars marked: skipped.\n")
@@ -120,7 +129,11 @@ def analyse(conn: sqlite3.Connection, group: int, args: argparse.Namespace) -> d
 
     with tempfile.TemporaryDirectory() as scratch:
         mix = Path(scratch) / "mix.wav"
-        length = mixdown(conn, group, mix)
+        try:
+            length = mixdown(conn, group, mix, track)
+        except LookupError as missing:
+            print(f"{missing}: skipped.\n")
+            return {"title": title, "skipped": True}
 
         started = time.perf_counter()
         found = beat_this(mix, args)
@@ -154,14 +167,25 @@ def analyse(conn: sqlite3.Connection, group: int, args: argparse.Namespace) -> d
     return result
 
 
-def mixdown(conn: sqlite3.Connection, group: int, out: Path) -> float:
-    """The set's tracks as the player mixes them, to one wav; its length in s."""
+def mixdown(conn: sqlite3.Connection, group: int, out: Path, track: str) -> float:
+    """The set's tracks as the player mixes them, or one of them alone at its
+    offset, to one wav; its length in s."""
     tracks = conn.execute(
-        "SELECT path, gain, muted, offset_ms FROM media_source"
+        "SELECT path, label, gain, muted, offset_ms FROM media_source"
         " WHERE group_id = ? AND kind = 'file' ORDER BY position, id",
         (group,),
     ).fetchall()
-    heard = [t for t in tracks if not t["muted"]] or tracks[:1]
+    if track == "mix":
+        heard = [t for t in tracks if not t["muted"]] or tracks[:1]
+    else:
+        heard = [
+            t
+            for place, t in enumerate(tracks, start=1)
+            if track.casefold() in ((t["label"] or "").casefold(), f"t{place}")
+        ][:1]
+        if not heard:
+            labels = ", ".join(t["label"] or "?" for t in tracks)
+            raise LookupError(f"no track {track!r} (the set has {labels})")
     command = ["ffmpeg", "-v", "error", "-y"]
     for track in heard:
         command += ["-i", track["path"].strip('"')]
@@ -335,9 +359,7 @@ def summary(rows: list[dict]) -> None:
     if len(done) < 2:
         return
     print("## All sets\n")
-    print(
-        "| set | beat-this bars on | librosa bars on | grid | grid snapped |"
-    )
+    print("| set | beat-this bars on | librosa bars on | grid | grid snapped |")
     print("|---|---|---|---|---|")
     for row in done:
         print(

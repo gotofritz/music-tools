@@ -43,7 +43,20 @@ uv run spikes/beat-detection/compare.py --db /tmp/practice-copy.db \
 
 It prints Markdown. Paste the whole output into the thread.
 
+To compare the full mix with one stem, name what to analyse with `--track`, a
+track's label as the mixer shows it or its place (`t2`). Each is reported apart, and
+the summary puts them side by side:
+
+```bash
+uv run spikes/beat-detection/compare.py --db /tmp/practice-copy.db \
+    --group 3 --group 7 --track mix --track drums
+```
+
+`--list` shows each set's track labels. A set with no track of that name is skipped
+and says so.
+
 Options:
+- `--track mix|LABEL|tN`: what to analyse, repeatable; the mix by default.
 - `--beat-this DIR`: where beat-this-rs is, if not `~/beat-this-rs`.
 - `--small`: use the bundled small model.
 - `--beats-per-bar N`: the meter, 4 by default.
@@ -51,7 +64,7 @@ Options:
 ## What it measures
 
 For each set it mixes the tracks as the player hears them (offsets, gains, muted
-tracks left out). Then it compares these with your markers:
+tracks left out), or takes the one track named, at its offset. Then it compares these with your markers:
 
 - **beat F (±70 ms):** how well the detected beats match your beats and bars.
 - **bars within 50 ms:** the share of your bars with a detected downbeat that close,
