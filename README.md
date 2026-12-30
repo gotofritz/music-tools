@@ -53,10 +53,6 @@ YAML drills.
 The two are heading towards being one thing: the exercise that is due *is* the
 tune the drill is built from.
 
-There is also **`rearrange`**, an older generator driven by a nested step DSL.
-It works, it is not being developed, and folding it into scripts is a job for
-later.
-
 **If you are here to practise rather than to write code, read the
 [user guide](docs/user-guide.md).** It covers a practice session end to end,
 the speed notation and the schedule, then marking up a tune, writing
@@ -96,10 +92,9 @@ source .venv/bin/activate
 make serve                          # the app on 127.0.0.1:8567
 make serve PORT=9000 BROWSER=no     # another port, and no browser opened
 make db-dump DUMP_TO=elsewhere.sql  # the backup, somewhere else
-uv run rearrange -c job.yml         # cut a backing track into practice files (older tool)
 ```
 
-One command is installed, `rearrange`, and the
+No command is installed: the app and the
 dev tasks run through `make`: `make help` lists them. The targets every Python
 repository shares are in `mk/`, kept in step by
 [frip](https://github.com/gotofritz/fripouille). There are no other scripts.
@@ -157,8 +152,7 @@ make serve      # run the app
 CI runs `make qa` on every push to `main` and every pull request
 (`.github/workflows/qa.yml`). A push to `main` also uploads `.coverage` and
 regenerates the coverage badge onto the `badges` branch — generated output,
-kept off `main`. Coverage measures `music_tools/` less the `rearrange`
-modules, which have no suite and are out of scope for the practice app.
+kept off `main`. Coverage measures all of `music_tools/`.
 
 The two badges at the top read from that: the first is the workflow's own
 status badge, the second is `coverage.svg` off the `badges` branch. The
@@ -172,7 +166,6 @@ music_tools/domain/     tempo, scheduling, session, catalogue, media, models
 music_tools/web/        the browser app: app.py, deps.py (the only clock and rng),
                         routes/, templates/, __main__.py (make serve)
 music_tools/domain/loopscript/  the loop script language: tokens, parse, score, compile
-music_tools/main.py     rearrange, plus config.py, generator.py, markers.py
 tests/                  conftest.py, one suite per module
 AGENTS.md               architecture and the rules that are easy to break
 openspec/specs/         what the app does, one folder for each area
@@ -205,7 +198,6 @@ Nothing macOS-only may run in CI.
 
 - Small, atomic commits; imperative present tense; subject ≤ 72 characters.
 - Branches are `[<issue>-]<type>-<slug>`, e.g. `58-feature-loop-templates`.
-- Ruff is pinned to the `E`/`F`/`I` rules at line length 88, and `ty` is scoped
-  away from the `rearrange` modules. Both are documented in `pyproject.toml`
-  and are clean-ups of their own rather than silent suppressions.
+- Ruff is pinned to the `E`/`F`/`I` rules at line length 88, as documented in
+  `pyproject.toml`; widening it is a clean-up of its own.
 - `AGENTS.md` is the full set of rules, and `CLAUDE.md` points at it.

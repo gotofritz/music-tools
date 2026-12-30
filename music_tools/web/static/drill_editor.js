@@ -29,6 +29,9 @@
     var warnings = root.querySelector(".drill-warnings");
     var strip = root.querySelector(".drill-strip");
     var render = slot.querySelector("a.render");
+    // Shown once the drill has rendered, hidden again by an edit: it serves
+    // the saved script, so only then is it the file that was heard.
+    var download = slot.querySelector("a.download");
     var status = slot.querySelector(".drill-status");
     var audio = slot.querySelector("audio");
     var timer = 0;
@@ -91,6 +94,7 @@
     }
 
     text.addEventListener("input", function () {
+      if (download) download.hidden = true;
       clearTimeout(timer);
       timer = setTimeout(check, WAIT);
     });
@@ -127,6 +131,7 @@
           url = URL.createObjectURL(blob);
           audio.src = url;
           audio.hidden = false;
+          if (download) download.hidden = false;
           status.textContent = "";
         })
         .catch(function (failed) {
