@@ -82,6 +82,21 @@ def nudge_markers(
     return _list(conn, group_id)
 
 
+@router.post("/studio/{group_id}/markers/kind", response_class=HTMLResponse)
+def retype_markers(
+    group_id: int,
+    id: list[int] = Form(...),  # noqa: A002 - the form field's name
+    kind: str = Form(...),
+    conn: sqlite3.Connection = Depends(get_conn),
+    now: datetime = Depends(get_now),
+) -> HTMLResponse:
+    """The kind pulldown of a row, or change type over the selection."""
+    _group(conn, group_id)
+    with _reporting():
+        markers.retype(conn, group_id=group_id, marker_ids=id, kind=kind, now=now)
+    return _list(conn, group_id)
+
+
 @router.post("/studio/{group_id}/markers/delete", response_class=HTMLResponse)
 def delete_markers(
     group_id: int,

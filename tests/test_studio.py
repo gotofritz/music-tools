@@ -444,13 +444,18 @@ def test_a_blank_name_in_the_pulldown_is_refused(client, conn, stems, drill):
 
 
 # @openspec studio#zoom-controls
+# @openspec studio#zoom-keys-declared
 def test_the_timeline_offers_zoom_buttons_with_their_keys(client, stems):
     page = client.get(f"/studio/{stems}").text
     controls = section(page, 'class="player-controls"', 'class="tracks"')
     timeline = section(controls, 'class="zoom"', "</fieldset>")
 
     assert "<legend>timeline</legend>" in timeline
-    for kind, keys in [("out", "-"), ("in", "+ ="), ("fit", "0")]:
+    for kind, keys in [
+        ("out", "- Meta+ArrowLeft"),
+        ("in", "+ = Meta+ArrowRight"),
+        ("fit", "0"),
+    ]:
         button = section(timeline, f'class="zoom-{kind}"', "</button>")
         assert f'aria-keyshortcuts="{keys}"' in button
         assert "title=" in button

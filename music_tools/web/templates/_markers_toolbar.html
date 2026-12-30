@@ -2,11 +2,25 @@
    with the markers picked in it. Create loops makes one between each two next
    to each other; lay grid lays a grid from two bar markers. markers.js enables
    them, adds the picks to what they send, and swaps in the answer. Clear grid
-   shows while a row of the list was laid by the grid. Filters go here later. #}
+   shows while a row of the list was laid by the grid. Change type gives the
+   selected markers one kind, and shows with two or more; delete deletes them.
+   The show boxes filter the list's rows by kind: page state, never sent. #}
+{% set KIND_WORDS = [("section", "section"), ("phrase", "phrase"), ("bar", "bar"), ("beat", "beat"), ("offbeat", "off beat")] %}
 <form class="markers-toolbar" data-grid-url="/studio/{{ group.id }}/markers/grid"
       data-clear-url="/studio/{{ group.id }}/markers/grid/clear">
   <button type="button" class="create-loops" data-loops-url="/studio/{{ group.id }}/loops/run"
           title="a loop between each two selected markers next to each other" disabled>create loops</button>
+  <span class="change-kind" hidden data-kind-url="/studio/{{ group.id }}/markers/kind">
+    <select name="to_kind" aria-label="the kind to give the selected markers">
+      {% for kind, word in KIND_WORDS %}<option value="{{ kind }}"{% if kind == "bar" %} selected{% endif %}>{{ word }}</option>{% endfor %}
+    </select>
+    <button type="button" class="retype" title="give every selected marker this kind">change type</button>
+  </span>
+  <button type="button" class="delete-markers" disabled title="delete the selected markers (Delete)">delete</button>
+  <span class="markers-filter" title="show these kinds in the list">show
+    {% for kind, word in KIND_WORDS %}<label><input type="checkbox" name="show" value="{{ kind }}" checked> {{ word }}</label>
+    {% endfor %}
+  </span>
   <label><input type="checkbox" name="with_beats" value="true"> beats,</label>
   <label><input type="number" name="beats" value="4" min="1" max="16" size="2" aria-label="beats to a bar"> to a bar</label>
   <label>bars between <input type="number" name="bars" value="1" min="1" size="3"
