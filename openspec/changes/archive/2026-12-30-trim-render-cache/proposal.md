@@ -6,7 +6,7 @@ Every speed, pitch, loop and waveform ever rendered stays in the `cache` folder 
 
 ## What Changes
 
-- When the app is served (`make serve`), the render cache is trimmed once, before the first request, to 2 GB: the least recently used files go first.
+- When the app is served (`make serve`), the render cache is trimmed once, before the first request, to 1 GB: the least recently used files go first.
 - A render that is used again counts as recently used, as it already does (a hit touches the file's time).
 - Nothing else changes: a trimmed file is rendered again the next time it is asked for, as a deleted one already is.
 

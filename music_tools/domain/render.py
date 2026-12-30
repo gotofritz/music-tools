@@ -27,6 +27,9 @@ from music_tools.db.connection import default_db_path
 #: a file and a failed render leaves nothing that looks like a hit.
 _PARTIAL = ".partial"  # in the name, before the suffix ffmpeg reads
 
+#: What the cache is trimmed to when the app starts, least recently used first.
+MAX_CACHE_BYTES = 1024**3
+
 
 class RenderError(RuntimeError):
     """ffmpeg could not make the render; the message names the file."""
