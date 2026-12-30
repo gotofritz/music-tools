@@ -751,3 +751,69 @@ def test_a_grid_needs_a_track_to_lay_over(db, group):
             phrase_every=4,
             now=NOW,
         )
+
+
+# Kinds
+
+
+def retype(db, group, ids, kind):
+    return markers.retype(db, group_id=group, marker_ids=ids, kind=kind, now=NOW)
+
+
+# @openspec track-markers#lowered
+def test_a_bar_made_a_beat_keeps_its_time_and_name_and_renumbers(db, group):
+    bars = [add(db, group, "bar", at) for at in (0, 1000, 2000, 3000)]
+    markers.rename(db, marker_id=bars[1].id, name="hit", now=NOW)
+
+    retype(db, group, [bars[1].id], "beat")
+
+    lowered = repo.get_marker(db, bars[1].id)
+    assert lowered is not None
+    assert (lowered.kind, lowered.at_ms, lowered.name) == ("beat", 1000, "hit")
+    assert shown(db, group) == ["M1", "hit", "M2", "M3"]
+    assert undo.undo(db, now=NOW) == "make hit a beat"
+    assert shown(db, group) == ["M1", "hit", "M3", "M4"]
+
+
+# @openspec track-markers#several-made-bars
+def test_several_markers_are_made_bars_in_one_step(db, group):
+    beats = [add(db, group, "beat", at) for at in (0, 1000, 2000)]
+
+    retype(db, group, [one.id for one in beats], "bar")
+
+    assert shown(db, group) == ["M1", "M2", "M3"]
+    assert undo.undo(db, now=NOW) == "make 3 markers bars"
+    assert shown(db, group) == ["B1", "B2", "B3"]
+
+
+# @openspec track-markers#kind-kept
+def test_a_kind_it_has_already_changes_nothing(db, group):
+    bar = add(db, group, "bar", 0)
+
+    retype(db, group, [bar.id], "bar")
+
+    assert undo.undo(db, now=NOW) == "add M1"
+
+
+def test_a_kind_change_refuses_an_unknown_kind_or_another_sets_marker(db, group):
+    bar = add(db, group, "bar", 0)
+    with pytest.raises(markers.BadMarker):
+        retype(db, group, [bar.id], "chorus")
+    with pytest.raises(markers.UnknownMarker):
+        retype(db, group, [bar.id + 99], "beat")
+
+
+# @openspec track-markers#retyped-grid-marker
+def test_a_retyped_grid_marker_is_the_players(conn, stems):
+    ids = picks(conn, stems)
+    lay(conn, stems, ids, phrase_every=0)
+    beat = next(
+        one.marker
+        for one in markers.for_group(conn, group_id=stems)
+        if one.marker.at_ms == 750
+    )
+
+    markers.retype(conn, group_id=stems, marker_ids=[beat.id], kind="offbeat", now=NOW)
+    lay(conn, stems, ids, phrase_every=0)
+
+    assert kinds_at(conn, stems)[750] == "offbeat"

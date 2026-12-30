@@ -44,12 +44,17 @@
   }
 
   function show() {
+    filter();
     var create = document.querySelector(".markers-toolbar .create-loops");
     if (create) create.disabled = picked().length + Object.keys(ends()).length < 2;
     var lay = document.querySelector(".markers-toolbar .lay-grid");
     if (lay) lay.disabled = !(picked().length === 2 && !Object.keys(ends()).length && rows().filter(function (row) {
       return selected[row.dataset.id] && BARS.indexOf(row.dataset.kind) >= 0;
     }).length === 2);
+    var retype = document.querySelector(".markers-toolbar .change-kind");
+    if (retype) retype.hidden = picked().length < 2;
+    var remove = document.querySelector(".markers-toolbar .delete-markers");
+    if (remove) remove.disabled = !picked().length;
     var wipe = document.querySelector(".markers-toolbar .clear-grid");
     if (wipe) wipe.hidden = !document.querySelector("#markers-list .marker-row[data-laid]");
     pickable().forEach(function (row) {
@@ -59,6 +64,25 @@
       });
     });
   }
+
+  // The show boxes: a class on the list for each kind unticked hides its rows,
+  // which stay for the canvas to draw. A hidden row is not selected, so a nudge
+  // or a delete never reaches a marker out of sight.
+  var KINDS = ["section", "phrase", "bar", "beat", "offbeat"];
+  function filter() {
+    var box = list();
+    if (!box) return;
+    KINDS.forEach(function (kind) {
+      var tick = document.querySelector('.markers-toolbar input[name="show"][value="' + kind + '"]');
+      box.classList.toggle("hide-" + kind, !!tick && !tick.checked);
+    });
+    rows().forEach(function (row) {
+      if (box.classList.contains("hide-" + row.dataset.kind)) delete selected[row.dataset.id];
+    });
+  }
+  document.addEventListener("change", function (event) {
+    if (event.target.closest && event.target.closest(".markers-filter")) show();
+  });
 
   function changed() {
     document.body.dispatchEvent(new Event("undo-changed"));
@@ -183,6 +207,7 @@
   document.addEventListener("click", function (event) {
     var row = event.target.closest && event.target.closest(".marker-row, .marker-end");
     if (!row || !key(row)) return; // not saved yet, or failed
+    if (event.target.closest(".seek")) return; // the play icon: the playhead only
     var box = event.target.closest("input");
     if (box && !box.readOnly) return; // editing it
     var id = key(row);
@@ -305,6 +330,28 @@
   document.addEventListener("click", function (event) {
     var button = event.target.closest && event.target.closest(".markers-toolbar .clear-grid");
     if (button) grid(button.form.dataset.clearUrl, {});
+  });
+
+  // The play icon: the playhead to the row's marker, playing on if it was.
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest && event.target.closest(".marker-row .seek, .marker-end .seek");
+    if (!button) return;
+    var row = button.closest("tr");
+    document.dispatchEvent(new CustomEvent("marker-seek", { detail: { at: parseInt(row.dataset.atMs, 10) / 1000 } }));
+  });
+
+  // Change type and delete, on the selected markers.
+  document.addEventListener("click", function (event) {
+    var retype = event.target.closest && event.target.closest(".markers-toolbar .retype");
+    if (retype) {
+      var holder = retype.closest(".change-kind");
+      send("POST", holder.dataset.kindUrl, { id: picked(), kind: holder.querySelector("select").value });
+      return;
+    }
+    if (event.target.closest && event.target.closest(".markers-toolbar .delete-markers") && list()) {
+      send("POST", list().dataset.deleteUrl, { id: picked() });
+      selected = {};
+    }
   });
 
   function clear() { selected = {}; show(); }

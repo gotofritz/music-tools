@@ -277,6 +277,37 @@ def move(
         return moved
 
 
+def retype(
+    conn: sqlite3.Connection,
+    *,
+    group_id: int,
+    marker_ids: list[int],
+    kind: str,
+    now: datetime,
+) -> list[Marker]:
+    """Give the markers `kind`, lower or higher, in one step: not a tap, so the
+    moment rule does not apply. Each keeps its time and custom name."""
+    if kind not in KINDS:
+        raise BadMarker(f"a marker is one of {', '.join(KINDS)}, not {kind!r}")
+    picked = _of_group(conn, group_id=group_id, marker_ids=marker_ids)
+    changing = [marker for marker in picked if marker.kind != kind]
+    if not changing:
+        return picked  # no step, so nothing to redo is lost
+    word = "off beat" if kind == "offbeat" else kind
+    label = (
+        f"make {_shown(conn, changing[0])} {'an' if word[0] == 'o' else 'a'} {word}"
+        if len(changing) == 1
+        else f"make {len(changing)} markers {word}s"
+    )
+    with (
+        undo.step(conn, label=label, now=now),
+        noting(conn, group_id=group_id, now=now),
+    ):
+        for marker in changing:
+            repo.update_marker(conn, marker.id, kind=kind, laid=False)
+        return [_marker(conn, marker.id) for marker in picked]
+
+
 def rename(
     conn: sqlite3.Connection, *, marker_id: int, name: str, now: datetime
 ) -> Marker:

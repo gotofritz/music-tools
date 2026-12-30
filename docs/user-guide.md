@@ -286,8 +286,8 @@ three beats and a phrase are **S1, B2, B3, B4, M2, B6, B7, B8, P2**. The list
 shows one name, and hovering over a row shows the rest: P2 is also M3 and B9.
 
 The **markers** list has a row for each, with its name, its time in seconds
-and its kind. **Double-click** the kind to move the playhead to the marker; if
-it is playing, it plays on from there.
+and its kind. The **▶** that starts each row (or a double-click on the row)
+moves the playhead to the marker; if it is playing, it plays on from there.
 
 - **Double-click** a name or a time to change it. A name you give sticks
   through any renumbering; clear it, or type the marker's own counted name, to
@@ -297,8 +297,16 @@ it is playing, it plays on from there.
   Enter or leave the box. Times are in seconds: 65.5 is 1:05.5.
 - **Click** a row to select it, **shift-click** for a run and **Cmd-** or
   **Ctrl-click** for one more. **←** and **→** nudge the selection 10 ms
-  (100 ms with shift); **Delete** or **Backspace** deletes it. Each is one
-  step to undo.
+  (100 ms with shift); **Delete** or **Backspace**, or **delete** in the
+  toolbar, deletes it. Each is one step to undo.
+- **The kind** is a pulldown: pick another to change it. Unlike a tap, this can
+  lower a marker as well as raise it (a bar to a beat, say). It keeps its time
+  and any name you gave it, and the markers after it are numbered again. With
+  two or more selected, **change type** in the toolbar gives them all one kind
+  in one step.
+- **show**, in the toolbar, has a box for each kind: untick beats to see just
+  the bars. The waveform still draws every marker, and a marker you hide is no
+  longer selected. START and END always show.
 
 #### Laying a grid
 
@@ -383,7 +391,8 @@ tune's length are to the left of the time axis.
 
 The waves start with the whole tune across. To look closer:
 
-- **+** and **−** in **timeline**, or the keys **+** (or **=**) and **-**, zoom
+- **+** and **−** in **timeline**, the keys **+** (or **=**) and **-**, or
+  **Cmd** (or **Ctrl**) with **→** and **←**, zoom
   in and out around the playhead; **fit** or **0** shows the whole tune again.
   Undo and redo leave the zoom and the playhead where they were.
   With a stretch picked (dragged, or a loop double-clicked), **fit** zooms to
