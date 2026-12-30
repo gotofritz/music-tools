@@ -480,10 +480,8 @@ def _backfill(
         if exercise is None:
             raise UnknownExercise(exercise_id)
         day = repo.get_day(conn, practice_day_for(now))
-        if day is None:
-            return None
-        last_end = _last_end(conn, day_id=day.id)
-        if last_end is None or last_end >= now:
+        last_end = last_close(conn, now=now)
+        if day is None or last_end is None or last_end >= now:
             return None
         _reopened(conn, day)  # a line written to the day is practice again
 
@@ -501,6 +499,16 @@ def _backfill(
             notes=exercise.notes,
         )
         return _finish(conn, entry, algorithm=algorithm, now=now, rng=rng, notes=notes)
+
+
+def last_close(conn: sqlite3.Connection, *, now: datetime) -> datetime | None:
+    """When today's last line closed: where a forgotten start would begin.
+
+    None when nothing has closed today, and then a stop with nothing running
+    has no stretch to attribute and writes nothing.
+    """
+    day = repo.get_day(conn, practice_day_for(now))
+    return None if day is None else _last_end(conn, day_id=day.id)
 
 
 def _last_end(conn: sqlite3.Connection, *, day_id: int) -> datetime | None:

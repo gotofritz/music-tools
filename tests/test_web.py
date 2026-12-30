@@ -757,9 +757,10 @@ def test_every_stop_logs_the_entry_and_moves_the_schedule_then_leaves_the_finder
     client, conn, songs, le_freak, algorithm
 ):
     start(client, le_freak.id)
+    entry_id = running(conn).id
 
     response = client.post(
-        f"/entries/{running(conn).id}/done",
+        f"/entries/{entry_id}/done",
         data={"algorithm": algorithm},
         headers=hx(referer="http://localhost/"),
     )
@@ -772,7 +773,9 @@ def test_every_stop_logs_the_entry_and_moves_the_schedule_then_leaves_the_finder
     assert after is not None
     assert after.practiced_count == 9
     assert 'id="finder"' in response.text  # the finder, for the next one
-    assert "stop-box" not in response.text
+    # No running card: its stops are gone. The done dialog's stops may stay.
+    assert f'action="/entries/{entry_id}/done"' not in response.text
+    assert 'id="now-exercise"' not in response.text
 
 
 # @openspec today-page#discard

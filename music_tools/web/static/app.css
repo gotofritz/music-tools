@@ -1366,3 +1366,9 @@ fieldset {
 .markers-list.hide-beat .marker-beat,
 .markers-list.hide-offbeat .marker-offbeat { display: none; }
 .markers-filter label { white-space: nowrap; }
+
+/* `done` beside a finder row: log it as already played. Quiet until wanted. */
+.finder-list .done {
+  font-size: 0.85em;
+  color: var(--muted);
+}
