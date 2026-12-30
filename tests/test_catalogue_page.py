@@ -927,3 +927,84 @@ def test_catalogue_with_two_sets_the_mark_and_the_card_open_the_same_studio(
 
     assert mark(first.group_id) in row_of(page, "le freak")
     assert f'class="studio" href="/studio/{first.group_id}"' in page
+
+
+# --- search ----------------------------------------------------------------------
+
+
+def results(html: str) -> list[str]:
+    """The names the catalogue's search lists, top to bottom."""
+    start = html.index('id="catalogue-search-list"')
+    end = html.index("</ul>", start)
+    return re.findall(r'class="result-name">([^<]+)<', html[start:end])
+
+
+@pytest.fixture
+def freaky(conn, slap):
+    return repo.create_exercise(
+        conn, module_id=slap.id, name="Freaky thumbs", next_due=date(2026, 6, 1)
+    )
+
+
+def test_catalogue_has_a_search_box_above_the_columns(client):
+    page = client.get("/catalogue").text
+
+    box = page.index('id="catalogue-q"')
+    assert box < page.index('class="miller"')
+    assert 'hx-get="/catalogue/search"' in page
+    assert results(page) == []
+
+
+# @openspec catalogue#searched
+def test_search_lists_matches_from_every_module_with_their_modules(
+    client, le_freak, espresso, freaky
+):
+    answer = client.get("/catalogue/search?q=FREAK", headers=hx())
+
+    assert answer.status_code == 200
+    assert results(answer.text) == ["Freaky thumbs", "le freak"]  # due first
+    assert "SLAP" in answer.text and "SONGS" in answer.text
+    assert "espresso" not in answer.text
+
+
+# @openspec catalogue#too-short
+def test_search_lists_nothing_under_three_characters(client, le_freak, freaky):
+    answer = client.get("/catalogue/search?q=fr", headers=hx())
+
+    assert results(answer.text) == []
+
+
+# @openspec catalogue#archived-left-out
+def test_search_leaves_archived_exercises_out(client, conn, le_freak, freaky):
+    catalogue.archive_exercise(conn, le_freak.id, now=NOW)
+
+    answer = client.get("/catalogue/search?q=freak", headers=hx())
+
+    assert results(answer.text) == ["Freaky thumbs"]
+
+
+# @openspec catalogue#result-picked
+def test_a_result_opens_its_module_and_card_and_leaves_the_box_empty(
+    client, songs, le_freak
+):
+    listed = client.get("/catalogue/search?q=freak", headers=hx()).text
+    link = f"/catalogue?module={songs.id}&amp;exercise={le_freak.id}"
+    assert f'href="{link}"' in listed
+
+    page = client.get(f"/catalogue?module={songs.id}&exercise={le_freak.id}").text
+
+    assert 'id="card-column"' in page and "le freak" in page
+    assert re.search(r'id="catalogue-q"[^>]*value=""', page)
+    assert results(page) == []
+
+
+def test_search_without_htmx_is_the_page_with_the_list_filled(client, le_freak, freaky):
+    answer = client.get("/catalogue/search?q=freak", follow_redirects=False)
+    assert answer.status_code == 303
+    assert answer.headers["location"] == "/catalogue?q=freak"
+
+    page = client.get("/catalogue?q=freak").text
+
+    assert results(page) == ["Freaky thumbs", "le freak"]
+    assert re.search(r'id="catalogue-q"[^>]*value="freak"', page)
+    assert unique_ids(page)
