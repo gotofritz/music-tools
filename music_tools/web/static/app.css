@@ -1367,6 +1367,19 @@ fieldset {
 .markers-list.hide-offbeat .marker-offbeat { display: none; }
 .markers-filter label { white-space: nowrap; }
 
+/* The catalogue's search, above the columns: the finder's look, any module. */
+.catalogue-search {
+  margin-bottom: 0.8rem;
+}
+
+.catalogue-search input[type="search"] {
+  width: 100%;
+}
+
+.catalogue-search-list a {
+  text-decoration: none;
+}
+
 /* `done` beside a finder row: log it as already played. Quiet until wanted. */
 .finder-list .done {
   font-size: 0.85em;

@@ -149,6 +149,7 @@ def test_eviction_of_a_cache_that_is_not_there_is_nothing(cache):
     assert render.evict(cache, max_bytes=0) == []
 
 
+# @openspec playback#used-again
 def test_a_hit_counts_as_use_so_eviction_spares_it(source, cache):
     produce = Producer()
     kept = render.render_or_hit(

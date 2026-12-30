@@ -1,0 +1,10 @@
+{# What the catalogue's search found, due first, each with its module. #}
+<ul id="catalogue-search-list" class="finder-list catalogue-search-list">
+  {% for each in search_found %}
+  <li class="{% if each.next_due and each.next_due < today %}overdue{% endif %}">
+    <a href="/catalogue?module={{ each.module_id }}&amp;exercise={{ each.id }}"><span class="result-name">{{ each.name }}</span></a>
+    <span class="muted">{{ modules_by_id[each.module_id].name }}
+      · {{ format_when(each.next_due, today) }}</span>
+  </li>
+  {% endfor %}
+</ul>
