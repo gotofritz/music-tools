@@ -38,16 +38,6 @@ xcuserdata/
 # frip:end tooling/gitignore
 
 # Python-generated files
-__pycache__/
-*.py[oc]
 build/
 dist/
 wheels/
-*.egg-info
-
-# Virtual environments
-.venv
-
-# Coverage: written by `make test-cov`, uploaded by CI, never committed
-.coverage
-htmlcov/

@@ -1,3 +1,5 @@
+# Vendored, kept as it comes.
+exclude: ^music_tools/web/static/htmx\.min\.js$
 repos:
   # frip:begin tooling/pre-commit
   # Checks for any language. The hooks that change line ends leave out files that
