@@ -11,7 +11,4 @@ wheels/
 
 # Coverage: written by `make test-cov`, uploaded by CI, never committed
 .coverage
-coverage.svg
-badge/
 htmlcov/
-badge-out/
