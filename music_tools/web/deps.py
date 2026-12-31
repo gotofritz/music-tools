@@ -15,10 +15,10 @@ import sqlite3
 from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Annotated, Any, NamedTuple
 from urllib.parse import urlsplit
 
-from fastapi import Request
+from fastapi import Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
@@ -49,7 +49,7 @@ def get_conn(request: Request) -> Iterator[sqlite3.Connection]:
 
 def get_now() -> datetime:
     """The clock. Overridden in tests; the only caller of `datetime.now()`."""
-    return datetime.now()
+    return datetime.now()  # noqa: DTZ005 - a practice day is the player's local one
 
 
 def get_rng() -> random.Random:
@@ -57,11 +57,15 @@ def get_rng() -> random.Random:
     return random.Random()
 
 
+#: What a route asks for by its type: a parameter `conn: Conn` is all it takes.
+Conn = Annotated[sqlite3.Connection, Depends(get_conn)]
+Now = Annotated[datetime, Depends(get_now)]
+Rng = Annotated[random.Random, Depends(get_rng)]
+
+
 def tempo_text(exercise: Exercise) -> str:
     """`88 BPM (66%)` when the row has a target, the raw text when it does not."""
-    return format_tempo(
-        parse_tempo(exercise.speed or "", target_bpm=exercise.target_bpm)
-    )
+    return format_tempo(parse_tempo(exercise.speed or "", target_bpm=exercise.target_bpm))
 
 
 def exercise_ratio(exercise: Exercise | None) -> float | None:
@@ -90,9 +94,7 @@ class GroupCell(NamedTuple):
     colour: int
 
 
-def group_cells(
-    summary: DaySummary, order: list[str], scale: int = 0
-) -> list[GroupCell]:
+def group_cells(summary: DaySummary, order: list[str], scale: int = 0) -> list[GroupCell]:
     """Every log group as a cell of the day, whether or not it has time.
 
     `order` is the groups the live modules define, in tab order, and gives each

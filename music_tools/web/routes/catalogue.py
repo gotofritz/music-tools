@@ -11,23 +11,22 @@ those reload the page at the address that still makes sense.
 """
 
 import math
-import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
-from datetime import date, datetime
-from typing import Any
+from datetime import date
+from typing import Annotated, Any
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from music_tools.domain import catalogue
 from music_tools.domain.session import practice_day_for
 from music_tools.web import views
 from music_tools.web.deps import (
+    Conn,
+    Now,
     fragment_or_redirect,
-    get_conn,
-    get_now,
     is_htmx,
     render,
 )
@@ -54,10 +53,11 @@ CARD_COLUMN = "card-column"
 
 @router.get("/catalogue/search", response_class=HTMLResponse)
 def search(
+    *,
     request: Request,
     q: str = "",
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """What the search box found; the catalogue with the list filled without HTMX."""
     if not is_htmx(request):
@@ -73,14 +73,15 @@ def search(
 
 @router.get("/catalogue", response_class=HTMLResponse)
 def catalogue_page(
+    *,
     request: Request,
     module: int | None = None,
     exercise: int | None = None,
     edit: bool = False,
     archived: bool = False,
     q: str = "",
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> HTMLResponse:
     """The whole page, or — for HTMX — the columns right of the one clicked."""
     with _refusals():
@@ -97,24 +98,20 @@ def catalogue_page(
         return HTMLResponse(_exercises_and_card(context))
     if target == CARD_COLUMN:
         return HTMLResponse(render("_catalogue_card.html", **context))
-    return HTMLResponse(
-        render("catalogue.html", **context, **views.search_context(conn, q=q))
-    )
+    return HTMLResponse(render("catalogue.html", **context, **views.search_context(conn, q=q)))
 
 
 @router.post("/catalogue/modules")
 def add_module(
     request: Request,
-    name: str = Form(...),
-    log_group: str = Form(...),
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    name: Annotated[str, Form()],
+    log_group: Annotated[str, Form()],
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """A new module, last in the column."""
     with _refusals():
-        module = catalogue.add_module(
-            conn, name=name.strip(), log_group=log_group.strip(), now=now
-        )
+        module = catalogue.add_module(conn, name=name.strip(), log_group=log_group.strip(), now=now)
     if not is_htmx(request):
         return _see(f"/catalogue?module={module.id}")
     context = views.catalogue_context(conn, now=now)
@@ -125,11 +122,11 @@ def add_module(
 def edit_module(
     request: Request,
     module_id: int,
-    name: str = Form(...),
-    log_group: str = Form(...),
-    position: int = Form(...),
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    name: Annotated[str, Form()],
+    log_group: Annotated[str, Form()],
+    position: Annotated[int, Form()],
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """Done on the module card: save it whole, and bring the list back.
 
@@ -149,9 +146,7 @@ def edit_module(
     if not is_htmx(request):
         return _see(url)
     context = views.catalogue_context(conn, now=now, module_id=module_id)
-    html = _exercises_and_card(context) + render(
-        "_catalogue_modules.html", **context, oob=True
-    )
+    html = _exercises_and_card(context) + render("_catalogue_modules.html", **context, oob=True)
     return HTMLResponse(html, headers={"HX-Push-Url": url})
 
 
@@ -159,9 +154,10 @@ def edit_module(
 def archive_module(
     request: Request,
     module_id: int,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> Response:
+    """Take a module off the lists. Its history stays."""
     with _refusals():
         catalogue.archive_module(conn, module_id, now=now)
     return _reload(request, "/catalogue")
@@ -171,9 +167,10 @@ def archive_module(
 def restore_module(
     request: Request,
     module_id: int,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> Response:
+    """Put an archived module back on the lists."""
     with _refusals():
         catalogue.restore_module(conn, module_id, now=now)
     return _reload(request, f"/catalogue?module={module_id}")
@@ -181,11 +178,12 @@ def restore_module(
 
 @router.post("/catalogue/modules/{module_id}/delete")
 def delete_module(
+    *,
     request: Request,
     module_id: int,
-    force: bool = Form(False),
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    force: Annotated[bool, Form()] = False,
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """Delete a module; `force` takes its exercises, unless the log has one."""
     with _refusals():
@@ -196,10 +194,10 @@ def delete_module(
 @router.post("/catalogue/exercises")
 def add_exercise(
     request: Request,
-    module_id: int = Form(...),
-    name: str = Form(...),
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    module_id: Annotated[int, Form()],
+    name: Annotated[str, Form()],
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """A new exercise in the chosen module, due today, with its card open.
 
@@ -217,9 +215,7 @@ def add_exercise(
     url = f"/catalogue?module={module_id}&exercise={exercise.id}"
     if not is_htmx(request):
         return _see(url)
-    context = views.catalogue_context(
-        conn, now=now, module_id=module_id, exercise_id=exercise.id
-    )
+    context = views.catalogue_context(conn, now=now, module_id=module_id, exercise_id=exercise.id)
     return HTMLResponse(_exercises_and_card(context), headers={"HX-Push-Url": url})
 
 
@@ -227,8 +223,8 @@ def add_exercise(
 async def edit_exercise(
     request: Request,
     exercise_id: int,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """Done on the exercise card: save it whole, and redraw it and its list.
 
@@ -244,9 +240,7 @@ async def edit_exercise(
     with _refusals():
         exercise = catalogue.update_exercise(conn, exercise_id, now=now, **fields)
     if request.headers.get("HX-Target") == NOW_EXERCISE:
-        return fragment_or_redirect(
-            request, render("_now_exercise.html", exercise=exercise)
-        )
+        return fragment_or_redirect(request, render("_now_exercise.html", exercise=exercise))
     if not is_htmx(request):
         return fragment_or_redirect(request, "")  # back to the page it came from
     context = views.catalogue_context(
@@ -263,9 +257,9 @@ async def edit_exercise(
 def move_exercise(
     request: Request,
     exercise_id: int,
-    module_id: int = Form(...),
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    module_id: Annotated[int, Form()],
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """Move an exercise to another module, dragged there or chosen on its card.
 
@@ -279,9 +273,7 @@ def move_exercise(
     if not is_htmx(request):
         return _see(url)
     context = views.catalogue_context(conn, now=now, module_id=before.module_id)
-    html = _exercises_and_card(context) + render(
-        "_catalogue_modules.html", **context, oob=True
-    )
+    html = _exercises_and_card(context) + render("_catalogue_modules.html", **context, oob=True)
     return HTMLResponse(html, headers={"HX-Push-Url": url})
 
 
@@ -289,9 +281,10 @@ def move_exercise(
 def archive_exercise(
     request: Request,
     exercise_id: int,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> Response:
+    """Take an exercise off the lists. Its history stays."""
     with _refusals():
         exercise = catalogue.archive_exercise(conn, exercise_id, now=now)
     return _reload(request, f"/catalogue?module={exercise.module_id}")
@@ -301,22 +294,21 @@ def archive_exercise(
 def restore_exercise(
     request: Request,
     exercise_id: int,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> Response:
+    """Put an archived exercise back on the lists."""
     with _refusals():
         exercise = catalogue.restore_exercise(conn, exercise_id, now=now)
-    return _reload(
-        request, f"/catalogue?module={exercise.module_id}&exercise={exercise.id}"
-    )
+    return _reload(request, f"/catalogue?module={exercise.module_id}&exercise={exercise.id}")
 
 
 @router.post("/catalogue/exercises/{exercise_id}/delete")
 def delete_exercise(
     request: Request,
     exercise_id: int,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """Delete an exercise and its media; its files stay where they are."""
     with _refusals():
@@ -355,11 +347,11 @@ def _refusals() -> Generator[None]:
     """The catalogue's refusals, as the status codes the page shows."""
     try:
         yield
-    except catalogue.NotFound as missing:
+    except catalogue.NotFoundError as missing:
         raise HTTPException(
             status_code=404, detail=f"no such module or exercise ({missing})"
         ) from None
-    except catalogue.InUse as clash:
+    except catalogue.InUseError as clash:
         raise HTTPException(status_code=409, detail=str(clash)) from None
 
 

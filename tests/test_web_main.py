@@ -13,9 +13,7 @@ from music_tools.web import __main__ as web_main
 def uvicorn_run(monkeypatch):
     """Catch the app `serve` builds instead of binding a socket."""
     calls = []
-    monkeypatch.setattr(
-        "uvicorn.run", lambda app, **kwargs: calls.append((app, kwargs))
-    )
+    monkeypatch.setattr("uvicorn.run", lambda app, **kwargs: calls.append((app, kwargs)))
     return calls
 
 
@@ -72,9 +70,7 @@ def _aged(path, *, size, age):
 
 
 # @openspec playback#over-the-limit
-def test_main_trims_the_cache_before_serving_oldest_first(
-    db, uvicorn_run, opened, monkeypatch
-):
+def test_main_trims_the_cache_before_serving_oldest_first(db, uvicorn_run, opened, monkeypatch):
     cache = db.parent / "cache"
     cache.mkdir()
     oldest = _aged(cache / "oldest.wav", size=10, age=300)

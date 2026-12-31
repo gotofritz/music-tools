@@ -1,5 +1,7 @@
 """The score a script names: bars and beats built from a set's markers."""
 
+from itertools import pairwise
+
 import pytest
 
 from music_tools.domain.loopscript.score import Score
@@ -34,7 +36,7 @@ def test_bars_and_beats_tile_the_score():
 
     for slices in (score.bar_slices(), score.beat_slices()):
         assert slices[-1][1] == pytest.approx(8.0)
-        for (_, end), (start, _) in zip(slices, slices[1:]):
+        for (_, end), (start, _) in pairwise(slices):
             assert end == pytest.approx(start)
     assert len(score.beat_slices()) == 16
 

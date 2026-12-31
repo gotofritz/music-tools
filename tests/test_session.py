@@ -5,6 +5,7 @@ The first half is storage — SQL in, pydantic out. The second half used to be
 **done** closes it, and the gaps between them are gaps.
 """
 
+import sqlite3
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -14,10 +15,10 @@ from music_tools.db.connection import transaction
 from music_tools.domain import undo
 from music_tools.domain.scheduling import Algorithm
 from music_tools.domain.session import (
-    EntryClosed,
-    EntryRunning,
-    UnknownEntry,
-    UnknownExercise,
+    EntryClosedError,
+    EntryRunningError,
+    UnknownEntryError,
+    UnknownExerciseError,
     amend_entry,
     current_entry,
     day_summary,
@@ -124,9 +125,7 @@ def test_exercises_come_back_by_due_date_with_nulls_last(db, songs):
 
 def test_only_what_is_due_comes_back_when_a_date_is_given(db, songs):
     repo.create_exercise(db, module_id=songs.id, name="due", next_due=date(2026, 8, 1))
-    repo.create_exercise(
-        db, module_id=songs.id, name="later", next_due=date(2027, 1, 1)
-    )
+    repo.create_exercise(db, module_id=songs.id, name="later", next_due=date(2027, 1, 1))
     repo.create_exercise(db, module_id=songs.id, name="undated")
 
     due = repo.exercises_due(db, module_id=songs.id, on=date(2026, 8, 1))
@@ -144,9 +143,7 @@ def test_archived_exercises_are_left_out(db, songs):
 
 
 def test_module_dues_can_exclude_the_row_being_scheduled(db, songs):
-    one = repo.create_exercise(
-        db, module_id=songs.id, name="one", next_due=date(2026, 8, 1)
-    )
+    one = repo.create_exercise(db, module_id=songs.id, name="one", next_due=date(2026, 8, 1))
     repo.create_exercise(db, module_id=songs.id, name="two", next_due=date(2026, 9, 9))
     repo.create_exercise(db, module_id=songs.id, name="undated")
 
@@ -154,17 +151,14 @@ def test_module_dues_can_exclude_the_row_being_scheduled(db, songs):
         date(2026, 8, 1),
         date(2026, 9, 9),
     ]
-    assert repo.module_dues(db, module_id=songs.id, excluding=one.id) == [
-        date(2026, 9, 9)
-    ]
+    assert repo.module_dues(db, module_id=songs.id, excluding=one.id) == [date(2026, 9, 9)]
 
 
 # @openspec practice-database#failure
 def test_a_write_inside_a_failed_transaction_leaves_nothing_behind(db, songs):
-    with pytest.raises(RuntimeError):
-        with transaction(db):
-            repo.create_exercise(db, module_id=songs.id, name="doomed")
-            raise RuntimeError("boom")
+    with pytest.raises(RuntimeError), transaction(db):
+        repo.create_exercise(db, module_id=songs.id, name="doomed")
+        raise RuntimeError("boom")
 
     assert repo.find_exercises(db, "doomed") == []
 
@@ -173,7 +167,7 @@ def test_a_write_inside_a_failed_transaction_leaves_nothing_behind(db, songs):
 def test_an_exercise_name_is_unique_within_its_module(db, songs, slap):
     repo.create_exercise(db, module_id=songs.id, name="le freak")
 
-    with pytest.raises(Exception):
+    with pytest.raises(sqlite3.IntegrityError):
         repo.create_exercise(db, module_id=songs.id, name="le freak")
 
     # ... but the same name in another module is a different exercise
@@ -249,7 +243,7 @@ def test_a_day_with_nothing_logged_has_nothing_to_end(db):
 def test_the_day_cannot_end_while_something_is_running(db, stomp):
     start_exercise(db, exercise_id=stomp.id, now=NOW, rng=RNG)
 
-    with pytest.raises(EntryRunning):
+    with pytest.raises(EntryRunningError):
         end_day(db, now=NOW + timedelta(minutes=1))
 
     assert loaded(repo.get_day(db, date(2026, 7, 5))).ended_at is None
@@ -258,9 +252,7 @@ def test_the_day_cannot_end_while_something_is_running(db, stomp):
 # @openspec practice-log#started-again
 def test_reopening_a_day_clears_the_end(db, stomp):
     start_exercise(db, exercise_id=stomp.id, now=NOW, rng=RNG)
-    stop_exercise(
-        db, exercise_id=stomp.id, algorithm=Algorithm.NORMAL, now=NOW, rng=RNG
-    )
+    stop_exercise(db, exercise_id=stomp.id, algorithm=Algorithm.NORMAL, now=NOW, rng=RNG)
     end_day(db, now=NOW)
 
     reopened = loaded(reopen_day(db, now=NOW))
@@ -272,9 +264,7 @@ def test_reopening_a_day_clears_the_end(db, stomp):
 # @openspec practice-log#started-again
 def test_starting_anything_on_an_ended_day_reopens_it(db, stomp):
     start_exercise(db, exercise_id=stomp.id, now=NOW, rng=RNG)
-    stop_exercise(
-        db, exercise_id=stomp.id, algorithm=Algorithm.NORMAL, now=NOW, rng=RNG
-    )
+    stop_exercise(db, exercise_id=stomp.id, algorithm=Algorithm.NORMAL, now=NOW, rng=RNG)
     end_day(db, now=NOW)
 
     start_ad_hoc(db, rng=RNG, description="jam", now=NOW + timedelta(minutes=5))
@@ -284,9 +274,7 @@ def test_starting_anything_on_an_ended_day_reopens_it(db, stomp):
 
 def test_the_next_practice_day_is_not_ended_by_yesterdays_end(db, stomp):
     start_exercise(db, exercise_id=stomp.id, now=NOW, rng=RNG)
-    stop_exercise(
-        db, exercise_id=stomp.id, algorithm=Algorithm.NORMAL, now=NOW, rng=RNG
-    )
+    stop_exercise(db, exercise_id=stomp.id, algorithm=Algorithm.NORMAL, now=NOW, rng=RNG)
     end_day(db, now=NOW)
 
     start_exercise(db, exercise_id=stomp.id, now=NOW + timedelta(days=1), rng=RNG)
@@ -352,9 +340,7 @@ def test_something_ad_hoc_also_schedules_what_it_closed(db, stomp):
 
 # @openspec practice-log#already-running
 def test_starting_the_exercise_already_running_leaves_it_where_it_was(db, stomp):
-    first = start_exercise(
-        db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG
-    )
+    first = start_exercise(db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG)
 
     again = start_exercise(db, exercise_id=stomp.id, now=NOW, rng=RNG)
 
@@ -368,7 +354,7 @@ def test_starting_the_exercise_already_running_leaves_it_where_it_was(db, stomp)
 
 # @openspec practice-log#unknown-exercise
 def test_starting_an_exercise_that_is_not_there_writes_nothing(db):
-    with pytest.raises(Exception):
+    with pytest.raises(UnknownExerciseError):
         start_exercise(db, exercise_id=404, now=NOW, rng=RNG)
 
     assert repo.list_days(db) == []
@@ -376,9 +362,7 @@ def test_starting_an_exercise_that_is_not_there_writes_nothing(db):
 
 # @openspec practice-log#not-in-the-catalogue
 def test_something_ad_hoc_is_started_against_no_exercise(db):
-    result = start_ad_hoc(
-        db, description="warm-up", log_group="TECHNIQUE", now=NOW, rng=RNG
-    )
+    result = start_ad_hoc(db, description="warm-up", log_group="TECHNIQUE", now=NOW, rng=RNG)
 
     assert result.entry.exercise_id is None
     assert result.entry.description == "warm-up"
@@ -388,9 +372,7 @@ def test_something_ad_hoc_is_started_against_no_exercise(db):
 
 # @openspec practice-log#done
 def test_done_closes_the_entry_and_moves_the_schedule(db, stomp, steady_rng):
-    started = start_exercise(
-        db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG
-    )
+    started = start_exercise(db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG)
 
     result = done(db, started.entry.id, steady_rng)
 
@@ -405,9 +387,7 @@ def test_done_closes_the_entry_and_moves_the_schedule(db, stomp, steady_rng):
 
 # @openspec practice-log#done
 def test_done_keeps_the_snapshot_the_start_took(db, stomp, slap, steady_rng):
-    started = start_exercise(
-        db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG
-    )
+    started = start_exercise(db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG)
     repo.update_exercise(db, stomp.id, name="Stomp! (renamed)", speed="100%")
 
     result = done(db, started.entry.id, steady_rng)
@@ -420,9 +400,7 @@ def test_done_keeps_the_snapshot_the_start_took(db, stomp, slap, steady_rng):
 
 # @openspec practice-log#with-a-note
 def test_done_writes_a_note_when_one_is_given(db, stomp, steady_rng):
-    started = start_exercise(
-        db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG
-    )
+    started = start_exercise(db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG)
 
     result = done(db, started.entry.id, steady_rng, notes="left hand only")
 
@@ -449,9 +427,7 @@ def test_stop_finishes_the_exercise_that_is_running(db, stomp, steady_rng):
 # @openspec practice-log#another-one-is-running
 def test_stop_addressed_to_another_exercise_does_nothing(db, slap, stomp, steady_rng):
     other = repo.create_exercise(db, module_id=slap.id, name="Skips")
-    started = start_exercise(
-        db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG
-    )
+    started = start_exercise(db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG)
 
     result = stop_exercise(
         db,
@@ -467,9 +443,7 @@ def test_stop_addressed_to_another_exercise_does_nothing(db, slap, stomp, steady
 
 
 # @openspec practice-log#claimed-by-a-stop
-def test_stop_on_an_exercise_claims_the_unnamed_line_that_is_running(
-    db, slap, stomp, steady_rng
-):
+def test_stop_on_an_exercise_claims_the_unnamed_line_that_is_running(db, slap, stomp, steady_rng):
     began = datetime(2026, 7, 5, 22, 20)
     start_ad_hoc(db, description="Practice", now=began, rng=RNG)
 
@@ -522,9 +496,7 @@ def test_starting_an_exercise_closes_a_line_you_named_rather_than_claim_it(db, s
 
 
 # @openspec practice-log#named-by-the-player
-def test_a_line_you_named_keeps_its_name_when_an_exercise_claims_it(
-    db, stomp, steady_rng
-):
+def test_a_line_you_named_keeps_its_name_when_an_exercise_claims_it(db, stomp, steady_rng):
     start_ad_hoc(db, description="warm-up", now=datetime(2026, 7, 5, 22, 20), rng=RNG)
 
     result = stop_exercise(
@@ -555,9 +527,7 @@ def test_stop_with_nothing_running_does_nothing(db, stomp, steady_rng):
 
 
 # @openspec practice-log#forgot-to-start
-def test_stop_with_nothing_running_backfills_from_the_last_line(
-    db, slap, stomp, steady_rng
-):
+def test_stop_with_nothing_running_backfills_from_the_last_line(db, slap, stomp, steady_rng):
     other = repo.create_exercise(db, module_id=slap.id, name="Skips")
     start_exercise(db, exercise_id=other.id, now=datetime(2026, 7, 5, 21, 50), rng=RNG)
     stop_exercise(
@@ -605,9 +575,7 @@ def test_a_backfilled_stop_takes_the_algorithm_it_is_given(db, slap, stomp, stea
 
 
 # @openspec practice-log#nothing-to-follow-on-from
-def test_stop_backfills_nothing_when_the_last_line_ends_at_now(
-    db, slap, stomp, steady_rng
-):
+def test_stop_backfills_nothing_when_the_last_line_ends_at_now(db, slap, stomp, steady_rng):
     other = repo.create_exercise(db, module_id=slap.id, name="Skips")
     start_exercise(db, exercise_id=other.id, now=datetime(2026, 7, 5, 21, 50), rng=RNG)
     stop_exercise(
@@ -627,7 +595,7 @@ def test_stop_backfills_nothing_when_the_last_line_ends_at_now(
 
 
 def test_stop_for_an_exercise_that_is_not_there_is_refused(db, steady_rng):
-    with pytest.raises(UnknownExercise):
+    with pytest.raises(UnknownExerciseError):
         stop_exercise(
             db,
             exercise_id=404,
@@ -639,9 +607,7 @@ def test_stop_for_an_exercise_that_is_not_there_is_refused(db, steady_rng):
 
 # @openspec practice-log#without-an-exercise
 def test_done_on_an_ad_hoc_entry_closes_it_and_schedules_nothing(db, steady_rng):
-    started = start_ad_hoc(
-        db, description="jam", now=datetime(2026, 7, 5, 22, 20), rng=RNG
-    )
+    started = start_ad_hoc(db, description="jam", now=datetime(2026, 7, 5, 22, 20), rng=RNG)
 
     result = done(db, started.entry.id, steady_rng)
 
@@ -651,27 +617,23 @@ def test_done_on_an_ad_hoc_entry_closes_it_and_schedules_nothing(db, steady_rng)
 
 # @openspec practice-log#twice
 def test_done_twice_is_refused(db, stomp, steady_rng):
-    started = start_exercise(
-        db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG
-    )
+    started = start_exercise(db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG)
     done(db, started.entry.id, steady_rng)
 
-    with pytest.raises(EntryClosed):
+    with pytest.raises(EntryClosedError):
         done(db, started.entry.id, steady_rng)
 
     assert loaded(repo.get_exercise(db, stomp.id)).practiced_count == 9
 
 
 def test_done_on_an_entry_that_is_not_there_is_an_error(db, steady_rng):
-    with pytest.raises(UnknownEntry):
+    with pytest.raises(UnknownEntryError):
         done(db, 404, steady_rng)
 
 
 # @openspec practice-log#failure-half-way
 def test_done_is_one_transaction(db, stomp, slap, steady_rng, monkeypatch):
-    started = start_exercise(
-        db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG
-    )
+    started = start_exercise(db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG)
 
     def explode(*args, **kwargs):
         raise RuntimeError("boom")
@@ -687,12 +649,8 @@ def test_done_is_one_transaction(db, stomp, slap, steady_rng, monkeypatch):
 
 
 def test_hold_scans_the_module_without_the_exercise_itself(db, slap, stomp, steady_rng):
-    repo.create_exercise(
-        db, module_id=slap.id, name="Skips", next_due=date(2026, 6, 15)
-    )
-    started = start_exercise(
-        db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG
-    )
+    repo.create_exercise(db, module_id=slap.id, name="Skips", next_due=date(2026, 6, 15))
+    started = start_exercise(db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG)
 
     # stomp is due 2026-07-01; the day in front of the *other* row is sooner
     result = done(db, started.entry.id, steady_rng, algorithm=Algorithm.HOLD)
@@ -701,12 +659,8 @@ def test_hold_scans_the_module_without_the_exercise_itself(db, slap, stomp, stea
 
 
 def test_rotate_scans_the_module_including_the_exercise_itself(db, slap, steady_rng):
-    back = repo.create_exercise(
-        db, module_id=slap.id, name="Skips", next_due=date(2027, 1, 5)
-    )
-    started = start_exercise(
-        db, exercise_id=back.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG
-    )
+    back = repo.create_exercise(db, module_id=slap.id, name="Skips", next_due=date(2027, 1, 5))
+    started = start_exercise(db, exercise_id=back.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG)
 
     result = done(db, started.entry.id, steady_rng, algorithm=Algorithm.ROTATE)
 
@@ -718,9 +672,7 @@ def test_rotate_scans_the_module_including_the_exercise_itself(db, slap, steady_
 
 # @openspec practice-log#false-start
 def test_a_false_start_is_discarded_rather_than_logged(db, stomp):
-    started = start_exercise(
-        db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG
-    )
+    started = start_exercise(db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG)
 
     discard_entry(db, now=NOW, entry_id=started.entry.id)
 
@@ -730,17 +682,15 @@ def test_a_false_start_is_discarded_rather_than_logged(db, stomp):
 
 # @openspec practice-log#finished-line
 def test_a_finished_line_is_not_discarded(db, stomp, steady_rng):
-    started = start_exercise(
-        db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG
-    )
+    started = start_exercise(db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 20), rng=RNG)
     done(db, started.entry.id, steady_rng)
 
-    with pytest.raises(EntryClosed):
+    with pytest.raises(EntryClosedError):
         discard_entry(db, now=NOW, entry_id=started.entry.id)
 
 
 def test_discarding_something_that_is_not_there_is_an_error(db):
-    with pytest.raises(UnknownEntry):
+    with pytest.raises(UnknownEntryError):
         discard_entry(db, now=NOW, entry_id=404)
 
 
@@ -766,15 +716,11 @@ def test_nothing_is_running_before_anything_is_started(db, stomp):
 # @openspec practice-log#gap
 def test_the_gap_between_two_entries_is_not_practice_time(db, slap, stomp, steady_rng):
     other = repo.create_exercise(db, module_id=slap.id, name="Skips")
-    first = start_exercise(
-        db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 0), rng=RNG
-    )
+    first = start_exercise(db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 0), rng=RNG)
     done(db, first.entry.id, steady_rng, now=datetime(2026, 7, 5, 22, 10))
 
     # twenty minutes of coffee, then something else for ten
-    second = start_exercise(
-        db, exercise_id=other.id, now=datetime(2026, 7, 5, 22, 30), rng=RNG
-    )
+    second = start_exercise(db, exercise_id=other.id, now=datetime(2026, 7, 5, 22, 30), rng=RNG)
     done(db, second.entry.id, steady_rng, now=datetime(2026, 7, 5, 22, 40))
 
     summary = day_summary(db, day=date(2026, 7, 5), now=datetime(2026, 7, 5, 22, 45))
@@ -819,9 +765,7 @@ def test_an_entry_across_midnight_counts_forwards(db, songs):
 def test_the_sample_day_totals_match_the_spreadsheet(db, sample_day):
     summary = day_summary(db, day=date(2026, 7, 5))
 
-    assert [
-        (group.log_group, format_duration(group.seconds)) for group in summary.groups
-    ] == [
+    assert [(group.log_group, format_duration(group.seconds)) for group in summary.groups] == [
         ("TECHNIQUE", "00:19"),
         ("REPERTOIRE", "00:34"),
     ]
@@ -852,9 +796,7 @@ def test_log_groups_need_not_be_contiguous(db, sample_day):
 
 # @openspec practice-log#still-running
 def test_a_running_entry_counts_up_to_now(db, songs, stomp, steady_rng):
-    first = start_exercise(
-        db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 0), rng=RNG
-    )
+    first = start_exercise(db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 0), rng=RNG)
     done(db, first.entry.id, steady_rng, now=datetime(2026, 7, 5, 22, 10))
     start_exercise(db, exercise_id=stomp.id, now=datetime(2026, 7, 5, 22, 10), rng=RNG)
 
@@ -942,9 +884,7 @@ def logged(db, slap):
 def test_amending_an_entry_rewrites_only_what_was_given(db, logged):
     entry = repo.entries_for_day(db, logged.day_id)[0]
 
-    amended = amend_entry(
-        db, now=NOW, entry_id=entry.id, description="Stomp! (Godsmack)"
-    )
+    amended = amend_entry(db, now=NOW, entry_id=entry.id, description="Stomp! (Godsmack)")
 
     assert amended.description == "Stomp! (Godsmack)"
     assert amended.speed == "80%"  # untouched
@@ -980,14 +920,12 @@ def test_an_entry_that_crossed_midnight_keeps_its_own_dates(db, logged):
 # @openspec practice-log#running-line
 def test_the_running_entry_is_not_amended_here(db, logged):
     """The clock is the clock: `done` and `stop` write it, not the editor."""
-    with pytest.raises(EntryRunning):
-        amend_entry(
-            db, now=NOW, entry_id=logged.id, description="whatever I am playing"
-        )
+    with pytest.raises(EntryRunningError):
+        amend_entry(db, now=NOW, entry_id=logged.id, description="whatever I am playing")
 
 
 def test_amending_something_that_is_not_there_is_an_error(db):
-    with pytest.raises(UnknownEntry):
+    with pytest.raises(UnknownEntryError):
         amend_entry(db, now=NOW, entry_id=404, description="nothing")
 
 
@@ -1004,12 +942,12 @@ def test_a_line_can_be_taken_out_of_the_log(db, logged):
 # @openspec practice-log#running-line
 def test_the_running_line_is_not_deleted_by_hand(db, logged):
     """The clock again: `stop` drops it, and knows what that means."""
-    with pytest.raises(EntryRunning):
+    with pytest.raises(EntryRunningError):
         delete_entry(db, now=NOW, entry_id=logged.id)
 
 
 def test_deleting_something_that_is_not_there_is_an_error(db):
-    with pytest.raises(UnknownEntry):
+    with pytest.raises(UnknownEntryError):
         delete_entry(db, now=NOW, entry_id=404)
 
 
@@ -1052,9 +990,7 @@ def test_switch_exercise_with_discard_drops_the_line(db, stomp, pops):
         db, entry_id=first.id, exercise_id=pops.id, algorithm=None, now=LATER, rng=RNG
     )
 
-    assert [entry.exercise_id for entry in repo.entries_for_day(db, first.day_id)] == [
-        pops.id
-    ]
+    assert [entry.exercise_id for entry in repo.entries_for_day(db, first.day_id)] == [pops.id]
     assert loaded(repo.get_exercise(db, stomp.id)).practiced_count == 8
     assert started.exercise_id == pops.id
 
@@ -1062,7 +998,7 @@ def test_switch_exercise_with_discard_drops_the_line(db, stomp, pops):
 def test_switch_exercise_to_nothing_leaves_the_running_line(db, stomp):
     first = start_exercise(db, exercise_id=stomp.id, now=NOW, rng=RNG).entry
 
-    with pytest.raises(UnknownExercise):
+    with pytest.raises(UnknownExerciseError):
         switch_exercise(
             db,
             entry_id=first.id,
@@ -1079,7 +1015,7 @@ def test_switch_exercise_from_a_closed_line_is_refused(db, stomp, pops):
     first = start_exercise(db, exercise_id=stomp.id, now=NOW, rng=RNG).entry
     finish_entry(db, entry_id=first.id, algorithm=Algorithm.NORMAL, now=NOW, rng=RNG)
 
-    with pytest.raises(EntryClosed):
+    with pytest.raises(EntryClosedError):
         switch_exercise(
             db,
             entry_id=first.id,
@@ -1088,10 +1024,8 @@ def test_switch_exercise_from_a_closed_line_is_refused(db, stomp, pops):
             now=LATER,
             rng=RNG,
         )
-    with pytest.raises(UnknownEntry):
-        switch_exercise(
-            db, entry_id=404, exercise_id=pops.id, algorithm=None, now=LATER, rng=RNG
-        )
+    with pytest.raises(UnknownEntryError):
+        switch_exercise(db, entry_id=404, exercise_id=pops.id, algorithm=None, now=LATER, rng=RNG)
 
 
 # --- undo -------------------------------------------------------------------
@@ -1102,9 +1036,7 @@ def test_undoing_a_stop_puts_the_line_and_the_schedule_back(db, stomp):
     start_exercise(db, exercise_id=stomp.id, now=NOW, rng=RNG)
     before = journaled_rows(db)
     later = NOW + timedelta(minutes=10)
-    stop_exercise(
-        db, exercise_id=stomp.id, algorithm=Algorithm.NORMAL, now=later, rng=RNG
-    )
+    stop_exercise(db, exercise_id=stomp.id, algorithm=Algorithm.NORMAL, now=later, rng=RNG)
     assert undo.newest(db, now=later).undo == "done Stomp!"
 
     undo.undo(db, now=later)
@@ -1156,9 +1088,7 @@ def test_every_session_write_is_a_step(db, stomp, logged):
     labels.append(undo.newest(db, now=NOW).undo)
     started = start_exercise(db, exercise_id=stomp.id, now=NOW, rng=RNG)
     labels.append(undo.newest(db, now=NOW).undo)
-    finish_entry(
-        db, entry_id=started.entry.id, algorithm=Algorithm.HOLD, now=NOW, rng=RNG
-    )
+    finish_entry(db, entry_id=started.entry.id, algorithm=Algorithm.HOLD, now=NOW, rng=RNG)
     labels.append(undo.newest(db, now=NOW).undo)
     end_day(db, now=NOW)
     labels.append(undo.newest(db, now=NOW).undo)

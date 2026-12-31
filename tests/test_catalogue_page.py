@@ -116,9 +116,7 @@ def names_in(html: str, column: str) -> list[str]:
 
 
 # @openspec catalogue#three-columns#module-chosen
-def test_catalogue_module_chosen_fills_the_second_column(
-    client, slap, songs, le_freak, espresso
-):
+def test_catalogue_module_chosen_fills_the_second_column(client, slap, songs, le_freak, espresso):
     answer = client.get(
         f"/catalogue?module={songs.id}", headers=hx(**{"HX-Target": "exercises-column"})
     )
@@ -146,9 +144,7 @@ def test_catalogue_exercise_chosen_fills_the_card(client, songs, le_freak):
 
 
 # @openspec catalogue#three-columns#opened-from-the-address
-def test_catalogue_opened_from_the_address_shows_all_three(
-    client, slap, songs, le_freak
-):
+def test_catalogue_opened_from_the_address_shows_all_three(client, slap, songs, le_freak):
     page = client.get(f"/catalogue?module={songs.id}&exercise={le_freak.id}").text
 
     assert "<html" in page
@@ -173,9 +169,7 @@ def test_catalogue_unknown_choice_is_not_found(client, songs, slap, query):
     assert answer.status_code == 404
 
 
-def test_catalogue_an_exercise_of_another_module_is_not_found(
-    client, slap, songs, le_freak
-):
+def test_catalogue_an_exercise_of_another_module_is_not_found(client, slap, songs, le_freak):
     answer = client.get(f"/catalogue?module={slap.id}&exercise={le_freak.id}")
 
     assert answer.status_code == 404
@@ -195,9 +189,7 @@ def test_catalogue_nav_links_today_and_the_catalogue_only(client, songs):
 def test_catalogue_exercises_are_due_first_without_the_archived(
     client, conn, songs, le_freak, espresso
 ):
-    gone = repo.create_exercise(
-        conn, module_id=songs.id, name="gone", next_due=date(2026, 6, 1)
-    )
+    gone = repo.create_exercise(conn, module_id=songs.id, name="gone", next_due=date(2026, 6, 1))
     repo.update_exercise(conn, gone.id, archived_at=NOW)
 
     page = client.get(f"/catalogue?module={songs.id}").text
@@ -210,9 +202,7 @@ def test_catalogue_exercises_are_due_first_without_the_archived(
 
 
 # @openspec catalogue#no-target
-def test_catalogue_an_exercise_with_no_target_is_flagged(
-    client, songs, le_freak, espresso
-):
+def test_catalogue_an_exercise_with_no_target_is_flagged(client, songs, le_freak, espresso):
     page = client.get(f"/catalogue?module={songs.id}").text
     column = page[page.index('id="exercises-column"') :]
 
@@ -249,9 +239,7 @@ def test_catalogue_adding_a_module_without_htmx_opens_it(client, conn):
 
 
 # @openspec catalogue#exercise-added
-def test_catalogue_an_exercise_added_is_due_today_with_its_card_open(
-    client, conn, songs, le_freak
-):
+def test_catalogue_an_exercise_added_is_due_today_with_its_card_open(client, conn, songs, le_freak):
     answer = client.post(
         "/catalogue/exercises",
         data={"module_id": songs.id, "name": "september"},
@@ -262,9 +250,7 @@ def test_catalogue_an_exercise_added_is_due_today_with_its_card_open(
     assert added.next_due == TODAY
     assert "september" in names_in(answer.text, "exercises-column")
     assert 'value="september"' in answer.text
-    assert answer.headers["HX-Push-Url"] == (
-        f"/catalogue?module={songs.id}&exercise={added.id}"
-    )
+    assert answer.headers["HX-Push-Url"] == (f"/catalogue?module={songs.id}&exercise={added.id}")
     assert unique_ids(answer.text)
 
 
@@ -353,18 +339,14 @@ def test_catalogue_cancel_draws_the_card_from_what_is_stored(client, songs, le_f
         headers=hx(**{"HX-Target": "card-column"}),
     ).text
 
-    cancel = re.search(
-        r'<a href="([^"]+)"\s+hx-get="\1"\s+hx-target="#card-column"', page
-    )
+    cancel = re.search(r'<a href="([^"]+)"\s+hx-get="\1"\s+hx-target="#card-column"', page)
     assert cancel is not None
     assert f"exercise={le_freak.id}" in cancel.group(1)
     assert 'value="le freak"' in page
 
 
 # @openspec catalogue#speed-changed
-def test_catalogue_a_speed_is_stored_as_typed_and_shown_resolved(
-    client, conn, songs, le_freak
-):
+def test_catalogue_a_speed_is_stored_as_typed_and_shown_resolved(client, conn, songs, le_freak):
     answer = done(client, le_freak, speed="72%")
 
     assert stored(conn, le_freak.id).speed == "72%"
@@ -396,9 +378,7 @@ def test_catalogue_a_bad_value_stores_nothing_on_the_card(
 
 
 # @openspec catalogue#exercise-card#name-taken
-def test_catalogue_a_name_in_use_is_refused_on_the_card(
-    client, conn, songs, le_freak, espresso
-):
+def test_catalogue_a_name_in_use_is_refused_on_the_card(client, conn, songs, le_freak, espresso):
     answer = done(client, le_freak, name="Espresso", style="disco")
 
     assert answer.status_code == 409
@@ -422,9 +402,7 @@ def test_catalogue_done_without_htmx_goes_back_to_the_card(client, songs, le_fre
         follow_redirects=False,
     )
 
-    assert answer.headers["location"] == (
-        f"/catalogue?module={songs.id}&exercise={le_freak.id}"
-    )
+    assert answer.headers["location"] == (f"/catalogue?module={songs.id}&exercise={le_freak.id}")
 
 
 # --- the module card ---------------------------------------------------------
@@ -449,9 +427,7 @@ def test_catalogue_done_on_the_module_card_brings_the_list_back(
     assert unique_ids(answer.text)
 
 
-def test_catalogue_the_pencil_opens_the_module_card_in_the_second_column(
-    client, songs, le_freak
-):
+def test_catalogue_the_pencil_opens_the_module_card_in_the_second_column(client, songs, le_freak):
     answer = client.get(
         f"/catalogue?module={songs.id}&edit=1",
         headers=hx(**{"HX-Target": "exercises-column"}),
@@ -469,23 +445,17 @@ def test_catalogue_cancel_on_the_module_card_brings_the_list_back_unsaved(
     client, conn, songs, le_freak
 ):
     card = client.get(f"/catalogue?module={songs.id}&edit=1").text
-    cancel = re.search(
-        r'<a href="([^"]+)"\s+hx-get="\1"\s+hx-target="#exercises-column"', card
-    )
+    cancel = re.search(r'<a href="([^"]+)"\s+hx-get="\1"\s+hx-target="#exercises-column"', card)
     assert cancel is not None
 
-    answer = client.get(
-        cancel.group(1), headers=hx(**{"HX-Target": "exercises-column"})
-    )
+    answer = client.get(cancel.group(1), headers=hx(**{"HX-Target": "exercises-column"}))
 
     assert names_in(answer.text, "exercises-column") == ["le freak"]
     assert repo.get_module(conn, songs.id) == songs
 
 
 # @openspec catalogue#module-card#name-taken
-def test_catalogue_a_taken_name_on_the_module_card_saves_nothing(
-    client, conn, slap, songs
-):
+def test_catalogue_a_taken_name_on_the_module_card_saves_nothing(client, conn, slap, songs):
     answer = client.post(
         f"/catalogue/modules/{songs.id}",
         data={"name": "slap", "log_group": "OTHER", "position": "9"},
@@ -527,9 +497,7 @@ def loop_wav(roots):
     return path
 
 
-def test_catalogue_an_exercise_is_draggable_onto_a_module(
-    client, slap, songs, le_freak
-):
+def test_catalogue_an_exercise_is_draggable_onto_a_module(client, slap, songs, le_freak):
     page = client.get(f"/catalogue?module={songs.id}").text
 
     assert f'draggable="true" data-exercise-id="{le_freak.id}"' in page
@@ -540,9 +508,7 @@ def test_catalogue_an_exercise_is_draggable_onto_a_module(
 def test_catalogue_a_dropped_exercise_leaves_the_column_with_its_schedule(
     client, conn, slap, songs, le_freak, loop_wav
 ):
-    media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     answer = client.post(
         f"/catalogue/exercises/{le_freak.id}/move",
@@ -564,9 +530,7 @@ def test_catalogue_a_dropped_exercise_leaves_the_column_with_its_schedule(
 
 
 # @openspec catalogue#chosen-on-the-card
-def test_catalogue_the_card_offers_every_other_live_module(
-    client, conn, slap, songs, le_freak
-):
+def test_catalogue_the_card_offers_every_other_live_module(client, conn, slap, songs, le_freak):
     gone = repo.create_module(conn, name="GONE", log_group="X")
     repo.update_module(conn, gone.id, archived_at=NOW)
 
@@ -580,9 +544,7 @@ def test_catalogue_the_card_offers_every_other_live_module(
 
 
 # @openspec catalogue#move-an-exercise#refused
-def test_catalogue_a_move_onto_a_taken_name_moves_nothing(
-    client, conn, slap, songs, le_freak
-):
+def test_catalogue_a_move_onto_a_taken_name_moves_nothing(client, conn, slap, songs, le_freak):
     repo.create_exercise(conn, module_id=slap.id, name="le freak")
 
     answer = client.post(
@@ -596,9 +558,7 @@ def test_catalogue_a_move_onto_a_taken_name_moves_nothing(
     assert stored(conn, le_freak.id).module_id == songs.id
 
 
-def test_catalogue_a_move_without_htmx_goes_back_to_the_module(
-    client, slap, songs, le_freak
-):
+def test_catalogue_a_move_without_htmx_goes_back_to_the_module(client, slap, songs, le_freak):
     answer = client.post(
         f"/catalogue/exercises/{le_freak.id}/move",
         data={"module_id": slap.id},
@@ -636,31 +596,22 @@ def test_catalogue_the_card_lists_media_without_playing_them(
 
 
 # @openspec catalogue#media-on-the-card#added
-def test_catalogue_media_added_on_the_card_redraw_its_list(
-    client, conn, songs, le_freak, loop_wav
-):
+def test_catalogue_media_added_on_the_card_redraw_its_list(client, conn, songs, le_freak, loop_wav):
     answer = client.post(
         f"/exercises/{le_freak.id}/media",
         data={"value": str(loop_wav)},
         headers=hx(**{"HX-Target": f"row-media-{le_freak.id}"}),
     )
 
-    assert (
-        answer.text.startswith('<div class="row-media"')
-        or 'class="row-media"' in answer.text
-    )
-    assert media.exercise_media(conn, exercise_id=le_freak.id)[0].sources[
-        0
-    ].path == str(loop_wav)
+    assert answer.text.startswith('<div class="row-media"') or 'class="row-media"' in answer.text
+    assert media.exercise_media(conn, exercise_id=le_freak.id)[0].sources[0].path == str(loop_wav)
 
 
 # @openspec catalogue#media-on-the-card#removed
 def test_catalogue_media_removed_on_the_card_leave_the_file(
     client, conn, songs, le_freak, loop_wav
 ):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     answer = client.post(
         f"/media/{source.id}/delete",
@@ -676,9 +627,7 @@ def test_catalogue_media_removed_on_the_card_leave_the_file(
 def test_catalogue_the_card_links_a_track_set_to_its_studio(
     client, conn, songs, le_freak, espresso, loop_wav
 ):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     card = client.get(f"/catalogue?module={songs.id}&exercise={le_freak.id}").text
     bare = client.get(f"/catalogue?module={songs.id}&exercise={espresso.id}").text
@@ -694,9 +643,7 @@ def test_catalogue_the_card_links_a_track_set_to_its_studio(
 def test_catalogue_an_archived_exercise_leaves_the_column_and_keeps_its_log(
     client, conn, songs, le_freak
 ):
-    started = session.start_exercise(
-        conn, exercise_id=le_freak.id, now=NOW, rng=SteadyRandom()
-    )
+    started = session.start_exercise(conn, exercise_id=le_freak.id, now=NOW, rng=SteadyRandom())
     session.finish_entry(
         conn,
         entry_id=started.entry.id,
@@ -754,26 +701,20 @@ def test_catalogue_the_filter_shows_the_archived_and_restore_brings_them_back(
     assert (back.next_due, back.practiced_count) == (le_freak.next_due, 8)
 
 
-def test_catalogue_an_archived_module_is_shown_and_restored(
-    client, conn, songs, le_freak
-):
+def test_catalogue_an_archived_module_is_shown_and_restored(client, conn, songs, le_freak):
     client.post(f"/catalogue/modules/{songs.id}/archive")
 
     shown = client.get("/catalogue?archived=1").text
     assert f"/catalogue/modules/{songs.id}/restore" in shown
 
-    answer = client.post(
-        f"/catalogue/modules/{songs.id}/restore", follow_redirects=False
-    )
+    answer = client.post(f"/catalogue/modules/{songs.id}/restore", follow_redirects=False)
 
     assert answer.headers["location"] == f"/catalogue?module={songs.id}"
     assert [row.id for row in repo.exercises_due(conn)] == [le_freak.id]
 
 
 # @openspec catalogue#restore-refused
-def test_catalogue_restoring_over_a_live_name_changes_nothing(
-    client, conn, songs, le_freak
-):
+def test_catalogue_restoring_over_a_live_name_changes_nothing(client, conn, songs, le_freak):
     client.post(f"/catalogue/exercises/{le_freak.id}/archive")
     repo.create_exercise(conn, module_id=songs.id, name="le freak")
 
@@ -790,9 +731,7 @@ def test_catalogue_restoring_over_a_live_name_changes_nothing(
 def test_catalogue_a_deleted_exercise_takes_its_media_and_leaves_the_file(
     client, conn, songs, le_freak, loop_wav
 ):
-    media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     answer = client.post(f"/catalogue/exercises/{le_freak.id}/delete", headers=hx())
 
@@ -809,9 +748,7 @@ def test_catalogue_a_deleted_module_takes_its_exercises_after_naming_them(
     card = client.get(f"/catalogue?module={songs.id}&edit=1").text
     assert "and its 2 exercises?" in card
 
-    answer = client.post(
-        f"/catalogue/modules/{songs.id}/delete", data={"force": "1"}, headers=hx()
-    )
+    answer = client.post(f"/catalogue/modules/{songs.id}/delete", data={"force": "1"}, headers=hx())
 
     assert answer.headers["HX-Redirect"] == "/catalogue"
     assert repo.get_module(conn, songs.id) is None
@@ -843,10 +780,7 @@ def test_catalogue_a_card_in_the_log_offers_archive_but_no_delete(
     exercise_delete = "/catalogue/exercises/{}/delete"
     module_delete = f"/catalogue/modules/{songs.id}/delete"
 
-    assert (
-        exercise_delete.format(le_freak.id)
-        in client.get(exercise_card.format(le_freak.id)).text
-    )
+    assert exercise_delete.format(le_freak.id) in client.get(exercise_card.format(le_freak.id)).text
     assert module_delete in client.get(module_card).text
 
     session.start_exercise(conn, exercise_id=le_freak.id, now=NOW, rng=SteadyRandom())
@@ -864,11 +798,12 @@ def test_catalogue_a_card_in_the_log_offers_archive_but_no_delete(
     assert f"/catalogue/exercises/{espresso.id}/archive" in never
 
 
-def test_catalogue_the_preview_fills_its_slot_rather_than_replacing_it(
-    client, songs, le_freak
-):
-    """The form swaps outerHTML, and `hx-swap` is inherited: without its own,
-    the first preview would replace the slot and the second find none."""
+def test_catalogue_the_preview_fills_its_slot_rather_than_replacing_it(client, songs, le_freak):
+    """The form swaps outerHTML, and `hx-swap` is inherited.
+
+    Without its own, the first preview would replace the slot and the second
+    find none.
+    """
     card = client.get(f"/catalogue?module={songs.id}&exercise={le_freak.id}").text
 
     previews = re.findall(r'hx-target="#card-tempo"( hx-swap="innerHTML")?', card)
@@ -893,9 +828,7 @@ def row_of(html: str, name: str) -> str:
 def test_catalogue_an_exercise_with_a_sound_file_links_to_its_studio(
     client, conn, songs, le_freak, loop_wav
 ):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     page = client.get(f"/catalogue?module={songs.id}").text
 
@@ -916,9 +849,7 @@ def test_catalogue_an_exercise_with_no_sound_file_has_no_mark(
 def test_catalogue_with_two_sets_the_mark_and_the_card_open_the_same_studio(
     client, conn, songs, le_freak, loop_wav
 ):
-    first = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    first = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     other = loop_wav.with_name("other.wav")
     other.write_bytes(loop_wav.read_bytes())
     media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(other), now=NOW)
@@ -984,9 +915,7 @@ def test_search_leaves_archived_exercises_out(client, conn, le_freak, freaky):
 
 
 # @openspec catalogue#result-picked
-def test_a_result_opens_its_module_and_card_and_leaves_the_box_empty(
-    client, songs, le_freak
-):
+def test_a_result_opens_its_module_and_card_and_leaves_the_box_empty(client, songs, le_freak):
     listed = client.get("/catalogue/search?q=freak", headers=hx()).text
     link = f"/catalogue?module={songs.id}&amp;exercise={le_freak.id}"
     assert f'href="{link}"' in listed

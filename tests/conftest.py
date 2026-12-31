@@ -7,6 +7,7 @@ The practice-app fixtures: an in-memory database, and the seeded
 
 import random
 from datetime import date, datetime, time
+from typing import override
 
 import pytest
 from fastapi.testclient import TestClient
@@ -55,9 +56,11 @@ class SteadyRandom(random.Random):
         self.uniform_value = uniform_value
         self.randint_value = randint_value
 
+    @override
     def uniform(self, a: float, b: float) -> float:
         return self.uniform_value
 
+    @override
     def randint(self, a: int, b: int) -> int:
         return self.randint_value
 
@@ -112,9 +115,7 @@ def journaled_rows(conn) -> dict[str, list[tuple]]:
     from music_tools.domain.undo import JOURNALED
 
     return {
-        table: [
-            tuple(row) for row in conn.execute(f"SELECT * FROM {table} ORDER BY id")
-        ]
+        table: [tuple(row) for row in conn.execute(f"SELECT * FROM {table} ORDER BY id")]
         for table in JOURNALED
     }
 
@@ -132,9 +133,7 @@ def bar_markers(conn):
         taps = []
         for at in bars:
             taps.append(("bar", round(at * 1000)))
-            taps.extend(
-                ("beat", round((at + beat * 0.25) * 1000)) for beat in (1, 2, 3)
-            )
+            taps.extend(("beat", round((at + beat * 0.25) * 1000)) for beat in (1, 2, 3))
         markers.add_many(conn, group_id=group_id, taps=taps, now=DRILL_NOW)
 
     return mark

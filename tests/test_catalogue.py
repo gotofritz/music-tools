@@ -16,8 +16,8 @@ import pytest
 from music_tools.db import repository as repo
 from music_tools.domain import undo
 from music_tools.domain.catalogue import (
-    InUse,
-    NotFound,
+    InUseError,
+    NotFoundError,
     add_module,
     archive_exercise,
     archive_module,
@@ -70,13 +70,9 @@ def songs(db):
 
 @pytest.fixture
 def stocked(db, slap, songs):
-    repo.create_exercise(
-        db, module_id=slap.id, name="Stomp!", next_due=date(2026, 7, 1)
-    )
+    repo.create_exercise(db, module_id=slap.id, name="Stomp!", next_due=date(2026, 7, 1))
     repo.create_exercise(db, module_id=slap.id, name="Skips", next_due=date(2026, 7, 5))
-    repo.create_exercise(
-        db, module_id=songs.id, name="le freak", next_due=date(2026, 12, 3)
-    )
+    repo.create_exercise(db, module_id=songs.id, name="le freak", next_due=date(2026, 12, 3))
     repo.create_exercise(db, module_id=songs.id, name="espresso")
     return slap, songs
 
@@ -107,18 +103,12 @@ def test_a_module_with_no_rows_is_still_a_module(db, slap):
 
 # @openspec exercise-catalogue#overview
 def test_archived_rows_are_not_counted(db, slap):
-    kept = repo.create_exercise(
-        db, module_id=slap.id, name="kept", next_due=date(2026, 7, 1)
-    )
-    gone = repo.create_exercise(
-        db, module_id=slap.id, name="gone", next_due=date(2026, 7, 1)
-    )
+    kept = repo.create_exercise(db, module_id=slap.id, name="kept", next_due=date(2026, 7, 1))
+    gone = repo.create_exercise(db, module_id=slap.id, name="gone", next_due=date(2026, 7, 1))
     archive_exercise(db, gone.id, now=NOW)
 
     assert module_overview(db, today=TODAY)[0].exercises == 1
-    assert repo.exercises_due(db, module_id=slap.id) == [
-        loaded(repo.get_exercise(db, kept.id))
-    ]
+    assert repo.exercises_due(db, module_id=slap.id) == [loaded(repo.get_exercise(db, kept.id))]
 
 
 # @openspec exercise-catalogue#module-archived
@@ -129,9 +119,7 @@ def test_an_archived_module_drops_out_of_the_overview_and_out_of_next(db, stocke
 
     assert [row.module.name for row in module_overview(db, today=TODAY)] == ["SONGS"]
     # ... and its rows stop turning up in what is due across all modules
-    assert all(
-        exercise.module_id != slap.id for exercise in repo.exercises_due(db, on=TODAY)
-    )
+    assert all(exercise.module_id != slap.id for exercise in repo.exercises_due(db, on=TODAY))
 
 
 # @openspec exercise-catalogue#module-restored
@@ -152,9 +140,7 @@ def test_restoring_a_module_brings_its_rows_back(db, stocked):
 
 # @openspec exercise-catalogue#renamed
 def test_renaming_a_module_moves_its_slug_too(db, slap):
-    renamed = edit_module(
-        db, slap.id, name="BASS SLAP", log_group="TECHNIQUE", position=1, now=NOW
-    )
+    renamed = edit_module(db, slap.id, name="BASS SLAP", log_group="TECHNIQUE", position=1, now=NOW)
 
     assert renamed.name == "BASS SLAP"
     assert renamed.slug == "bass-slap"
@@ -163,19 +149,15 @@ def test_renaming_a_module_moves_its_slug_too(db, slap):
 
 # @openspec exercise-catalogue#name-taken
 def test_a_module_cannot_be_renamed_over_another(db, slap, songs):
-    with pytest.raises(InUse):
-        edit_module(
-            db, slap.id, name="SONGS", log_group="TECHNIQUE", position=1, now=NOW
-        )
+    with pytest.raises(InUseError):
+        edit_module(db, slap.id, name="SONGS", log_group="TECHNIQUE", position=1, now=NOW)
 
     assert loaded(repo.get_module(db, slap.id)).name == "SLAP"
 
 
 # @openspec exercise-catalogue#log-group-and-position
 def test_a_module_can_be_retagged_and_reordered(db, slap):
-    updated = edit_module(
-        db, slap.id, name="SLAP", log_group="REPERTOIRE", position=9, now=NOW
-    )
+    updated = edit_module(db, slap.id, name="SLAP", log_group="REPERTOIRE", position=9, now=NOW)
 
     assert updated.log_group == "REPERTOIRE"
     assert updated.position == 9
@@ -197,7 +179,7 @@ def test_a_row_cannot_be_renamed_over_a_sibling(db, slap):
     one = repo.create_exercise(db, module_id=slap.id, name="Stomp!")
     repo.create_exercise(db, module_id=slap.id, name="Skips")
 
-    with pytest.raises(InUse):
+    with pytest.raises(InUseError):
         update_exercise(db, one.id, name="Skips", now=NOW)
 
 
@@ -217,7 +199,7 @@ def test_restoring_a_row_whose_name_is_taken_is_refused(db, slap):
     archive_exercise(db, gone.id, now=NOW)
     repo.create_exercise(db, module_id=slap.id, name="Stomp!")
 
-    with pytest.raises(InUse):
+    with pytest.raises(InUseError):
         restore_exercise(db, gone.id, now=NOW)
 
 
@@ -235,7 +217,7 @@ def test_an_empty_module_can_be_deleted(db, slap):
 def test_a_module_with_rows_is_not_deleted_by_accident(db, stocked):
     slap, _ = stocked
 
-    with pytest.raises(InUse):
+    with pytest.raises(InUseError):
         delete_module(db, slap.id, now=NOW)
 
     assert repo.get_module(db, slap.id) is not None
@@ -256,7 +238,7 @@ def test_a_module_whose_rows_are_in_the_log_is_never_hard_deleted(db, slap, stea
     exercise = repo.create_exercise(db, module_id=slap.id, name="Stomp!")
     practised(db, exercise.id, steady_rng)
 
-    with pytest.raises(InUse):
+    with pytest.raises(InUseError):
         delete_module(db, slap.id, force=True, now=NOW)
 
     assert repo.get_exercise(db, exercise.id) is not None
@@ -276,7 +258,7 @@ def test_a_row_in_the_day_log_is_archived_rather_than_deleted(db, slap, steady_r
     exercise = repo.create_exercise(db, module_id=slap.id, name="Stomp!")
     practised(db, exercise.id, steady_rng)
 
-    with pytest.raises(InUse) as raised:
+    with pytest.raises(InUseError) as raised:
         delete_exercise(db, exercise.id, now=NOW)
 
     assert "archive" in str(raised.value)
@@ -309,9 +291,9 @@ def test_a_row_moves_with_its_schedule_and_its_media(db, slap, songs):
     assert [row.module_id for row in moved] == [songs.id]
     kept = loaded(repo.get_exercise(db, exercise.id))
     assert (kept.next_due, kept.practiced_count) == (date(2026, 7, 9), 7)
-    assert [
-        row.id for row in repo.media_sources_for_exercise(db, exercise_id=exercise.id)
-    ] == [source.id]
+    assert [row.id for row in repo.media_sources_for_exercise(db, exercise_id=exercise.id)] == [
+        source.id
+    ]
 
 
 # @openspec exercise-catalogue#log-unchanged
@@ -342,7 +324,7 @@ def test_a_name_the_target_already_uses_stops_the_whole_move(db, slap, songs):
     clashing = repo.create_exercise(db, module_id=slap.id, name="le freak")
     repo.create_exercise(db, module_id=songs.id, name="LE FREAK")
 
-    with pytest.raises(InUse) as raised:
+    with pytest.raises(InUseError) as raised:
         move_exercises(db, [keeper.id, clashing.id], module_id=songs.id, now=NOW)
 
     assert "le freak" in str(raised.value)
@@ -358,7 +340,7 @@ def test_two_rows_of_the_same_name_cannot_land_in_one_module(db, slap, songs):
     other = repo.create_exercise(db, module_id=songs.id, name="Stomp!")
     target = repo.create_module(db, name="TECHNIQUE", log_group="TECHNIQUE")
 
-    with pytest.raises(InUse):
+    with pytest.raises(InUseError):
         move_exercises(db, [one.id, other.id], module_id=target.id, now=NOW)
 
     assert repo.exercises_due(db, module_id=target.id) == []
@@ -393,7 +375,7 @@ def test_an_archived_row_is_restored_before_it_is_moved(db, slap, songs):
     exercise = repo.create_exercise(db, module_id=slap.id, name="Stomp!")
     archive_exercise(db, exercise.id, now=NOW)
 
-    with pytest.raises(NotFound):
+    with pytest.raises(NotFoundError):
         move_exercises(db, [exercise.id], module_id=songs.id, now=NOW)
 
     assert loaded(repo.get_exercise(db, exercise.id)).module_id == slap.id
@@ -404,7 +386,7 @@ def test_rows_are_not_moved_into_an_archived_module(db, slap, songs):
     exercise = repo.create_exercise(db, module_id=slap.id, name="Stomp!")
     archive_module(db, songs.id, now=NOW)
 
-    with pytest.raises(NotFound):
+    with pytest.raises(NotFoundError):
         move_exercises(db, [exercise.id], module_id=songs.id, now=NOW)
 
     assert loaded(repo.get_exercise(db, exercise.id)).module_id == slap.id
@@ -420,15 +402,13 @@ def test_a_module_is_added_last(db, slap):
 
 # @openspec catalogue#add-from-a-column#name-taken
 def test_a_module_cannot_be_added_under_a_name_in_use(db, slap):
-    with pytest.raises(InUse, match="already a module"):
+    with pytest.raises(InUseError, match="already a module"):
         add_module(db, name=slap.name.lower(), log_group="TECHNIQUE", now=NOW)
 
 
 # @openspec catalogue#module-card#edited
 def test_a_modules_card_saves_name_group_and_position_together(db, slap):
-    edited = edit_module(
-        db, slap.id, name="Slap & pop", log_group="GROOVE", position=7, now=NOW
-    )
+    edited = edit_module(db, slap.id, name="Slap & pop", log_group="GROOVE", position=7, now=NOW)
 
     assert (edited.name, edited.slug, edited.log_group, edited.position) == (
         "Slap & pop",
@@ -440,10 +420,8 @@ def test_a_modules_card_saves_name_group_and_position_together(db, slap):
 
 # @openspec catalogue#module-card#name-taken
 def test_a_card_with_a_taken_name_saves_nothing(db, slap, songs):
-    with pytest.raises(InUse):
-        edit_module(
-            db, slap.id, name=songs.name, log_group="GROOVE", position=7, now=NOW
-        )
+    with pytest.raises(InUseError):
+        edit_module(db, slap.id, name=songs.name, log_group="GROOVE", position=7, now=NOW)
 
     assert loaded(repo.get_module(db, slap.id)).log_group == slap.log_group
 
@@ -452,16 +430,14 @@ def test_an_exercise_is_read_archived_or_not(db, slap):
     row = repo.create_exercise(db, module_id=slap.id, name="pops", archived_at=NOW)
 
     assert exercise(db, row.id).name == "pops"
-    with pytest.raises(NotFound):
+    with pytest.raises(NotFoundError):
         exercise(db, 999)
 
 
 # @openspec undo#delete-undone
 def test_undoing_a_delete_brings_the_exercise_and_its_media_back(db, slap):
     exercise = repo.create_exercise(db, module_id=slap.id, name="Stomp!")
-    group = repo.create_media_group(
-        db, exercise_id=exercise.id, position=0, added_at=NOW
-    )
+    group = repo.create_media_group(db, exercise_id=exercise.id, position=0, added_at=NOW)
     repo.create_media_source(
         db,
         exercise_id=exercise.id,

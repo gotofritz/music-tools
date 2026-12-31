@@ -1,14 +1,43 @@
-# Python-generated files
+# frip:begin tooling/gitignore
+# macOS and editors
+.DS_Store
+.idea/
+*.swp
+# Secrets and local settings
+.env
+.envrc
+.claude/settings.local.json
+# Python
+.venv/
 __pycache__/
-*.py[oc]
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+htmlcov/
+badge-out/
+# JavaScript
+node_modules/
+*.tsbuildinfo
+.eslintcache
+# Go
+*.coverprofile
+go.work
+go.work.sum
+# Swift
+.build/
+.swiftpm/
+xcuserdata/
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+# frip:end tooling/gitignore
+
+# Python-generated files
 build/
 dist/
 wheels/
-*.egg-info
-
-# Virtual environments
-.venv
-
-# Coverage: written by `make test-cov`, uploaded by CI, never committed
-.coverage
-htmlcov/

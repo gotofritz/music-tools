@@ -126,8 +126,7 @@ def test_check_names_every_problem() -> None:
         ),
         "web-ui (a.py:4): not <capability>#[<requirement>#]<scenario>",
         "web-ui: Port taken: no test (# @openspec web-ui#port-taken)",
-        "web-ui: Kata page: no test"
-        " (# @openspec web-ui#never-shows-reference#kata-page)",
+        "web-ui: Kata page: no test (# @openspec web-ui#never-shows-reference#kata-page)",
     ]
 
 

@@ -36,6 +36,7 @@ def latest_version() -> int:
 
 
 def current_version(conn: sqlite3.Connection) -> int:
+    """How many migrations this database has had."""
     return conn.execute("PRAGMA user_version").fetchone()[0]
 
 
@@ -44,16 +45,12 @@ def migrate(conn: sqlite3.Connection) -> int:
     version = current_version(conn)
     newest = latest_version()
     if version > newest:
-        raise MigrationError(
-            f"database is at version {version}, but this code knows {newest}"
-        )
+        raise MigrationError(f"database is at version {version}, but this code knows {newest}")
     for number, path in available_migrations():
         if number <= version:
             continue
         # executescript() commits any pending transaction, so the BEGIN/COMMIT
         # has to live inside the script itself rather than around it.
-        conn.executescript(
-            f"BEGIN;\n{path.read_text()}\nPRAGMA user_version = {number};\nCOMMIT;"
-        )
+        conn.executescript(f"BEGIN;\n{path.read_text()}\nPRAGMA user_version = {number};\nCOMMIT;")
         version = number
     return version

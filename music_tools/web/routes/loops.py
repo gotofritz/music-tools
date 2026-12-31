@@ -8,15 +8,15 @@ since a loop's name and times are its markers'.
 import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
-from datetime import datetime
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, HTTPException
+from fastapi import APIRouter, Form, HTTPException
 from fastapi.responses import HTMLResponse
 
 from music_tools.db import repository as repo
 from music_tools.domain import loops
 from music_tools.web import views
-from music_tools.web.deps import get_conn, get_now, render
+from music_tools.web.deps import Conn, Now, render
 
 router = APIRouter()
 
@@ -25,25 +25,25 @@ ENDS = {"START": None, "END": None}
 
 
 @router.get("/studio/{group_id}/loops", response_class=HTMLResponse)
-def loops_list(
-    group_id: int, conn: sqlite3.Connection = Depends(get_conn)
-) -> HTMLResponse:
+def loops_list(group_id: int, conn: Conn) -> HTMLResponse:
+    """The list on its own, for when the markers have changed."""
     with _reporting():
         return _list(conn, group_id)
 
 
 @router.post("/studio/{group_id}/loops", response_class=HTMLResponse)
 def add_loop(
+    *,
     group_id: int,
-    start: str = Form(""),
-    end: str = Form(""),
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    start: Annotated[str, Form()] = "",
+    end: Annotated[str, Form()] = "",
+    conn: Conn,
+    now: Now,
 ) -> HTMLResponse:
     """A loop between two markers, from the loop tool or a saved selection."""
     with _reporting():
         if repo.get_media_group(conn, group_id) is None:
-            raise loops.UnknownLoop(group_id)
+            raise loops.UnknownLoopError(group_id)
         loops.create(conn, group_id=group_id, start=_end(start), end=_end(end), now=now)
         return _list(conn, group_id)
 
@@ -51,17 +51,17 @@ def add_loop(
 @router.post("/studio/{group_id}/loops/span", response_class=HTMLResponse)
 def add_span(
     group_id: int,
-    start_ms: int = Form(...),
-    end_ms: int = Form(...),
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    start_ms: Annotated[int, Form()],
+    end_ms: Annotated[int, Form()],
+    conn: Conn,
+    now: Now,
 ) -> HTMLResponse:
-    """A selection saved as a loop: its free ends become off beats, so the
-    markers list rides along out of band."""
+    """A selection saved as a loop.
+
+    Its free ends become off beats, so the markers list rides along out of band.
+    """
     with _reporting():
-        loops.create_from_span(
-            conn, group_id=group_id, start_ms=start_ms, end_ms=end_ms, now=now
-        )
+        loops.create_from_span(conn, group_id=group_id, start_ms=start_ms, end_ms=end_ms, now=now)
     return HTMLResponse(
         _html(conn, group_id)
         + render(
@@ -74,29 +74,31 @@ def add_span(
 
 @router.post("/studio/{group_id}/loops/run", response_class=HTMLResponse)
 def add_loops(
+    *,
     group_id: int,
-    id: list[int] = Form([]),  # noqa: A002 - the form field's name
-    start: bool = Form(False),
-    end: bool = Form(False),
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    id: Annotated[list[int], Form(default_factory=list)],  # noqa: A002 - the form field's name
+    start: Annotated[bool, Form()] = False,
+    end: Annotated[bool, Form()] = False,
+    conn: Conn,
+    now: Now,
 ) -> HTMLResponse:
-    """A loop for each adjacent pair of the markers selected in the markers list,
-    START and END among them."""
+    """A loop for each adjacent pair of the markers selected in the markers list.
+
+    START and END can be among them.
+    """
     with _reporting():
-        loops.create_run(
-            conn, group_id=group_id, marker_ids=id, start=start, end=end, now=now
-        )
+        loops.create_run(conn, group_id=group_id, marker_ids=id, start=start, end=end, now=now)
         return _list(conn, group_id)
 
 
 @router.post("/studio/{group_id}/loops/merge", response_class=HTMLResponse)
 def merge_loops(
     group_id: int,
-    id: list[int] = Form([]),  # noqa: A002 - the form field's name
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    id: Annotated[list[int], Form(default_factory=list)],  # noqa: A002 - the form field's name
+    conn: Conn,
+    now: Now,
 ) -> HTMLResponse:
+    """The selected loops made into one."""
     with _reporting():
         loops.merge(conn, group_id=group_id, loop_ids=id, now=now)
         return _list(conn, group_id)
@@ -105,10 +107,11 @@ def merge_loops(
 @router.post("/studio/{group_id}/loops/delete", response_class=HTMLResponse)
 def delete_loops(
     group_id: int,
-    id: list[int] = Form([]),  # noqa: A002 - the form field's name
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    id: Annotated[list[int], Form(default_factory=list)],  # noqa: A002 - the form field's name
+    conn: Conn,
+    now: Now,
 ) -> HTMLResponse:
+    """The selected loops deleted, together."""
     with _reporting():
         loops.delete_many(conn, group_id=group_id, loop_ids=id, now=now)
         return _list(conn, group_id)
@@ -121,7 +124,7 @@ def _end(given: str) -> int | None:
     try:
         return int(given)
     except ValueError:
-        raise loops.BadLoop("a loop runs between two markers") from None
+        raise loops.BadLoopError("a loop runs between two markers") from None
 
 
 def _list(conn: sqlite3.Connection, group_id: int) -> HTMLResponse:
@@ -130,7 +133,7 @@ def _list(conn: sqlite3.Connection, group_id: int) -> HTMLResponse:
 
 def _html(conn: sqlite3.Connection, group_id: int) -> str:
     if repo.get_media_group(conn, group_id) is None:
-        raise loops.UnknownLoop(group_id)
+        raise loops.UnknownLoopError(group_id)
     return render(
         "_loops_list.html",
         group_id=group_id,
@@ -143,7 +146,7 @@ def _reporting() -> Generator[None]:
     """A loop that cannot be made as asked: 400, with why; no such set: 404."""
     try:
         yield
-    except loops.BadLoop as wrong:
+    except loops.BadLoopError as wrong:
         raise HTTPException(status_code=400, detail=str(wrong)) from None
-    except loops.UnknownLoop:
+    except loops.UnknownLoopError:
         raise HTTPException(status_code=404, detail="no such track set") from None

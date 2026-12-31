@@ -227,9 +227,7 @@ def test_the_running_entry_is_a_card_on_the_today_page(client, conn, le_freak):
     assert f'action="/entries/{running(conn).id}/discard"' in page
 
 
-def test_starting_the_next_one_closes_the_one_before_it(
-    client, conn, le_freak, espresso
-):
+def test_starting_the_next_one_closes_the_one_before_it(client, conn, le_freak, espresso):
     start(client, le_freak.id)
 
     start(client, espresso.id)
@@ -243,9 +241,7 @@ def test_starting_the_next_one_closes_the_one_before_it(
     ]
 
 
-def test_starting_the_next_one_schedules_the_one_it_closed(
-    client, conn, le_freak, espresso
-):
+def test_starting_the_next_one_schedules_the_one_it_closed(client, conn, le_freak, espresso):
     start(client, le_freak.id)
 
     start(client, espresso.id)
@@ -322,9 +318,7 @@ def test_done_moves_the_schedule_and_logs_the_time(client, conn, le_freak):
     assert logged[0].bpm == pytest.approx(87.78)
 
 
-def test_done_answers_with_the_log_and_swaps_the_totals_out_of_band(
-    client, conn, le_freak
-):
+def test_done_answers_with_the_log_and_swaps_the_totals_out_of_band(client, conn, le_freak):
     start(client, le_freak.id)
 
     response = client.post(
@@ -336,9 +330,7 @@ def test_done_answers_with_the_log_and_swaps_the_totals_out_of_band(
     assert 'id="clock"' not in response.text  # the clock is gone, card and all
 
 
-def test_hold_leaves_the_front_of_the_queue_where_it_is(
-    client, conn, le_freak, espresso
-):
+def test_hold_leaves_the_front_of_the_queue_where_it_is(client, conn, le_freak, espresso):
     start(client, le_freak.id)
 
     client.post(f"/entries/{running(conn).id}/done?algorithm=hold", headers=hx())
@@ -348,9 +340,7 @@ def test_hold_leaves_the_front_of_the_queue_where_it_is(
     assert after.next_due == date(2026, 7, 1)  # nothing earlier to jump in front of
 
 
-def test_rotate_sends_it_past_the_last_date_in_the_module(
-    client, conn, le_freak, espresso
-):
+def test_rotate_sends_it_past_the_last_date_in_the_module(client, conn, le_freak, espresso):
     start(client, le_freak.id)
 
     client.post(f"/entries/{running(conn).id}/done?algorithm=rotate", headers=hx())
@@ -427,12 +417,8 @@ def test_discarding_an_unknown_entry_is_404(client):
 
 
 # @openspec catalogue#speed-changed
-def test_editing_the_speed_stores_it_verbatim_and_re_renders_the_row(
-    client, conn, le_freak
-):
-    response = client.patch(
-        f"/exercises/{le_freak.id}", data={"speed": "85%"}, headers=hx()
-    )
+def test_editing_the_speed_stores_it_verbatim_and_re_renders_the_row(client, conn, le_freak):
+    response = client.patch(f"/exercises/{le_freak.id}", data={"speed": "85%"}, headers=hx())
 
     assert response.status_code == 200
     after = repo.get_exercise(conn, le_freak.id)
@@ -443,9 +429,7 @@ def test_editing_the_speed_stores_it_verbatim_and_re_renders_the_row(
 
 def test_a_plain_form_post_edits_the_row_too(client, conn, le_freak):
     """HTML forms only send GET and POST; one handler, registered twice."""
-    response = client.post(
-        f"/exercises/{le_freak.id}", data={"speed": "90"}, headers=hx()
-    )
+    response = client.post(f"/exercises/{le_freak.id}", data={"speed": "90"}, headers=hx())
 
     assert response.status_code == 200
     after = repo.get_exercise(conn, le_freak.id)
@@ -453,12 +437,8 @@ def test_a_plain_form_post_edits_the_row_too(client, conn, le_freak):
     assert after.speed == "90"
 
 
-def test_setting_a_target_re_resolves_every_percentage_on_the_row(
-    client, conn, espresso
-):
-    response = client.patch(
-        f"/exercises/{espresso.id}", data={"target_bpm": "100"}, headers=hx()
-    )
+def test_setting_a_target_re_resolves_every_percentage_on_the_row(client, conn, espresso):
+    response = client.patch(f"/exercises/{espresso.id}", data={"target_bpm": "100"}, headers=hx())
 
     assert "80 BPM (80%)" in response.text
     after = repo.get_exercise(conn, espresso.id)
@@ -470,9 +450,7 @@ def test_renaming_a_row_does_not_rewrite_the_log(client, conn, le_freak):
     start(client, le_freak.id)
     client.post(f"/entries/{running(conn).id}/done", headers=hx())
 
-    client.patch(
-        f"/exercises/{le_freak.id}", data={"name": "Le Freak (Chic)"}, headers=hx()
-    )
+    client.patch(f"/exercises/{le_freak.id}", data={"name": "Le Freak (Chic)"}, headers=hx())
 
     day = repo.get_day(conn, TODAY)
     assert day is not None
@@ -486,9 +464,7 @@ def test_editing_an_unknown_row_is_404(client):
 
 # @openspec catalogue#exercise-card#name-taken
 def test_a_name_that_is_already_taken_is_refused(client, conn, le_freak, espresso):
-    response = client.patch(
-        f"/exercises/{espresso.id}", data={"name": "le freak"}, headers=hx()
-    )
+    response = client.patch(f"/exercises/{espresso.id}", data={"name": "le freak"}, headers=hx())
 
     assert response.status_code == 409
     after = repo.get_exercise(conn, espresso.id)
@@ -509,9 +485,7 @@ def test_a_refused_write_is_logged_with_its_reason(client, caplog, le_freak):
 
 
 def test_a_target_typed_with_spaces_round_it_is_saved(client, conn, le_freak):
-    response = client.patch(
-        f"/exercises/{le_freak.id}", data={"target_bpm": " 120 "}, headers=hx()
-    )
+    response = client.patch(f"/exercises/{le_freak.id}", data={"target_bpm": " 120 "}, headers=hx())
 
     assert response.status_code == 200
     after = repo.get_exercise(conn, le_freak.id)
@@ -534,8 +508,10 @@ def test_a_refusal_is_not_wiped_by_the_preview_that_follows_it(client):
 
 
 def test_a_form_the_browser_will_not_send_says_why(client):
-    """HTMX halts on an invalid form without a word; the page asks the browser
-    to show its own message on the box instead."""
+    """HTMX halts on an invalid form without a word.
+
+    The page asks the browser to show its own message on the box instead.
+    """
     script = client.get("/static/app.js").text
 
     assert "htmx:validation:halted" in script
@@ -568,9 +544,7 @@ def earlier_days(conn):
     for number in range(1, PAGE_OF_DAYS + 2):
         day = date(2026, 6, number)
         record = repo.create_day(conn, day=day)
-        entry = repo.create_entry(
-            conn, day_id=record.id, started_at=datetime(2026, 6, number, 20)
-        )
+        entry = repo.create_entry(conn, day_id=record.id, started_at=datetime(2026, 6, number, 20))
         repo.close_entry(
             conn,
             entry.id,
@@ -691,9 +665,7 @@ def test_a_day_page_is_open_and_its_edits_redraw_it_open(client, conn, earlier_d
     day = repo.get_day(conn, date(2026, 6, 6))
     assert day is not None
     entry = repo.entries_for_day(conn, day.id)[0]
-    amended = client.patch(
-        f"/entries/{entry.id}", data={"notes": "x"}, headers=hx()
-    ).text
+    amended = client.patch(f"/entries/{entry.id}", data={"notes": "x"}, headers=hx()).text
     assert _details(amended)
     assert all(" open" in tag for tag in _details(amended))
 
@@ -733,9 +705,7 @@ def test_starting_a_row_from_the_finder_shows_it_running(client, conn, songs, le
 
 
 # @openspec today-page#five-stops
-def test_the_running_card_has_the_five_stops_in_place_of_the_pulldown(
-    client, conn, le_freak
-):
+def test_the_running_card_has_the_five_stops_in_place_of_the_pulldown(client, conn, le_freak):
     start(client, le_freak.id)
 
     page = client.get("/").text
@@ -798,9 +768,7 @@ def _card(page: str) -> str:
 
 
 # @openspec today-page#text-edited
-def test_the_running_card_carries_the_tab_rows_editable_cells(
-    client, conn, songs, le_freak
-):
+def test_the_running_card_carries_the_tab_rows_editable_cells(client, conn, songs, le_freak):
     start(client, le_freak.id)
 
     card = _card(client.get("/").text)
@@ -824,9 +792,7 @@ def test_an_ad_hoc_line_has_no_exercise_to_edit(client, conn):
 def test_an_edit_aimed_at_the_card_answers_with_the_card_cells_only(
     client, conn, songs, le_freak, loop_wav
 ):
-    media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     start(client, le_freak.id)
 
     response = client.patch(
@@ -869,9 +835,7 @@ def test_a_refused_edit_in_the_card_is_a_message_not_a_redraw(
 def test_the_card_embeds_the_media_list_and_the_attach_forms(
     client, conn, songs, le_freak, loop_wav
 ):
-    media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     start(client, le_freak.id)
 
     card = _card(client.get("/").text)
@@ -903,10 +867,7 @@ def test_attaching_from_the_card_answers_with_the_list_and_no_players(
     assert response.status_code == 200
     assert 'id="now-media-list"' in response.text
     assert "hx-swap-oob" not in response.text
-    assert (
-        f">{source.label or 'loop.wav'}<" in response.text
-        or "loop.wav" in response.text
-    )
+    assert f">{source.label or 'loop.wav'}<" in response.text or "loop.wav" in response.text
     assert 'id="media-list"' not in response.text
 
 
@@ -920,9 +881,7 @@ def test_removing_and_reordering_from_the_card_redraw_the_list(
     media.attach(conn, exercise_id=le_freak.id, path=str(click), now=NOW)
     start(client, le_freak.id)
 
-    moved = client.post(
-        f"/media/{first.id}/move", data={"direction": "down"}, headers=_from_card()
-    )
+    moved = client.post(f"/media/{first.id}/move", data={"direction": "down"}, headers=_from_card())
     removed = client.delete(f"/media/{first.id}", headers=_from_card())
 
     for response in (moved, removed):
@@ -934,9 +893,7 @@ def test_removing_and_reordering_from_the_card_redraw_the_list(
 def test_naming_and_mixing_a_track_from_the_card_leaves_the_player_alone(
     client, conn, songs, le_freak, loop_wav
 ):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     start(client, le_freak.id)
 
     response = client.patch(
@@ -967,9 +924,7 @@ def test_the_media_page_writes_are_unchanged(client, conn, le_freak, loop_wav):
     assert "media-players" not in response.text
 
 
-def test_a_refused_attach_from_the_card_is_a_message(
-    client, conn, songs, le_freak, roots
-):
+def test_a_refused_attach_from_the_card_is_a_message(client, conn, songs, le_freak, roots):
     start(client, le_freak.id)
 
     response = client.post(
@@ -1018,9 +973,7 @@ def _first(pattern: str, text: str) -> str:
 
 
 # @openspec today-page#group-without-time
-def test_every_log_group_is_a_cell_even_with_no_time_that_day(
-    client, slap, songs, earlier_days
-):
+def test_every_log_group_is_a_cell_even_with_no_time_that_day(client, slap, songs, earlier_days):
     cells = _cells(client.get("/").text, "2026-06-06")
 
     assert len(cells) == 2  # TECHNIQUE had time, REPERTOIRE did not
@@ -1041,9 +994,7 @@ def test_the_cells_follow_module_order_and_share_a_group_once(
     ]
 
 
-def test_a_group_the_day_used_but_no_module_has_is_a_cell_too(
-    client, conn, slap, earlier_days
-):
+def test_a_group_the_day_used_but_no_module_has_is_a_cell_too(client, conn, slap, earlier_days):
     day = repo.get_day(conn, date(2026, 6, 6))
     assert day is not None
     entry = repo.create_entry(conn, day_id=day.id, started_at=datetime(2026, 6, 6, 21))
@@ -1177,9 +1128,7 @@ def test_there_is_no_end_while_something_is_running(client, conn, le_freak):
     assert ">END<" not in client.get("/").text
 
 
-def test_end_is_offered_beside_the_picker_after_a_stop_too(
-    client, conn, songs, le_freak
-):
+def test_end_is_offered_beside_the_picker_after_a_stop_too(client, conn, songs, le_freak):
     start(client, le_freak.id)
     stopped = client.post(
         f"/entries/{running(conn).id}/done", headers=hx(referer="http://localhost/")
@@ -1205,9 +1154,7 @@ def test_ending_the_day_moves_its_log_into_earlier(client, conn, sample_block):
 
 
 # @openspec today-page#end#pressed
-def test_after_ending_the_page_starts_blank_with_the_day_in_earlier(
-    client, sample_block
-):
+def test_after_ending_the_page_starts_blank_with_the_day_in_earlier(client, sample_block):
     client.post("/day/end", headers=hx())
 
     page = client.get("/").text
@@ -1216,9 +1163,7 @@ def test_after_ending_the_page_starts_blank_with_the_day_in_earlier(
 
     assert "le freak" not in log
     assert "Nothing logged yet today" in log
-    assert (
-        "00:53" not in page[page.index('id="day-totals"') : page.index('id="history"')]
-    )
+    assert "00:53" not in page[page.index('id="day-totals"') : page.index('id="history"')]
     assert 'id="day-2026-07-05"' in history  # the first of Earlier
     assert "00:53" in history
     assert 'id="finder"' in _idle(page)
@@ -1271,15 +1216,10 @@ def test_starting_a_row_on_an_ended_day_reopens_it_and_refreshes_earlier(
 
     assert _ended_at(conn) is None
     assert '<section id="history" hx-swap-oob="true"' in response.text
-    assert (
-        'id="day-2026-07-05"'
-        not in response.text[response.text.index('id="history"') :]
-    )
+    assert 'id="day-2026-07-05"' not in response.text[response.text.index('id="history"') :]
 
 
-def test_a_correction_to_an_ended_day_redraws_it_as_an_earlier_block(
-    client, conn, sample_block
-):
+def test_a_correction_to_an_ended_day_redraws_it_as_an_earlier_block(client, conn, sample_block):
     client.post("/day/end", headers=hx())
     entry = repo.entries_for_day(conn, sample_block.id)[0]
 
@@ -1309,9 +1249,7 @@ def test_end_without_htmx_redirects_back(client, sample_block):
 
 
 # @openspec today-page#cell-changed
-def test_every_finished_line_is_editable_in_place_with_no_edit_mode(
-    client, sample_block, conn
-):
+def test_every_finished_line_is_editable_in_place_with_no_edit_mode(client, sample_block, conn):
     entry = repo.entries_for_day(conn, sample_block.id)[0]
 
     page = client.get("/").text
@@ -1399,9 +1337,7 @@ def test_a_day_nothing_was_logged_on_is_404(client):
 
 
 # @openspec today-page#cell-changed
-def test_amending_a_past_entry_redraws_that_day_with_its_new_total(
-    client, conn, earlier_days
-):
+def test_amending_a_past_entry_redraws_that_day_with_its_new_total(client, conn, earlier_days):
     day = repo.get_day(conn, date(2026, 6, 6))
     assert day is not None
     entry = repo.entries_for_day(conn, day.id)[0]
@@ -1423,9 +1359,7 @@ def test_amending_a_past_entry_redraws_that_day_with_its_new_total(
 
 
 # @openspec today-page#cell-changed
-def test_amending_todays_entry_redraws_the_log_and_the_totals(
-    client, conn, sample_block
-):
+def test_amending_todays_entry_redraws_the_log_and_the_totals(client, conn, sample_block):
     entry = repo.entries_for_day(conn, sample_block.id)[0]
 
     response = client.patch(f"/entries/{entry.id}", data={"speed": "72%"}, headers=hx())
@@ -1440,9 +1374,7 @@ def test_amending_todays_entry_redraws_the_log_and_the_totals(
 def test_a_plain_form_post_amends_an_entry_too(client, conn, sample_block):
     entry = repo.entries_for_day(conn, sample_block.id)[0]
 
-    response = client.post(
-        f"/entries/{entry.id}", data={"notes": "left hand only"}, headers=hx()
-    )
+    response = client.post(f"/entries/{entry.id}", data={"notes": "left hand only"}, headers=hx())
 
     assert response.status_code == 200
     after = repo.get_entry(conn, entry.id)
@@ -1456,9 +1388,7 @@ def test_the_running_entry_cannot_be_edited_by_hand(client, conn, le_freak):
     entry = running(conn)
     assert entry is not None
 
-    response = client.patch(
-        f"/entries/{entry.id}", data={"description": "guessing"}, headers=hx()
-    )
+    response = client.patch(f"/entries/{entry.id}", data={"description": "guessing"}, headers=hx())
 
     assert response.status_code == 409
     assert running(conn) is not None
@@ -1468,9 +1398,7 @@ def test_the_running_entry_cannot_be_edited_by_hand(client, conn, le_freak):
 def test_an_unreadable_time_is_refused_rather_than_guessed(client, conn, sample_block):
     entry = repo.entries_for_day(conn, sample_block.id)[0]
 
-    response = client.patch(
-        f"/entries/{entry.id}", data={"ended_at": "half past"}, headers=hx()
-    )
+    response = client.patch(f"/entries/{entry.id}", data={"ended_at": "half past"}, headers=hx())
 
     assert response.status_code == 400
     after = repo.get_entry(conn, entry.id)
@@ -1497,9 +1425,7 @@ def test_a_line_can_be_removed(client, conn, sample_block):
     assert "00:46" in response.text  # the day total, seven minutes lighter
 
 
-def test_removing_a_line_from_an_earlier_day_redraws_that_day(
-    client, conn, earlier_days
-):
+def test_removing_a_line_from_an_earlier_day_redraws_that_day(client, conn, earlier_days):
     day = repo.get_day(conn, date(2026, 6, 6))
     assert day is not None
     entry = repo.entries_for_day(conn, day.id)[0]
@@ -1512,9 +1438,7 @@ def test_removing_a_line_from_an_earlier_day_redraws_that_day(
 
 
 # @openspec today-page#line-removed
-def test_the_remove_button_is_on_every_finished_line_and_asks_first(
-    client, conn, earlier_days
-):
+def test_the_remove_button_is_on_every_finished_line_and_asks_first(client, conn, earlier_days):
     day = repo.get_day(conn, date(2026, 6, 6))
     assert day is not None
     entry = repo.entries_for_day(conn, day.id)[0]
@@ -1584,9 +1508,7 @@ def test_an_exercise_with_nothing_attached_says_so(client, le_freak):
 
 
 def test_the_file_route_serves_what_is_on_disk(client, conn, le_freak, loop_wav):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     response = client.get(f"/media/{source.id}/file")
 
@@ -1599,9 +1521,7 @@ def test_the_file_route_refuses_a_path_outside_the_roots(
     client, conn, le_freak, loop_wav, tmp_path, monkeypatch
 ):
     """The roots can be narrowed later, and a stored path is not a promise."""
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     elsewhere = tmp_path / "OTHER"
     elsewhere.mkdir()
     monkeypatch.setenv("MUSIC_TOOLS_MEDIA_ROOTS", str(elsewhere))
@@ -1613,9 +1533,7 @@ def test_the_file_route_refuses_a_path_outside_the_roots(
 def test_the_file_route_is_409_naming_the_path_when_the_file_has_gone(
     client, conn, le_freak, loop_wav
 ):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     loop_wav.unlink()
 
     response = client.get(f"/media/{source.id}/file")
@@ -1627,9 +1545,7 @@ def test_the_file_route_is_409_naming_the_path_when_the_file_has_gone(
 def test_the_file_route_says_it_accepts_ranges_and_types_the_content(
     client, conn, le_freak, loop_wav
 ):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     response = client.get(f"/media/{source.id}/file")
 
@@ -1638,12 +1554,8 @@ def test_the_file_route_says_it_accepts_ranges_and_types_the_content(
 
 
 # @openspec playback#range
-def test_a_range_request_gets_206_and_a_correct_content_range(
-    client, conn, le_freak, loop_wav
-):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+def test_a_range_request_gets_206_and_a_correct_content_range(client, conn, le_freak, loop_wav):
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     whole = loop_wav.read_bytes()
 
     response = client.get(f"/media/{source.id}/file", headers={"Range": "bytes=10-19"})
@@ -1654,33 +1566,23 @@ def test_a_range_request_gets_206_and_a_correct_content_range(
 
 
 # @openspec playback#range
-def test_an_open_ended_range_runs_to_the_end_of_the_file(
-    client, conn, le_freak, loop_wav
-):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+def test_an_open_ended_range_runs_to_the_end_of_the_file(client, conn, le_freak, loop_wav):
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     whole = loop_wav.read_bytes()
 
     response = client.get(f"/media/{source.id}/file", headers={"Range": "bytes=100-"})
 
     assert response.status_code == 206
     assert response.content == whole[100:]
-    assert response.headers["content-range"] == (
-        f"bytes 100-{len(whole) - 1}/{len(whole)}"
-    )
+    assert response.headers["content-range"] == (f"bytes 100-{len(whole) - 1}/{len(whole)}")
 
 
 # @openspec playback#past-the-end
 def test_a_range_past_the_end_is_416(client, conn, le_freak, loop_wav):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     size = loop_wav.stat().st_size
 
-    response = client.get(
-        f"/media/{source.id}/file", headers={"Range": f"bytes={size + 10}-"}
-    )
+    response = client.get(f"/media/{source.id}/file", headers={"Range": f"bytes={size + 10}-"})
 
     assert response.status_code == 416
     assert response.headers["content-range"] == f"bytes */{size}"
@@ -1690,9 +1592,7 @@ def test_the_file_route_is_404_for_media_that_is_not_there(client):
     assert client.get("/media/404/file").status_code == 404
 
 
-def test_starting_the_row_that_is_already_running_does_not_restart_it(
-    client, conn, le_freak
-):
+def test_starting_the_row_that_is_already_running_does_not_restart_it(client, conn, le_freak):
     start(client, le_freak.id)
     entry_id = running(conn).id
 
@@ -1708,17 +1608,13 @@ def test_starting_the_row_that_is_already_running_does_not_restart_it(
 
 
 def test_the_attach_box_lists_the_roots_paths_are_confined_to(client, le_freak, roots):
-    page = client.get(
-        f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}"
-    ).text
+    page = client.get(f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}").text
     box = page.split(f'<dialog id="media-add-{le_freak.id}"')[1].split("</dialog>")[0]
 
     assert str(roots) in box  # a path is typed in, so say where it may point
 
 
-def test_a_path_pasted_in_quotes_is_attached_without_them(
-    client, conn, le_freak, loop_wav
-):
+def test_a_path_pasted_in_quotes_is_attached_without_them(client, conn, le_freak, loop_wav):
     response = client.post(
         f"/exercises/{le_freak.id}/media",
         data={"kind": "file", "path": f"'{loop_wav}'"},
@@ -1744,9 +1640,7 @@ def test_a_file_is_attached_from_the_page(client, conn, le_freak, loop_wav):
     assert cards[0].sources[0].label == "the loop"
 
 
-def test_attaching_the_same_file_twice_is_a_409_with_a_message(
-    client, conn, le_freak, loop_wav
-):
+def test_attaching_the_same_file_twice_is_a_409_with_a_message(client, conn, le_freak, loop_wav):
     data = {"kind": "file", "path": str(loop_wav)}
     client.post(f"/exercises/{le_freak.id}/media", data=data, headers=hx())
 
@@ -1790,9 +1684,7 @@ def test_a_score_is_refused_with_a_message(client, conn, le_freak, roots):
 
 
 # @openspec browser-app#shown
-def test_a_refusal_comes_back_where_htmx_will_show_it(
-    client, le_freak, roots, tmp_path
-):
+def test_a_refusal_comes_back_where_htmx_will_show_it(client, le_freak, roots, tmp_path):
     outside = tmp_path / "elsewhere.wav"
     outside.write_bytes(b"")
 
@@ -1812,9 +1704,7 @@ def test_a_refusal_comes_back_where_htmx_will_show_it(
 
 
 # @openspec browser-app#without-javascript
-def test_a_refusal_without_htmx_is_a_page_rather_than_json(
-    client, le_freak, roots, tmp_path
-):
+def test_a_refusal_without_htmx_is_a_page_rather_than_json(client, le_freak, roots, tmp_path):
     outside = tmp_path / "elsewhere.wav"
     outside.write_bytes(b"")
 
@@ -1830,9 +1720,7 @@ def test_a_refusal_without_htmx_is_a_page_rather_than_json(
 
 # @openspec browser-app#shown
 def test_the_page_carries_the_slot_a_refusal_lands_in(client, le_freak, roots):
-    page = client.get(
-        f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}"
-    ).text
+    page = client.get(f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}").text
 
     assert 'id="problem"' in page
     # htmx throws a 4xx body away unless the page's own config says otherwise
@@ -1859,17 +1747,13 @@ def test_attaching_to_an_exercise_that_is_not_there_is_404(client, roots):
 
 
 def test_a_kind_without_what_it_needs_is_refused_by_the_page(client, le_freak, roots):
-    response = client.post(
-        f"/exercises/{le_freak.id}/media", data={"kind": "text"}, headers=hx()
-    )
+    response = client.post(f"/exercises/{le_freak.id}/media", data={"kind": "text"}, headers=hx())
 
     assert response.status_code == 400
 
 
 def test_an_attachment_can_be_removed_from_the_page(client, conn, le_freak, loop_wav):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     response = client.delete(f"/media/{source.id}", headers=hx())
 
@@ -1880,9 +1764,7 @@ def test_an_attachment_can_be_removed_from_the_page(client, conn, le_freak, loop
 
 def test_a_plain_form_post_removes_an_attachment_too(client, conn, le_freak, loop_wav):
     """No JavaScript: HTML forms cannot send DELETE, so POST does it."""
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     response = client.post(f"/media/{source.id}/delete", headers=hx())
 
@@ -1895,16 +1777,12 @@ def test_removing_an_attachment_that_is_not_there_is_404(client):
 
 
 def test_attachments_can_be_reordered_from_the_page(client, conn, le_freak, loop_wav):
-    first = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    first = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     click = loop_wav.with_name("click.wav")
     click.write_bytes(loop_wav.read_bytes())
     second = media.attach(conn, exercise_id=le_freak.id, path=str(click), now=NOW)
 
-    response = client.post(
-        f"/media/{first.id}/move", data={"direction": "down"}, headers=hx()
-    )
+    response = client.post(f"/media/{first.id}/move", data={"direction": "down"}, headers=hx())
 
     assert response.status_code == 200
     cards = media.exercise_media(conn, exercise_id=le_freak.id)
@@ -1912,25 +1790,17 @@ def test_attachments_can_be_reordered_from_the_page(client, conn, le_freak, loop
 
 
 def test_a_direction_nobody_knows_is_refused(client, conn, le_freak, loop_wav):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
-    response = client.post(
-        f"/media/{source.id}/move", data={"direction": "sideways"}, headers=hx()
-    )
+    response = client.post(f"/media/{source.id}/move", data={"direction": "sideways"}, headers=hx())
 
     assert response.status_code == 400
 
 
-def test_a_second_file_makes_a_track_set_from_the_page(
-    client, conn, le_freak, loop_wav, roots
-):
+def test_a_second_file_makes_a_track_set_from_the_page(client, conn, le_freak, loop_wav, roots):
     from pydub import AudioSegment
 
-    bass = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    bass = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     drums = roots / "S" / "le freak" / "drums.wav"
     AudioSegment.silent(duration=4000).export(drums, format="wav")
 
@@ -1956,9 +1826,7 @@ def test_a_member_that_disagrees_on_length_is_refused_with_the_file_named(
 ):
     from pydub import AudioSegment
 
-    bass = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    bass = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     short = roots / "S" / "le freak" / "half.wav"
     AudioSegment.silent(duration=2000).export(short, format="wav")
 
@@ -1974,9 +1842,7 @@ def test_a_member_that_disagrees_on_length_is_refused_with_the_file_named(
 
 
 def test_a_track_is_named_and_mixed_from_the_page(client, conn, le_freak, loop_wav):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     response = client.post(
         f"/media/{source.id}",
@@ -1996,9 +1862,7 @@ def test_a_track_is_named_and_mixed_from_the_page(client, conn, le_freak, loop_w
 
 
 def test_a_mix_a_mixer_could_not_mean_is_refused(client, conn, le_freak, loop_wav):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     response = client.post(f"/media/{source.id}", data={"pan": "3"}, headers=hx())
 
@@ -2006,9 +1870,7 @@ def test_a_mix_a_mixer_could_not_mean_is_refused(client, conn, le_freak, loop_wa
 
 
 def test_a_set_is_labelled_as_a_whole_from_the_page(client, conn, le_freak, loop_wav):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     response = client.post(
         f"/groups/{source.group_id}/label", data={"label": "stems"}, headers=hx()
@@ -2019,9 +1881,7 @@ def test_a_set_is_labelled_as_a_whole_from_the_page(client, conn, le_freak, loop
 
 
 # @openspec catalogue#media-on-the-card#listed
-def test_a_module_row_lists_its_media_in_place_of_a_link(
-    client, conn, songs, le_freak, loop_wav
-):
+def test_a_module_row_lists_its_media_in_place_of_a_link(client, conn, songs, le_freak, loop_wav):
     media.attach(
         conn,
         exercise_id=le_freak.id,
@@ -2031,9 +1891,7 @@ def test_a_module_row_lists_its_media_in_place_of_a_link(
         now=NOW,
     )
 
-    page = client.get(
-        f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}"
-    ).text
+    page = client.get(f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}").text
     row = page.split(f'id="row-media-{le_freak.id}"')[1].split("</section>")[0]
     shown = row.split("<dialog")[0]
 
@@ -2047,9 +1905,7 @@ def test_a_module_row_lists_its_media_in_place_of_a_link(
 
 
 # @openspec browser-app#plain-form
-def test_attaching_without_htmx_redirects_back_to_the_module_page(
-    client, le_freak, loop_wav
-):
+def test_attaching_without_htmx_redirects_back_to_the_module_page(client, le_freak, loop_wav):
     """No JavaScript: a real form, a real redirect, a working app."""
     response = client.post(
         f"/exercises/{le_freak.id}/media",
@@ -2071,9 +1927,7 @@ def test_there_is_no_separate_media_page_any_more(client, le_freak):
 
 # @openspec catalogue#bad-value
 def test_a_target_bpm_that_is_not_a_number_is_a_400_not_a_crash(client, conn, le_freak):
-    response = client.patch(
-        f"/exercises/{le_freak.id}", data={"target_bpm": "---"}, headers=hx()
-    )
+    response = client.patch(f"/exercises/{le_freak.id}", data={"target_bpm": "---"}, headers=hx())
 
     assert response.status_code == 400
     assert "---" in response.text
@@ -2084,9 +1938,7 @@ def test_a_target_bpm_that_is_not_a_number_is_a_400_not_a_crash(client, conn, le
 
 # @openspec catalogue#bad-value
 def test_a_blank_target_bpm_clears_it(client, conn, le_freak):
-    response = client.patch(
-        f"/exercises/{le_freak.id}", data={"target_bpm": ""}, headers=hx()
-    )
+    response = client.patch(f"/exercises/{le_freak.id}", data={"target_bpm": ""}, headers=hx())
 
     assert response.status_code == 200
     after = repo.get_exercise(conn, le_freak.id)
@@ -2105,9 +1957,7 @@ def test_clearing_the_notes_on_a_row_clears_them(client, conn, le_freak):
 
 
 def test_a_track_saves_on_change_with_no_save_button(client, conn, le_freak, loop_wav):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     start(client, le_freak.id)
     page = client.get("/").text
 
@@ -2121,9 +1971,7 @@ def outside_templates(page: str) -> str:
     return re.sub(r"<template>.*?</template>", "", page, flags=re.S)
 
 
-def test_the_log_shows_text_and_keeps_the_boxes_in_templates_until_a_click(
-    client, sample_block
-):
+def test_the_log_shows_text_and_keeps_the_boxes_in_templates_until_a_click(client, sample_block):
     page = client.get("/").text
     drawn = outside_templates(page[page.index("<h2>Log</h2>") :])
 
@@ -2135,9 +1983,7 @@ def test_the_log_shows_text_and_keeps_the_boxes_in_templates_until_a_click(
 
 
 def test_a_track_shows_text_until_a_click(client, conn, le_freak, loop_wav):
-    media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     start(client, le_freak.id)
     drawn = outside_templates(client.get("/").text)
@@ -2150,9 +1996,7 @@ def test_a_track_shows_text_until_a_click(client, conn, le_freak, loop_wav):
 def test_the_stop_buttons_are_flat_colours_that_step_down_as_a_column():
     css = (Path(deps.__file__).parent / "static" / "app.css").read_text()
 
-    steps = re.findall(
-        r"\.stop-box button:nth-of-type\((\d)\) \{ background: (#\w+); \}", css
-    )
+    steps = re.findall(r"\.stop-box button:nth-of-type\((\d)\) \{ background: (#\w+); \}", css)
     assert [n for n, _ in steps] == ["1", "2", "3", "4", "5"]
     tones = [int(colour[1:3], 16) for _, colour in steps]
     assert tones == sorted(tones, reverse=True) and len(set(tones)) == 5
@@ -2189,9 +2033,7 @@ def lesson_mp4(roots):
 
 # @openspec playback#peaks
 def test_peaks_come_back_as_min_max_pairs(client, conn, le_freak, loop_wav, cache):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     response = client.get(f"/media/{source.id}/peaks?buckets=50")
 
@@ -2204,9 +2046,7 @@ def test_peaks_come_back_as_min_max_pairs(client, conn, le_freak, loop_wav, cach
 
 # @openspec playback#a-part
 def test_peaks_of_a_part_are_sliced_over_it(client, conn, le_freak, loop_wav, cache):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     response = client.get(f"/media/{source.id}/peaks?buckets=10&start=0&end=1")
 
@@ -2215,12 +2055,8 @@ def test_peaks_of_a_part_are_sliced_over_it(client, conn, le_freak, loop_wav, ca
 
 
 # @openspec playback#part-refused
-def test_peaks_of_a_part_outside_the_file_are_refused(
-    client, conn, le_freak, loop_wav, cache
-):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+def test_peaks_of_a_part_outside_the_file_are_refused(client, conn, le_freak, loop_wav, cache):
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     for part in ["start=2&end=1", "start=0&end=60", "start=1"]:
         response = client.get(f"/media/{source.id}/peaks?buckets=10&{part}")
@@ -2234,9 +2070,7 @@ def test_peaks_for_media_that_is_not_there_is_404(client, cache):
 def test_peaks_refuse_a_path_outside_the_roots(
     client, conn, le_freak, loop_wav, cache, tmp_path, monkeypatch
 ):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     elsewhere = tmp_path / "OTHER"
     elsewhere.mkdir()
     monkeypatch.setenv("MUSIC_TOOLS_MEDIA_ROOTS", str(elsewhere))
@@ -2245,24 +2079,16 @@ def test_peaks_refuse_a_path_outside_the_roots(
 
 
 # @openspec playback#too-many-slices
-def test_a_bucket_count_nobody_could_draw_is_refused(
-    client, conn, le_freak, loop_wav, cache
-):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+def test_a_bucket_count_nobody_could_draw_is_refused(client, conn, le_freak, loop_wav, cache):
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     assert client.get(f"/media/{source.id}/peaks?buckets=0").status_code == 422
     assert client.get(f"/media/{source.id}/peaks?buckets=999999").status_code == 422
 
 
 # @openspec playback#unchanged
-def test_the_audio_of_a_plain_file_is_the_file_itself(
-    client, conn, le_freak, loop_wav, cache
-):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+def test_the_audio_of_a_plain_file_is_the_file_itself(client, conn, le_freak, loop_wav, cache):
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     response = client.get(f"/media/{source.id}/audio")
 
@@ -2302,12 +2128,8 @@ def test_media_peaks_of_a_stored_video_are_refused(client, stored_video, cache):
     assert "only sound files" in response.text
 
 
-def test_a_pitch_shifted_audio_is_a_render_in_the_cache(
-    client, conn, le_freak, loop_wav, cache
-):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+def test_a_pitch_shifted_audio_is_a_render_in_the_cache(client, conn, le_freak, loop_wav, cache):
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     response = client.get(f"/media/{source.id}/audio?semitones=3")
 
@@ -2318,47 +2140,33 @@ def test_a_pitch_shifted_audio_is_a_render_in_the_cache(
 
 # @openspec playback#out-of-range
 def test_a_shift_beyond_an_octave_is_refused(client, conn, le_freak, loop_wav, cache):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     assert client.get(f"/media/{source.id}/audio?semitones=13").status_code == 422
 
 
 # @openspec playback#range
-def test_audio_answers_ranges_like_the_file_route(
-    client, conn, le_freak, loop_wav, cache
-):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+def test_audio_answers_ranges_like_the_file_route(client, conn, le_freak, loop_wav, cache):
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
-    response = client.get(
-        f"/media/{source.id}/audio?semitones=3", headers={"Range": "bytes=0-9"}
-    )
+    response = client.get(f"/media/{source.id}/audio?semitones=3", headers={"Range": "bytes=0-9"})
 
     assert response.status_code == 206
 
 
 # @openspec playback#file-gone
 def test_audio_of_a_file_that_has_gone_is_409(client, conn, le_freak, loop_wav, cache):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     loop_wav.unlink()
 
     assert client.get(f"/media/{source.id}/audio").status_code == 409
 
 
 # @openspec playback#not-decodable
-def test_a_file_ffmpeg_cannot_read_is_a_409_naming_it(
-    client, conn, le_freak, roots, cache
-):
+def test_a_file_ffmpeg_cannot_read_is_a_409_naming_it(client, conn, le_freak, roots, cache):
     junk = roots / "junk.wav"
     junk.write_bytes(b"not a sound")
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(junk), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(junk), now=NOW)
 
     response = client.get(f"/media/{source.id}/audio?speed=0.5")
 
@@ -2370,29 +2178,21 @@ def test_a_file_ffmpeg_cannot_read_is_a_409_naming_it(
 
 
 # @openspec playback#slower
-def test_a_slower_audio_is_a_longer_render_in_the_cache(
-    client, conn, le_freak, loop_wav, cache
-):
+def test_a_slower_audio_is_a_longer_render_in_the_cache(client, conn, le_freak, loop_wav, cache):
     from pydub import AudioSegment
 
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     response = client.get(f"/media/{source.id}/audio?speed=0.8")
 
     assert response.status_code == 200
     rendered = next(cache.glob("*.wav"))
-    assert AudioSegment.from_file(rendered).duration_seconds == pytest.approx(
-        5.0, abs=0.05
-    )
+    assert AudioSegment.from_file(rendered).duration_seconds == pytest.approx(5.0, abs=0.05)
 
 
 # @openspec playback#track-of-a-set
 def test_a_set_member_is_asked_for_in_mono(client, conn, le_freak, loop_wav, cache):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     response = client.get(f"/media/{source.id}/audio?mono=1")
 
@@ -2402,9 +2202,7 @@ def test_a_set_member_is_asked_for_in_mono(client, conn, le_freak, loop_wav, cac
 
 # @openspec playback#out-of-range
 def test_a_speed_off_the_slider_is_refused(client, conn, le_freak, loop_wav, cache):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     assert client.get(f"/media/{source.id}/audio?speed=0.4").status_code == 422
     assert client.get(f"/media/{source.id}/audio?speed=1.5").status_code == 422
@@ -2437,9 +2235,7 @@ def test_a_second_track_renders_the_whole_set_in_mono(
 
     drums = roots / "S" / "le freak" / "drums.wav"
     AudioSegment.silent(duration=4000).export(drums, format="wav")
-    first = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    first = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     app.state.prerender = True
 
     attach_by_form(client, le_freak.id, drums, group_id=first.group_id)
@@ -2470,9 +2266,7 @@ def test_the_slider_writes_the_speed_in_the_exercises_own_dialect(client, conn, 
     row = repo.create_exercise(
         conn, module_id=songs.id, name="percent", speed="66%", target_bpm=120
     )
-    bare = repo.create_exercise(
-        conn, module_id=songs.id, name="bare", speed="88", target_bpm=120
-    )
+    bare = repo.create_exercise(conn, module_id=songs.id, name="bare", speed="88", target_bpm=120)
 
     one = client.post(f"/exercises/{row.id}/speed", data={"ratio": "0.8"})
     two = client.post(f"/exercises/{bare.id}/speed", data={"ratio": "0.8"})
@@ -2504,14 +2298,9 @@ def test_without_a_target_there_is_no_ratio_to_write(client, conn, songs):
 
 
 def test_a_ratio_the_slider_could_not_send_is_refused(client, conn, songs):
-    row = repo.create_exercise(
-        conn, module_id=songs.id, name="x", speed="66%", target_bpm=120
-    )
+    row = repo.create_exercise(conn, module_id=songs.id, name="x", speed="66%", target_bpm=120)
 
-    assert (
-        client.post(f"/exercises/{row.id}/speed", data={"ratio": "1.5"}).status_code
-        == 400
-    )
+    assert client.post(f"/exercises/{row.id}/speed", data={"ratio": "1.5"}).status_code == 400
 
 
 def test_the_slider_on_a_missing_exercise_is_404(client):
@@ -2525,9 +2314,7 @@ def stems(conn, le_freak, loop_wav, roots):
 
     drums = roots / "S" / "le freak" / "drums.wav"
     AudioSegment.silent(duration=4000).export(drums, format="wav")
-    first = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    first = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     second = media.attach(
         conn,
         exercise_id=le_freak.id,
@@ -2564,9 +2351,7 @@ def test_the_strip_saves_through_the_tracks_own_columns(client, conn, le_freak, 
 
 
 def test_a_lone_file_has_no_shift(client, conn, le_freak, loop_wav):
-    media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     start(client, le_freak.id)
 
     assert 'class="shift"' not in client.get("/").text
@@ -2616,24 +2401,18 @@ def row_target(exercise_id: int) -> dict[str, str]:
     return hx(**{"HX-Target": f"row-media-{exercise_id}"})
 
 
-def test_an_unlabelled_file_reads_as_its_name_on_the_row(
-    client, conn, le_freak, loop_wav
-):
-    media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+def test_an_unlabelled_file_reads_as_its_name_on_the_row(client, conn, le_freak, loop_wav):
+    media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
-    row = client.get(
-        f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}"
-    ).text.split(f'id="row-media-{le_freak.id}"')[1]
+    row = client.get(f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}").text.split(
+        f'id="row-media-{le_freak.id}"'
+    )[1]
 
     assert '<span class="label" title="loop.wav">loop.wav</span>' in row
 
 
 # @openspec catalogue#media-on-the-card#added
-def test_attaching_and_removing_from_the_row_redraw_the_row_list(
-    client, conn, le_freak, loop_wav
-):
+def test_attaching_and_removing_from_the_row_redraw_the_row_list(client, conn, le_freak, loop_wav):
     added = client.post(
         f"/exercises/{le_freak.id}/media",
         data={"value": str(loop_wav), "label": "two octaves"},
@@ -2649,12 +2428,10 @@ def test_attaching_and_removing_from_the_row_redraw_the_row_list(
 
 
 # @openspec catalogue#media-on-the-card#listed
-def test_a_set_on_the_row_lists_its_members_and_takes_another_track(
-    client, conn, le_freak, stems
-):
-    row = client.get(
-        f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}"
-    ).text.split(f'id="row-media-{le_freak.id}"')[1]
+def test_a_set_on_the_row_lists_its_members_and_takes_another_track(client, conn, le_freak, stems):
+    row = client.get(f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}").text.split(
+        f'id="row-media-{le_freak.id}"'
+    )[1]
 
     assert 'class="set-name' in row
     assert row.count('class="media-item member" id=') == 2
@@ -2663,9 +2440,7 @@ def test_a_set_on_the_row_lists_its_members_and_takes_another_track(
 
 
 def test_speed_still_saves_from_its_own_form(client, conn, le_freak):
-    response = client.patch(
-        f"/exercises/{le_freak.id}", data={"speed": "70%"}, headers=hx()
-    )
+    response = client.patch(f"/exercises/{le_freak.id}", data={"speed": "70%"}, headers=hx())
 
     assert response.status_code == 200
     assert speed_of(conn, le_freak.id) == "70%"
@@ -2698,9 +2473,7 @@ def ran_past_midnight(conn):
 def test_an_end_moved_back_before_midnight_lands_on_the_evening(
     client, conn, past_midnight, ran_past_midnight
 ):
-    client.patch(
-        f"/entries/{ran_past_midnight.id}", data={"ended_at": "23:58"}, headers=hx()
-    )
+    client.patch(f"/entries/{ran_past_midnight.id}", data={"ended_at": "23:58"}, headers=hx())
 
     after = repo.get_entry(conn, ran_past_midnight.id)
     assert after is not None
@@ -2744,9 +2517,9 @@ def test_a_path_in_the_one_box_is_a_file(client, conn, le_freak, loop_wav):
 
 
 def test_an_empty_row_offers_only_an_add_button(client, le_freak):
-    row = client.get(
-        f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}"
-    ).text.split(f'id="row-media-{le_freak.id}"')[1]
+    row = client.get(f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}").text.split(
+        f'id="row-media-{le_freak.id}"'
+    )[1]
     row = row.split("</dialog>")[0]
 
     assert "media-box" not in row
@@ -2757,16 +2530,14 @@ def test_an_empty_row_offers_only_an_add_button(client, le_freak):
 def test_the_row_list_is_a_framed_list_of_labels_with_edit_and_delete(
     client, conn, le_freak, loop_wav
 ):
-    media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     click = loop_wav.with_name("click.wav")
     click.write_bytes(loop_wav.read_bytes())
     media.attach(conn, exercise_id=le_freak.id, path=str(click), now=NOW)
 
-    row = client.get(
-        f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}"
-    ).text.split(f'id="row-media-{le_freak.id}"')[1]
+    row = client.get(f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}").text.split(
+        f'id="row-media-{le_freak.id}"'
+    )[1]
     row = row.split(f'<dialog id="media-add-{le_freak.id}"')[0]
 
     assert 'class="media-box"' in row
@@ -2782,13 +2553,11 @@ def test_the_row_list_is_a_framed_list_of_labels_with_edit_and_delete(
 def test_adding_and_editing_happen_in_a_small_dialog_of_two_boxes(
     client, conn, le_freak, loop_wav, roots
 ):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
-    row = client.get(
-        f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}"
-    ).text.split(f'id="row-media-{le_freak.id}"')[1]
+    row = client.get(f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}").text.split(
+        f'id="row-media-{le_freak.id}"'
+    )[1]
     add = row.split(f'<dialog id="media-add-{le_freak.id}"')[1].split("</dialog>")[0]
     edit = row.split(f'<dialog id="media-edit-{source.id}"')[1].split("</dialog>")[0]
 
@@ -2809,9 +2578,7 @@ def test_editing_from_the_row_sets_path_and_label_and_keeps_the_mute(
 
     take2 = loop_wav.with_name("take2.wav")
     AudioSegment.silent(duration=4000).export(take2, format="wav")
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     media.describe(conn, now=NOW, source_id=source.id, muted=True)
 
     response = client.post(
@@ -2821,9 +2588,7 @@ def test_editing_from_the_row_sets_path_and_label_and_keeps_the_mute(
     )
 
     assert response.status_code == 200
-    assert response.text.startswith(
-        f'<div class="row-media" id="row-media-{le_freak.id}"'
-    )
+    assert response.text.startswith(f'<div class="row-media" id="row-media-{le_freak.id}"')
     saved = repo.get_media_source(conn, source.id)
     assert saved is not None
     assert (saved.path, saved.label, saved.muted) == (str(take2), "groove", True)
@@ -2832,9 +2597,7 @@ def test_editing_from_the_row_sets_path_and_label_and_keeps_the_mute(
 def test_an_edit_outside_the_roots_is_a_message_and_keeps_the_label(
     client, conn, le_freak, loop_wav
 ):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     response = client.post(
         f"/media/{source.id}/edit",
@@ -2893,21 +2656,15 @@ def test_with_nothing_to_undo_the_button_is_disabled_and_a_post_refused(client):
 
 
 # @openspec undo#refreshed-after-a-write
-def test_every_successful_write_tells_the_page_to_redraw_the_button(
-    client, conn, le_freak
-):
+def test_every_successful_write_tells_the_page_to_redraw_the_button(client, conn, le_freak):
     session.start_exercise(conn, exercise_id=le_freak.id, now=NOW, rng=SteadyRandom())
     entry = session.current_entry(conn, now=NOW)
     assert entry is not None
 
     htmx = {"HX-Request": "true"}
-    done = client.post(
-        f"/entries/{entry.id}/done", data={"algorithm": "normal"}, headers=htmx
-    )
+    done = client.post(f"/entries/{entry.id}/done", data={"algorithm": "normal"}, headers=htmx)
     read = client.get("/", headers=htmx)
-    refused = client.post(
-        "/entries/999/done", data={"algorithm": "normal"}, headers=htmx
-    )
+    refused = client.post("/entries/999/done", data={"algorithm": "normal"}, headers=htmx)
 
     assert done.headers.get("HX-Trigger") == "undo-changed"
     assert "HX-Trigger" not in read.headers
@@ -2968,9 +2725,7 @@ def test_the_add_box_asks_for_a_sound_file_only(client, conn, le_freak, loop_wav
 
     pages = (
         client.get("/").text,
-        client.get(
-            f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}"
-        ).text,
+        client.get(f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}").text,
     )
 
     for page in pages:
@@ -3013,19 +2768,13 @@ def row_html(html: str, entry_id: int) -> str:
 def test_a_log_line_of_an_exercise_with_a_sound_file_links_to_its_studio(
     client, conn, le_freak, loop_wav
 ):
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     today = log_line(conn, day=TODAY, exercise_id=le_freak.id, description="le freak")
-    earlier = log_line(
-        conn, day=date(2026, 6, 1), exercise_id=le_freak.id, description="le freak"
-    )
+    earlier = log_line(conn, day=date(2026, 6, 1), exercise_id=le_freak.id, description="le freak")
 
     page = client.get("/").text
     day_page = client.get("/days/2026-06-01").text
-    redrawn = client.patch(
-        f"/entries/{earlier}", data={"speed": "70%"}, headers=hx()
-    ).text
+    redrawn = client.patch(f"/entries/{earlier}", data={"speed": "70%"}, headers=hx()).text
 
     assert studio_mark(source.group_id) in row_html(page, today)
     assert studio_mark(source.group_id) in row_html(page, earlier)
@@ -3040,9 +2789,7 @@ def test_a_log_line_gets_the_mark_when_a_sound_file_is_attached_later(
     entry = log_line(conn, day=TODAY, exercise_id=le_freak.id, description="le freak")
     assert "studio-mark" not in row_html(client.get("/").text, entry)
 
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
 
     assert studio_mark(source.group_id) in row_html(client.get("/").text, entry)
 
@@ -3051,9 +2798,7 @@ def test_a_log_line_gets_the_mark_when_a_sound_file_is_attached_later(
 def test_a_log_line_with_no_exercise_or_no_sound_file_has_no_mark(
     client, conn, le_freak, espresso, loop_wav
 ):
-    media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW
-    )
+    media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     adhoc = log_line(conn, day=TODAY, exercise_id=None, description="noodling")
     plain = log_line(conn, day=TODAY, exercise_id=espresso.id, description="espresso")
 
@@ -3064,8 +2809,11 @@ def test_a_log_line_with_no_exercise_or_no_sound_file_has_no_mark(
 
 
 def test_static_files_are_checked_again_on_every_load(client):
-    """A browser may keep a file with no Cache-Control for hours, and run an old
-    script against a new page: every load asks whether the file changed."""
+    """Every load asks whether the file changed.
+
+    A browser may keep a file with no Cache-Control for hours, and run an old
+    script against a new page.
+    """
     response = client.get("/static/markers.js")
 
     assert response.headers["cache-control"] == "no-cache"

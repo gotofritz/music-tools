@@ -45,15 +45,3 @@ source = ["music_tools"]
 
 [tool.coverage.report]
 exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
-
-[tool.ruff]
-line-length = 88
-# ruff reformats python blocks inside markdown; the plans are prose and the
-# snippets in them are sketches, not code the formatter has any say over.
-extend-exclude = ["docs"]
-
-[tool.ruff.lint]
-# ruff 0.16 turned on a much wider default rule set; this is the narrower one
-# the existing code was written against, plus import sorting. Widening it is a
-# clean-up of its own.
-select = ["E", "F", "I"]

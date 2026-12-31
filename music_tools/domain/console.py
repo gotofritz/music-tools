@@ -31,16 +31,16 @@ from music_tools.domain.models import Marker
 
 #: What a domain write refuses with, turned into an error on the line.
 _REFUSALS = (
-    markers.BadMarker,
-    markers.UnknownMarker,
-    loops.BadLoop,
-    loops.UnknownLoop,
-    drills.BadDrill,
-    drills.UnknownDrill,
+    markers.BadMarkerError,
+    markers.UnknownMarkerError,
+    loops.BadLoopError,
+    loops.UnknownLoopError,
+    drills.BadDrillError,
+    drills.UnknownDrillError,
 )
 
 
-class UnknownSet(LookupError):
+class UnknownSetError(LookupError):
     """No track set with that id."""
 
 
@@ -51,7 +51,7 @@ def run(conn: sqlite3.Connection, *, group_id: int, source: str, now: datetime) 
     that cannot be done.
     """
     if repo.get_media_group(conn, group_id) is None:
-        raise UnknownSet(group_id)
+        raise UnknownSetError(group_id)
     commands = parse_commands(source)
     if not commands:
         return 0
@@ -84,9 +84,7 @@ class _Line:
         match command:
             case Nudge(target=target, by_ms=by_ms):
                 ids = self.ids(target)
-                markers.nudge(
-                    conn, group_id=group, marker_ids=ids, by_ms=by_ms, now=now
-                )
+                markers.nudge(conn, group_id=group, marker_ids=ids, by_ms=by_ms, now=now)
             case MoveTo(target=target, at_ms=at_ms):
                 marker = self.marker(target)
                 markers.move(conn, marker_id=marker.id, at_ms=at_ms, now=now)
@@ -126,9 +124,7 @@ class _Line:
         if isinstance(target, Address):
             return [self.marker(target).id]
         start, end = self.span(target)
-        inside = [
-            one.marker.id for one in self.named if start <= one.marker.at_ms < end
-        ]
+        inside = [one.marker.id for one in self.named if start <= one.marker.at_ms < end]
         if not inside:
             raise _error(f"there are no markers in {target.text}", target.where)
         return inside
@@ -159,9 +155,7 @@ class _Line:
 
     def loop_ends(self, span: Range) -> tuple[int | None, int | None]:
         if span.end is None:
-            raise _error(
-                f"a loop needs two ends, as in [x:y], not {span.text}", span.where
-            )
+            raise _error(f"a loop needs two ends, as in [x:y], not {span.text}", span.where)
         start = self.end_or_marker(span.start, at_end=False)
         end = self.end_or_marker(span.end, at_end=True)
         return (
@@ -183,18 +177,14 @@ class _Line:
         word = address.name.upper()
         if word in ("START", "END"):
             what = "start" if word == "START" else "end"
-            raise _error(
-                f"{word} is the {what} of the tune, not a marker", address.where
-            )
+            raise _error(f"{word} is the {what} of the tune, not a marker", address.where)
         wanted = address.name.casefold()
         for one in self.named:
             if wanted in (alias.casefold() for alias in one.aliases):
                 return one
         bar, dot, beat = address.name.rpartition(".")
         if dot and beat[:1].upper() == "B" and beat[1:].isdigit():
-            return self.beat_of(
-                Address(bar, bar, address.where), int(beat[1:]), address
-            )
+            return self.beat_of(Address(bar, bar, address.where), int(beat[1:]), address)
         raise _error(f"there is no marker called {address.name}", address.where)
 
     def beat_of(self, bar: Address, number: int, address: Address) -> Named:

@@ -116,9 +116,7 @@ class _Commands(_Parser):
             name = self.quoted("the drill's name")
             self.expect("PUNCT", "=")
             return WriteDrill(name, self.script_text(), where)
-        target: Target = (
-            self.range() if self.looking_at("PUNCT", "[") else self.address()
-        )
+        target: Target = self.range() if self.looking_at("PUNCT", "[") else self.address()
         if self.looking_at("PUNCT", "+=") or self.looking_at("PUNCT", "-="):
             sign = 1 if self.take().text == "+=" else -1
             return Nudge(target, sign * self.time(), where)

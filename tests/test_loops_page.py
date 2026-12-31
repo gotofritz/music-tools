@@ -17,9 +17,7 @@ def section(page: str, start: str, end: str) -> str:
 @pytest.fixture
 def bars(conn, stems):
     """Bars M1 to M6, half a second apart from 0.5 s: their ids, M1 first."""
-    markers.add_many(
-        conn, group_id=stems, taps=[("bar", 500 * at) for at in range(1, 7)], now=NOW
-    )
+    markers.add_many(conn, group_id=stems, taps=[("bar", 500 * at) for at in range(1, 7)], now=NOW)
     return [named.marker.id for named in markers.for_group(conn, group_id=stems)]
 
 
@@ -149,14 +147,10 @@ def test_loops_are_made_from_the_selected_markers(client, conn, stems, bars):
     page = client.get(f"/studio/{stems}").text
     tools = section(page, 'class="markers-toolbar"', "</form>")
     assert 'class="create-loops"' in tools
-    assert 'class="create-loops"' not in section(
-        page, 'id="markers-list"', "</fieldset>"
-    )
+    assert 'class="create-loops"' not in section(page, 'id="markers-list"', "</fieldset>")
     assert f'data-loops-url="/studio/{stems}/loops/run"' in tools
 
-    answer = client.post(
-        f"/studio/{stems}/loops/run", data={"id": bars[:3]}, headers=HTMX
-    )
+    answer = client.post(f"/studio/{stems}/loops/run", data={"id": bars[:3]}, headers=HTMX)
 
     assert answer.status_code == 200
     assert answer.text.lstrip().startswith('<div id="loops-list"')

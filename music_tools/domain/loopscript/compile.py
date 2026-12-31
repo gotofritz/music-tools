@@ -16,6 +16,7 @@ import math
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 
 from music_tools.domain.loopscript.errors import ScriptError
 from music_tools.domain.loopscript.parse import (
@@ -200,16 +201,12 @@ class _Compiler:
         for statement in body:
             if isinstance(statement, Let):
                 self.lets[statement.name.lower()] = statement.range
-            elif isinstance(statement, Repeat) and isinstance(
-                statement.count, Variable
-            ):
+            elif isinstance(statement, Repeat) and isinstance(statement.count, Variable):
                 clips.extend(self.counting(statement, statement.count, env))
             elif isinstance(statement, Repeat):
                 assert isinstance(statement.count, Count)
                 once = self.statements(statement.body, env)
-                times = self.times(
-                    statement.count, once, what="this block", where=statement.where
-                )
+                times = self.times(statement.count, once, what="this block")
                 clips.extend(once * times)
             else:
                 clips.extend(self.passage(statement, env))
@@ -237,13 +234,10 @@ class _Compiler:
             return int(text)
         try:
             return _evaluate(text[1:-1], env)
-        except _Unknown as unknown:
+        except _UnknownError as unknown:
             message = f"no loop variable called {unknown} in {text}"
-        except _Unreadable:
-            message = (
-                f"cannot read {text}: use whole numbers, loop variables,"
-                " + - * and brackets"
-            )
+        except _UnreadableError:
+            message = f"cannot read {text}: use whole numbers, loop variables, + - * and brackets"
         raise ScriptError(message, line=where.line, column=where.column)
 
     def passage(self, passage: Passage, env: Env) -> list[Clip]:
@@ -257,12 +251,10 @@ class _Compiler:
             once = [Clip(found.start, found.end, levels)]
         if passage.count is None:
             return once
-        times = self.times(
-            passage.count, once, what=passage.target.text, where=passage.count.where
-        )
+        times = self.times(passage.count, once, what=passage.target.text)
         return once * times
 
-    def times(self, count: Count, once: list[Clip], *, what: str, where: Where) -> int:
+    def times(self, count: Count, once: list[Clip], *, what: str) -> int:
         """How many passes a count asks for: as given, or enough to fill a time."""
         if count.times is not None:
             return count.times
@@ -294,13 +286,11 @@ class _Compiler:
         for lane in passage.lanes:
             tracks = self.lane_tracks(lane)
             for segment in lane.segments:
-                for start, end in self.lane_spans(
-                    lane, segment.range, span, passage, env
-                ):
+                for start, end in self.lane_spans(lane, segment.range, span, passage, env):
                     stretches.append((start, end, tracks, segment.value))
         edges = sorted({span.start, span.end, *(t for s in stretches for t in s[:2])})
         clips: list[Clip] = []
-        for start, end in zip(edges, edges[1:], strict=False):
+        for start, end in pairwise(edges):
             if end - start <= _EPSILON:
                 continue
             levels = list(base)
@@ -324,10 +314,7 @@ class _Compiler:
             resolved = self.range(found, env, warn=False)
             if resolved is None:
                 return []
-            if (
-                resolved.start < span.start - _EPSILON
-                or resolved.end > span.end + _EPSILON
-            ):
+            if resolved.start < span.start - _EPSILON or resolved.end > span.end + _EPSILON:
                 raise ScriptError(
                     f"{found.text} is outside this passage, {passage.target.text}",
                     line=found.where.line,
@@ -356,9 +343,7 @@ class _Compiler:
         """The 3 of `B3`, in a lane that runs in each bar."""
         match = _RELATIVE_BEAT.match(self.substitute(address, env))
         if not match:
-            raise self.missing(
-                address, "in each bar, a range is written in beats, like [B1:B2]"
-            )
+            raise self.missing(address, "in each bar, a range is written in beats, like [B1:B2]")
         return int(match.group(1))
 
     def beat_in(self, address: Address, number: int, index: int) -> _Span:
@@ -380,11 +365,11 @@ class _Compiler:
         def value(match: re.Match[str]) -> str:
             try:
                 return str(_evaluate(match.group(1), env))
-            except _Unknown as unknown:
+            except _UnknownError as unknown:
                 raise self.missing(
                     address, f"no loop variable called {unknown} in {address.name}"
                 ) from None
-            except _Unreadable:
+            except _UnreadableError:
                 raise self.missing(
                     address,
                     f"cannot read {address.name}: use whole numbers, loop"
@@ -404,8 +389,7 @@ class _Compiler:
             named = self.lets.get(target.name.lower())
             if named is None:
                 raise ScriptError(
-                    f"{target.name} is not a range; name one with"
-                    f" let {target.name} = [...]",
+                    f"{target.name} is not a range; name one with let {target.name} = [...]",
                     line=target.where.line,
                     column=target.where.column,
                 )
@@ -422,8 +406,10 @@ class _Compiler:
         start = first.start if isinstance(first, _Span) else first.at
         if isinstance(last, _Point):
             end = last.at
+        elif target.to_start:
+            end = last.start
         else:
-            end = last.start if target.to_start else last.end
+            end = last.end
         end = min(end, self.score.duration)
         if end - start <= _EPSILON:
             if not warn:
@@ -452,12 +438,8 @@ class _Compiler:
         if (place := self.score.place(key)) is not None:
             return _Point(place.start) if place.point else _Span(place.start, place.end)
         if match := _OLD_BAR.match(key):
-            better = f"M{match.group(1)}" + (
-                f".B{match.group(2)}" if match.group(2) else ""
-            )
-            raise self.missing(
-                address, f"{name} is not a name any more: write {better}"
-            )
+            better = f"M{match.group(1)}" + (f".B{match.group(2)}" if match.group(2) else "")
+            raise self.missing(address, f"{name} is not a name any more: write {better}")
         if (
             (match := _BAR_BEAT.match(key))
             and (opens := self.score.place(match.group(1))) is not None
@@ -487,9 +469,7 @@ class _Compiler:
         raise self.missing(address, f"no bar, beat or name called {name}")
 
     def missing(self, address: Address, message: str) -> ScriptError:
-        return ScriptError(
-            message, line=address.where.line, column=address.where.column
-        )
+        return ScriptError(message, line=address.where.line, column=address.where.column)
 
     # The header
 
@@ -527,14 +507,9 @@ class _Compiler:
         if setting is None:
             return 0
         token = setting.token
-        if (
-            token.unit
-            or token.value != int(token.value)
-            or abs(token.value) > MAX_PITCH
-        ):
+        if token.unit or token.value != int(token.value) or abs(token.value) > MAX_PITCH:
             raise ScriptError(
-                f"a pitch runs from -{MAX_PITCH} to +{MAX_PITCH} semitones,"
-                f" not {token.text}",
+                f"a pitch runs from -{MAX_PITCH} to +{MAX_PITCH} semitones, not {token.text}",
                 line=setting.where.line,
                 column=setting.where.column,
             )
@@ -544,11 +519,11 @@ class _Compiler:
 # Arithmetic in braces: whole numbers, loop variables, + - * and brackets.
 
 
-class _Unknown(Exception):
+class _UnknownError(Exception):
     """A name in braces that no loop around it binds."""
 
 
-class _Unreadable(Exception):
+class _UnreadableError(Exception):
     """Braces holding something other than the arithmetic allowed."""
 
 
@@ -560,7 +535,7 @@ def _evaluate(text: str, env: Env) -> int:
             break
         match = _EXPRESSION.match(text, at)
         if match is None:
-            raise _Unreadable(text)
+            raise _UnreadableError(text)
         tokens.append(match.group(1))
         at = match.end()
     position = 0
@@ -571,7 +546,7 @@ def _evaluate(text: str, env: Env) -> int:
     def take() -> str:
         nonlocal position
         if position >= len(tokens):
-            raise _Unreadable(text)
+            raise _UnreadableError(text)
         position += 1
         return tokens[position - 1]
 
@@ -595,17 +570,17 @@ def _evaluate(text: str, env: Env) -> int:
         if token == "(":
             inside = sum_()
             if take() != ")":
-                raise _Unreadable(text)
+                raise _UnreadableError(text)
             return inside
         if token.isdigit():
             return int(token)
         if token[0].isalpha() or token[0] == "_":
             if token not in env:
-                raise _Unknown(token)
+                raise _UnknownError(token)
             return env[token]
-        raise _Unreadable(text)
+        raise _UnreadableError(text)
 
     result = sum_()
     if position != len(tokens):
-        raise _Unreadable(text)
+        raise _UnreadableError(text)
     return result

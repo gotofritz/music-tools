@@ -31,7 +31,7 @@ def test_a_drill_belongs_to_a_group_and_starts_empty(conn, stems, drill):
 
 # @openspec drills#no-name
 def test_a_drill_needs_a_name(conn, stems):
-    with pytest.raises(drills.BadDrill, match="name"):
+    with pytest.raises(drills.BadDrillError, match="name"):
         drills.create(conn, group_id=stems, name="  ", now=NOW)
 
 
@@ -45,7 +45,7 @@ def test_a_drill_is_made_with_a_name_alone(conn, stems, bar_markers):
 
 
 def test_an_unknown_group_has_no_drills(conn):
-    with pytest.raises(drills.UnknownDrill):
+    with pytest.raises(drills.UnknownDrillError):
         drills.create(conn, group_id=404, name="v", now=NOW)
 
 
@@ -85,9 +85,7 @@ def test_a_check_reports_the_scripts_error(conn, drill):
 
 # @openspec drills#pass-with-levels-in-it
 def test_a_pass_split_by_a_lane_is_still_one_pass(conn, drill):
-    result = drills.check(
-        conn, drill_id=drill.id, source="[M1:M2]\n    bass each bar: [B3:B4]=0"
-    )
+    result = drills.check(conn, drill_id=drill.id, source="[M1:M2]\n    bass each bar: [B3:B4]=0")
 
     assert [p.opens for p in result.passes] == [True, False, False, False]
 
@@ -223,12 +221,10 @@ def test_delete_many_of_one_names_the_drill(conn, stems, drill):
     assert undo.undo(conn, now=NOW) == "delete drill verse"
 
 
-def test_delete_many_refuses_nothing_and_drills_of_another_set(
-    conn, stems, drill, le_freak, roots
-):
-    with pytest.raises(drills.BadDrill):
+def test_delete_many_refuses_nothing_and_drills_of_another_set(conn, stems, drill, le_freak, roots):
+    with pytest.raises(drills.BadDrillError):
         drills.delete_many(conn, group_id=stems, drill_ids=[], now=NOW)
-    with pytest.raises(drills.UnknownDrill):
+    with pytest.raises(drills.UnknownDrillError):
         drills.delete_many(conn, group_id=stems + 1000, drill_ids=[drill.id], now=NOW)
 
     assert drills.for_group(conn, group_id=stems) == [drill]
@@ -350,9 +346,7 @@ def test_a_name_a_file_system_refuses_is_made_safe(name, file):
 
 
 # @openspec drills#no-second-render
-def test_a_download_after_a_render_comes_from_the_cache(
-    client, conn, drill, monkeypatch
-):
+def test_a_download_after_a_render_comes_from_the_cache(client, conn, drill, monkeypatch):
     drills.save(conn, drill_id=drill.id, source="speed 100%\n[M1]", now=LATER)
     first = client.get(f"/drills/{drill.id}/audio")
 
@@ -393,9 +387,7 @@ def test_audio_with_the_bars_gone_is_a_409(client, conn, stems, drill):
 
 
 # @openspec studio#drills-deleted-together
-def test_selected_drills_are_deleted_together_back_to_the_studio(
-    client, conn, stems, drill
-):
+def test_selected_drills_are_deleted_together_back_to_the_studio(client, conn, stems, drill):
     chorus = drills.create(conn, group_id=stems, name="chorus", now=NOW)
 
     response = client.post(
@@ -503,9 +495,7 @@ def test_the_note_shows_over_the_script_and_in_the_pulldown(client, conn, stems,
     page = client.get(f"/studio/{stems}?drill={drill.id}").text
 
     note = page[
-        page.index('class="drill-note"') : page.index(
-            "</form>", page.index('class="drill-note"')
-        )
+        page.index('class="drill-note"') : page.index("</form>", page.index('class="drill-note"'))
     ]
     assert "a new bar before M3" in note
     assert f'hx-post="/drills/{drill.id}/note/dismiss"' in note
@@ -517,9 +507,7 @@ def test_the_note_shows_over_the_script_and_in_the_pulldown(client, conn, stems,
 def test_dismissing_the_note_answers_with_the_pulldown(client, conn, stems, drill):
     markers.add(conn, group_id=stems, kind="bar", at_ms=1600, now=LATER)
 
-    answer = client.post(
-        f"/drills/{drill.id}/note/dismiss", headers={"HX-Request": "true"}
-    )
+    answer = client.post(f"/drills/{drill.id}/note/dismiss", headers={"HX-Request": "true"})
 
     assert answer.status_code == 200
     assert 'id="drill-list"' in answer.text and 'hx-swap-oob="true"' in answer.text
@@ -527,9 +515,7 @@ def test_dismissing_the_note_answers_with_the_pulldown(client, conn, stems, dril
     assert note_of(conn, drill.id) is None
 
 
-def test_dismissing_without_javascript_goes_back_to_the_studio(
-    client, conn, stems, drill
-):
+def test_dismissing_without_javascript_goes_back_to_the_studio(client, conn, stems, drill):
     answer = client.post(f"/drills/{drill.id}/note/dismiss", follow_redirects=False)
 
     assert answer.status_code == 303
@@ -542,9 +528,7 @@ def test_dismissing_without_javascript_goes_back_to_the_studio(
     ("source", "column"),
     [("M3 += 1s", 4), ("[M1:M2]\nM3 -= 20ms", 4), ("del M3", 1), ('name M3 "x"', 1)],
 )
-def test_a_command_in_a_drill_script_is_an_error_that_changes_nothing(
-    conn, drill, source, column
-):
+def test_a_command_in_a_drill_script_is_an_error_that_changes_nothing(conn, drill, source, column):
     before = markers.for_group(conn, group_id=drill.group_id)
 
     checked = drills.check(conn, drill_id=drill.id, source=source)

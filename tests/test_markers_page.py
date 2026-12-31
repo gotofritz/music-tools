@@ -161,9 +161,7 @@ def test_a_batch_of_taps_is_one_undo_step(client, conn, stems):
 def test_a_tap_on_a_bar_leaves_it(client, conn, stems):
     add(conn, stems, "bar", 1000)
 
-    client.post(
-        f"/studio/{stems}/markers", data={"kind": "beat", "at_ms": "1020"}, headers=HTMX
-    )
+    client.post(f"/studio/{stems}/markers", data={"kind": "beat", "at_ms": "1020"}, headers=HTMX)
 
     assert listed(conn, stems) == [("M1", "bar", 1000)]
 
@@ -202,9 +200,7 @@ def phrase(conn, stems):
 
 # @openspec studio#renamed-in-place
 def test_a_name_box_renames_the_marker(client, conn, stems, phrase):
-    response = client.patch(
-        f"/markers/{phrase.id}", data={"name": "chorus"}, headers=HTMX
-    )
+    response = client.patch(f"/markers/{phrase.id}", data={"name": "chorus"}, headers=HTMX)
 
     assert response.status_code == 200
     assert listed(conn, stems)[-1][0] == "chorus"
@@ -212,9 +208,7 @@ def test_a_name_box_renames_the_marker(client, conn, stems, phrase):
     assert "<html" not in response.text
 
 
-def test_a_name_box_given_its_own_counted_name_clears_the_custom_one(
-    client, conn, stems, phrase
-):
+def test_a_name_box_given_its_own_counted_name_clears_the_custom_one(client, conn, stems, phrase):
     markers.rename(conn, marker_id=phrase.id, name="chorus", now=NOW)
 
     client.patch(f"/markers/{phrase.id}", data={"name": "m2"}, headers=HTMX)
@@ -231,9 +225,7 @@ def test_a_time_box_moves_the_marker(client, conn, stems, phrase, time):
 
 
 # @openspec studio#dragged
-def test_a_drag_moves_the_marker_and_onto_another_is_refused(
-    client, conn, stems, phrase
-):
+def test_a_drag_moves_the_marker_and_onto_another_is_refused(client, conn, stems, phrase):
     moved = client.patch(f"/markers/{phrase.id}", data={"at_ms": "3200"}, headers=HTMX)
     refused = client.patch(f"/markers/{phrase.id}", data={"at_ms": "20"}, headers=HTMX)
 
@@ -285,9 +277,7 @@ def test_selected_markers_are_nudged_together(client, conn, stems, phrase):
 def test_selected_markers_are_deleted_together(client, conn, stems, phrase):
     three = [named.marker.id for named in markers.for_group(conn, group_id=stems)[1:4]]
 
-    response = client.post(
-        f"/studio/{stems}/markers/delete", data={"id": three}, headers=HTMX
-    )
+    response = client.post(f"/studio/{stems}/markers/delete", data={"id": three}, headers=HTMX)
 
     assert response.status_code == 200
     assert [name for name, _, _ in listed(conn, stems)] == ["M1", "P1"]
@@ -310,9 +300,7 @@ def test_a_nudge_onto_another_marker_is_refused(client, conn, stems, phrase):
 
 
 def test_another_sets_markers_are_refused(client, conn, stems, phrase):
-    response = client.post(
-        f"/studio/{stems}/markers/delete", data={"id": ["999"]}, headers=HTMX
-    )
+    response = client.post(f"/studio/{stems}/markers/delete", data={"id": ["999"]}, headers=HTMX)
 
     assert response.status_code == 400
     assert len(listed(conn, stems)) == 5
@@ -404,9 +392,7 @@ def test_phrases_are_laid_only_when_asked_for(client, conn, stems):
 
     client.post(f"/studio/{stems}/markers/grid", data=grid, headers=HTMX)
     without = [kind for _, kind, _ in listed(conn, stems)].count("phrase")
-    client.post(
-        f"/studio/{stems}/markers/grid", data=grid | {"phrases": "true"}, headers=HTMX
-    )
+    client.post(f"/studio/{stems}/markers/grid", data=grid | {"phrases": "true"}, headers=HTMX)
 
     assert without == 0
     assert [kind for _, kind, _ in listed(conn, stems)].count("phrase") == 2
@@ -422,11 +408,7 @@ def test_the_list_starts_with_start_and_ends_with_end(client, conn, stems):
     rows = re.findall(r'<tr class="([^"]*)"[^>]*data-at-ms="(\d+)"', listing)
     assert rows[0] == ("marker-end", "0") and rows[-1] == ("marker-end", "4000")
     assert "START" in listing and "END" in listing
-    assert (
-        listing.index("START")
-        < listing.index('data-kind="bar"')
-        < listing.index(">END<")
-    )
+    assert listing.index("START") < listing.index('data-kind="bar"') < listing.index(">END<")
 
     answer = client.post(
         f"/studio/{stems}/markers", data={"kind": "beat", "at_ms": "900"}, headers=HTMX
@@ -449,9 +431,7 @@ def test_beats_and_off_beats_are_laid_only_when_asked_for(client, conn, stems):
 
 
 # @openspec studio#row-tools
-def test_each_row_starts_with_a_play_icon_and_shows_its_kind_in_a_pulldown(
-    client, conn, stems
-):
+def test_each_row_starts_with_a_play_icon_and_shows_its_kind_in_a_pulldown(client, conn, stems):
     bar = add(conn, stems, "bar", 1000)
 
     page = client.get(f"/studio/{stems}").text

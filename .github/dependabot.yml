@@ -1,0 +1,14 @@
+version: 2
+updates:
+  # frip:begin tooling/dependabot
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      uv-minor-patch:
+        update-types: [minor, patch]
+  # frip:end tooling/dependabot

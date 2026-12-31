@@ -72,6 +72,7 @@ class Revalidated(StaticFiles):
     """
 
     def file_response(self, *args, **kwargs) -> Response:
+        """The file, with a header that makes the browser ask again."""
         response = super().file_response(*args, **kwargs)
         response.headers["Cache-Control"] = "no-cache"
         return response

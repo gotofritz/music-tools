@@ -37,18 +37,12 @@ def names(markers: Iterable[Marker]) -> list[Named]:
     counters = dict.fromkeys(KINDS, 0)
     named = []
     for marker in sorted(markers, key=lambda one: (one.at_ms, one.id)):
-        below = (
-            NESTED[NESTED.index(marker.kind) :]
-            if marker.kind in NESTED
-            else ("offbeat",)
-        )
+        below = NESTED[NESTED.index(marker.kind) :] if marker.kind in NESTED else ("offbeat",)
         for kind in below:
             counters[kind] += 1
         counted = tuple(f"{LETTERS[kind]}{counters[kind]}" for kind in below)
         custom = (marker.name,) if marker.name else ()
-        named.append(
-            Named(marker, name=(custom + counted)[0], aliases=custom + counted)
-        )
+        named.append(Named(marker, name=(custom + counted)[0], aliases=custom + counted))
     return named
 
 
@@ -64,11 +58,7 @@ def changes(before: list[Named], after: list[Named]) -> list[str]:
     """
     old = {one.marker.id: one for one in before}
     new = {one.marker.id: one for one in after}
-    moved = {
-        id_
-        for id_, one in new.items()
-        if id_ in old and old[id_].aliases != one.aliases
-    }
+    moved = {id_ for id_, one in new.items() if id_ in old and old[id_].aliases != one.aliases}
     lines = [f"{one.name} was deleted" for one in before if one.marker.id not in new]
     for i, one in enumerate(after):
         id_ = one.marker.id
@@ -87,14 +77,10 @@ def changes(before: list[Named], after: list[Named]) -> list[str]:
             lines.append(f"{was.name} is now a {kind}")
     if lines:
         return list(dict.fromkeys(lines))
-    return [
-        f"{old[id_].name} is now {new[id_].name}" for id_ in _in_order(before, moved)
-    ]
+    return [f"{old[id_].name} is now {new[id_].name}" for id_ in _in_order(before, moved)]
 
 
-def _added(
-    one: Named, later: list[Named], *, moved: set[int], old: dict[int, Named]
-) -> list[str]:
+def _added(one: Named, later: list[Named], *, moved: set[int], old: dict[int, Named]) -> list[str]:
     """`a new bar before M7`, naming the first marker it renumbered, if any."""
     renumbered = [other for other in later if other.marker.id in moved]
     if not renumbered:
@@ -126,8 +112,6 @@ def parse_time(text: str) -> int:
     """`1:05.5`, `1:05.500` or `65.5` as milliseconds. Raises ValueError otherwise."""
     found = TIME.match(text.strip())
     if found is None:
-        raise ValueError(
-            f"{text.strip() or 'nothing'} is not a time: write 1:05.5 or 65.5"
-        )
+        raise ValueError(f"{text.strip() or 'nothing'} is not a time: write 1:05.5 or 65.5")
     minutes, seconds = found.groups()
     return round((int(minutes or 0) * 60 + float(seconds)) * 1000)
