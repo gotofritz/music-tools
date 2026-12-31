@@ -6,13 +6,12 @@ once, which is the whole reason there is HTMX in this app rather than a page
 reload per exercise.
 """
 
-import random
 import sqlite3
 from datetime import date, datetime, time, timedelta
 from typing import Any
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from music_tools.db import repository as repo
@@ -21,10 +20,10 @@ from music_tools.domain.scheduling import END_OF_DAY_HOUR, Algorithm
 from music_tools.domain.session import practice_day_for
 from music_tools.web import views
 from music_tools.web.deps import (
+    Conn,
+    Now,
+    Rng,
     fragment_or_redirect,
-    get_conn,
-    get_now,
-    get_rng,
     is_htmx,
     render,
 )
@@ -37,10 +36,11 @@ AMENDABLE = ("started_at", "ended_at", "description", "speed", "log_group", "not
 
 @router.get("/", response_class=HTMLResponse)
 def today(
+    *,
     q: str = "",
     module: str = "",
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> HTMLResponse:
     """Today: the finder, the running card, the log, and the days before."""
     context = views.today_context(conn, now=now, q=q, module_id=_module_id(module))
@@ -49,11 +49,12 @@ def today(
 
 @router.get("/picker", response_class=HTMLResponse)
 def finder(
+    *,
     request: Request,
     q: str = "",
     module: str = "",
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """The finder's list for what is typed and chosen; today's page without HTMX."""
     if not is_htmx(request):
@@ -61,17 +62,15 @@ def finder(
     context = views.finder_context(conn, now=now, q=q, module_id=_module_id(module))
     running = views.running_entry(conn, now=now)
     today = practice_day_for(now)
-    return HTMLResponse(
-        render("_finder_list.html", **context, running=running, today=today)
-    )
+    return HTMLResponse(render("_finder_list.html", **context, running=running, today=today))
 
 
 @router.get("/days", response_class=HTMLResponse)
 def earlier_days(
     request: Request,
     before: date,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> HTMLResponse:
     """The next page of finished days, older than `before`.
 
@@ -91,8 +90,8 @@ def earlier_days(
 def one_day(
     request: Request,
     day: date,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> HTMLResponse:
     """One day, as a page of its own. Its lines are editable where they are."""
     return _day_view(request, conn, day=day, now=now)
@@ -101,8 +100,8 @@ def one_day(
 @router.post("/day/end")
 def end_the_day(
     request: Request,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """Done for the day: its log goes into Earlier and today starts blank.
 
@@ -112,7 +111,7 @@ def end_the_day(
     """
     try:
         session.end_day(conn, now=now)
-    except session.EntryRunning:
+    except session.EntryRunningError:
         raise HTTPException(
             status_code=409, detail="finish or discard what is running first"
         ) from None
@@ -123,9 +122,9 @@ def end_the_day(
 def start(
     request: Request,
     exercise_id: int,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
-    rng: random.Random = Depends(get_rng),
+    conn: Conn,
+    now: Now,
+    rng: Rng,
 ) -> Response:
     """Playing this now: the log gets a line for it, with its material on it.
 
@@ -138,10 +137,8 @@ def start(
     was_ended = views.day_ended(conn, now=now)
     try:
         session.start_exercise(conn, exercise_id=exercise_id, now=now, rng=rng)
-    except session.UnknownExercise:
-        raise HTTPException(
-            status_code=404, detail="no exercise with that id"
-        ) from None
+    except session.UnknownExerciseError:
+        raise HTTPException(status_code=404, detail="no exercise with that id") from None
     return fragment_or_redirect(
         request,
         _redraw(conn, now=now, history=was_ended),  # a start clears the finder
@@ -152,9 +149,9 @@ def start(
 async def done(
     request: Request,
     entry_id: int,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
-    rng: random.Random = Depends(get_rng),
+    conn: Conn,
+    now: Now,
+    rng: Rng,
 ) -> Response:
     """Done with it: the line closes and the exercise's due date moves.
 
@@ -164,39 +161,33 @@ async def done(
     form = await _form(request)
     algorithm = _algorithm(request, form)
     try:
-        session.finish_entry(
-            conn, entry_id=entry_id, algorithm=algorithm, now=now, rng=rng
-        )
-    except session.UnknownEntry:
+        session.finish_entry(conn, entry_id=entry_id, algorithm=algorithm, now=now, rng=rng)
+    except session.UnknownEntryError:
         raise HTTPException(status_code=404, detail="no entry with that id") from None
-    except session.EntryClosed:
-        raise HTTPException(
-            status_code=409, detail="that entry is already finished"
-        ) from None
+    except session.EntryClosedError:
+        raise HTTPException(status_code=409, detail="that entry is already finished") from None
     return fragment_or_redirect(request, _redraw(conn, now=now, **_finder(form)))
 
 
 @router.get("/exercises/{exercise_id}/done", response_class=HTMLResponse)
 def done_page(
     exercise_id: int,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> HTMLResponse:
     """How a forgotten start ends, as a page: the done dialog without JavaScript."""
     exercise = repo.get_exercise(conn, exercise_id)
     if exercise is None:
         raise HTTPException(status_code=404, detail="no exercise with that id")
-    return HTMLResponse(
-        render("done.html", done_with=exercise, **views.chrome(conn, now=now))
-    )
+    return HTMLResponse(render("done.html", done_with=exercise, **views.chrome(conn, now=now)))
 
 
 @router.post("/exercises/done")
 async def done_forgotten(
     request: Request,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
-    rng: random.Random = Depends(get_rng),
+    conn: Conn,
+    now: Now,
+    rng: Rng,
 ) -> Response:
     """It was being played all along: the line START would have opened, closed now.
 
@@ -209,17 +200,11 @@ async def done_forgotten(
     try:
         exercise_id = int(form.get("exercise_id", ""))
     except ValueError:
-        raise HTTPException(
-            status_code=400, detail="done with which exercise?"
-        ) from None
+        raise HTTPException(status_code=400, detail="done with which exercise?") from None
     try:
-        session.stop_exercise(
-            conn, exercise_id=exercise_id, algorithm=algorithm, now=now, rng=rng
-        )
-    except session.UnknownExercise:
-        raise HTTPException(
-            status_code=404, detail="no exercise with that id"
-        ) from None
+        session.stop_exercise(conn, exercise_id=exercise_id, algorithm=algorithm, now=now, rng=rng)
+    except session.UnknownExerciseError:
+        raise HTTPException(status_code=404, detail="no exercise with that id") from None
     return fragment_or_redirect(request, _redraw(conn, now=now, **_finder(form)))
 
 
@@ -227,8 +212,8 @@ async def done_forgotten(
 def switch_page(
     entry_id: int,
     exercise_id: int,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> HTMLResponse:
     """How the running line ends, as a page: the switch dialog without JavaScript."""
     entry = repo.get_entry(conn, entry_id)
@@ -249,9 +234,9 @@ def switch_page(
 async def switch(
     request: Request,
     entry_id: int,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
-    rng: random.Random = Depends(get_rng),
+    conn: Conn,
+    now: Now,
+    rng: Rng,
 ) -> Response:
     """On to another exercise: the running line ends the way chosen, or goes.
 
@@ -273,16 +258,12 @@ async def switch(
             now=now,
             rng=rng,
         )
-    except session.UnknownEntry:
+    except session.UnknownEntryError:
         raise HTTPException(status_code=404, detail="no entry with that id") from None
-    except session.UnknownExercise:
-        raise HTTPException(
-            status_code=404, detail="no exercise with that id"
-        ) from None
-    except session.EntryClosed:
-        raise HTTPException(
-            status_code=409, detail="that entry is already finished"
-        ) from None
+    except session.UnknownExerciseError:
+        raise HTTPException(status_code=404, detail="no exercise with that id") from None
+    except session.EntryClosedError:
+        raise HTTPException(status_code=409, detail="that entry is already finished") from None
     return fragment_or_redirect(request, _redraw(conn, now=now))  # cleared, as a start
 
 
@@ -290,8 +271,8 @@ async def switch(
 async def discard(
     request: Request,
     entry_id: int,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """A false start: the line goes, and no time is logged against it."""
     entry = repo.get_entry(conn, entry_id)
@@ -299,21 +280,17 @@ async def discard(
         raise HTTPException(status_code=404, detail="no entry with that id")
     try:
         session.discard_entry(conn, entry_id=entry_id, now=now)
-    except session.EntryClosed:
-        raise HTTPException(
-            status_code=409, detail="that entry is already finished"
-        ) from None
-    return fragment_or_redirect(
-        request, _redraw(conn, now=now, **_finder(await _form(request)))
-    )
+    except session.EntryClosedError:
+        raise HTTPException(status_code=409, detail="that entry is already finished") from None
+    return fragment_or_redirect(request, _redraw(conn, now=now, **_finder(await _form(request))))
 
 
 @router.api_route("/entries/{entry_id}", methods=["PATCH", "POST"])
 async def amend_entry(
     request: Request,
     entry_id: int,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """Correct a line of the log, and redraw the day it belongs to.
 
@@ -343,10 +320,8 @@ async def amend_entry(
             log_group=posted.get("log_group"),
             notes=posted.get("notes"),
         )
-    except session.EntryRunning:
-        raise HTTPException(
-            status_code=409, detail="that entry is the running clock"
-        ) from None
+    except session.EntryRunningError:
+        raise HTTPException(status_code=409, detail="that entry is the running clock") from None
     except ValueError as unreadable:
         raise HTTPException(status_code=400, detail=str(unreadable)) from None
 
@@ -359,8 +334,8 @@ async def amend_entry(
 def remove_entry(
     request: Request,
     entry_id: int,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """Take a line out of the log, and redraw the day without it.
 
@@ -372,10 +347,8 @@ def remove_entry(
         raise HTTPException(status_code=404, detail="no entry with that id")
     try:
         session.delete_entry(conn, entry_id=entry_id, now=now)
-    except session.EntryRunning:
-        raise HTTPException(
-            status_code=409, detail="that entry is the running clock"
-        ) from None
+    except session.EntryRunningError:
+        raise HTTPException(status_code=409, detail="that entry is the running clock") from None
     return fragment_or_redirect(
         request, _amended_day(conn, day=practice_day_for(entry.started_at), now=now)
     )
@@ -389,8 +362,9 @@ def _redraw(
     q: str = "",
     module_id: int | None = None,
 ) -> str:
-    """The log, and whatever else the write changed, out of band — the same id
-    twice in one response is a fight over the swap.
+    """The log, and whatever else the write changed, out of band.
+
+    The same id twice in one response is a fight over the swap.
 
     `q` and `module_id` are the finder as it was when a stop or a discard was
     pressed (those forms include it), so the list stays put; a start or a
@@ -401,9 +375,7 @@ def _redraw(
     Not every time: redrawing it would close the days the player has opened.
     """
     context = views.today_context(conn, now=now, q=q, module_id=module_id)
-    html = render("_day_log.html", **context) + render(
-        "_day_totals.html", oob=True, **context
-    )
+    html = render("_day_log.html", **context) + render("_day_totals.html", oob=True, **context)
     if history:
         html += render("_history.html", oob=True, **context)
     return html
@@ -457,9 +429,7 @@ def _at(written: str | None, anchor: datetime | None) -> datetime | None:
 def _log_fragments(conn: sqlite3.Connection, *, now: datetime) -> str:
     """The log itself — card and all — with the totals riding behind it."""
     context = views.today_context(conn, now=now)
-    return render("_day_log.html", **context) + render(
-        "_day_totals.html", oob=True, **context
-    )
+    return render("_day_log.html", **context) + render("_day_totals.html", oob=True, **context)
 
 
 def _module_id(written: str) -> int | None:
@@ -475,9 +445,7 @@ def _finder(form: dict[str, str]) -> dict[str, Any]:
 async def _form(request: Request) -> dict[str, str]:
     """The posted form, if there is one — `done` takes a query string too."""
     content_type = request.headers.get("content-type", "")
-    if not content_type.startswith(
-        ("application/x-www-form-urlencoded", "multipart/form-data")
-    ):
+    if not content_type.startswith(("application/x-www-form-urlencoded", "multipart/form-data")):
         return {}
     return {key: str(value) for key, value in (await request.form()).items()}
 
@@ -490,6 +458,4 @@ def _algorithm(request: Request, form: dict[str, str]) -> Algorithm:
     try:
         return Algorithm(written)
     except ValueError:
-        raise HTTPException(
-            status_code=400, detail=f"unknown algorithm {written!r}"
-        ) from None
+        raise HTTPException(status_code=400, detail=f"unknown algorithm {written!r}") from None

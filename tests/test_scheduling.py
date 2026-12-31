@@ -141,9 +141,7 @@ def test_rotate_includes_the_exercises_own_due_date(steady_rng):
 # @openspec practice-schedule#back-of-the-queue
 def test_rotate_offsets_by_minus_one_to_plus_two_days(rng):
     base = date(2026, 12, 3)
-    offsets = {
-        (due(Algorithm.ROTATE, dues=[base], rng=rng) - base).days for _ in range(200)
-    }
+    offsets = {(due(Algorithm.ROTATE, dues=[base], rng=rng) - base).days for _ in range(200)}
 
     assert offsets == {-1, 0, 1, 2}
 

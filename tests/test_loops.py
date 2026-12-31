@@ -26,8 +26,7 @@ def bars(conn, stems):
 
 def shown(conn, group_id) -> list[tuple[str, int, int]]:
     return [
-        (one.name, one.start_ms, one.end_ms)
-        for one in loops.for_group(conn, group_id=group_id)
+        (one.name, one.start_ms, one.end_ms) for one in loops.for_group(conn, group_id=group_id)
     ]
 
 
@@ -96,9 +95,9 @@ def test_a_deleted_marker_takes_its_loops_and_undo_brings_both_back(conn, stems,
 
 # @openspec loops#backwards
 def test_a_loop_that_does_not_run_forwards_is_refused(conn, stems, bars):
-    with pytest.raises(loops.BadLoop):
+    with pytest.raises(loops.BadLoopError):
         loops.create(conn, group_id=stems, start=bars[3], end=bars[1], now=NOW)
-    with pytest.raises(loops.BadLoop):
+    with pytest.raises(loops.BadLoopError):
         loops.create(conn, group_id=stems, start=bars[1], end=bars[1], now=NOW)
 
     assert shown(conn, stems) == []
@@ -108,10 +107,10 @@ def test_a_loop_that_does_not_run_forwards_is_refused(conn, stems, bars):
 def test_a_second_loop_on_the_same_markers_is_refused(conn, stems, bars):
     loops.create(conn, group_id=stems, start=bars[1], end=bars[3], now=NOW)
 
-    with pytest.raises(loops.BadLoop, match="already"):
+    with pytest.raises(loops.BadLoopError, match="already"):
         loops.create(conn, group_id=stems, start=bars[1], end=bars[3], now=NOW)
     loops.create(conn, group_id=stems, start=None, end=None, now=NOW)
-    with pytest.raises(loops.BadLoop):
+    with pytest.raises(loops.BadLoopError):
         loops.create(conn, group_id=stems, start=None, end=None, now=NOW)
 
     assert len(shown(conn, stems)) == 2
@@ -122,14 +121,12 @@ def test_a_loop_with_a_marker_of_another_set_is_refused(conn, stems, bars):
     group = repo.get_media_group(conn, stems)
     assert group is not None
     exercise_id = group.exercise_id
-    other = repo.create_media_group(
-        conn, exercise_id=exercise_id, position=99, added_at=NOW
-    )
+    other = repo.create_media_group(conn, exercise_id=exercise_id, position=99, added_at=NOW)
     elsewhere = markers.add(conn, group_id=other.id, kind="bar", at_ms=3000, now=NOW)
 
-    with pytest.raises(loops.BadLoop):
+    with pytest.raises(loops.BadLoopError):
         loops.create(conn, group_id=stems, start=bars[0], end=elsewhere.id, now=NOW)
-    with pytest.raises(loops.UnknownLoop):
+    with pytest.raises(loops.UnknownLoopError):
         loops.create(conn, group_id=9999, start=None, end=None, now=NOW)
 
 
@@ -138,9 +135,7 @@ def test_a_loop_with_a_marker_of_another_set_is_refused(conn, stems, bars):
 
 # @openspec loops#a-span-with-free-ends
 def test_a_span_saved_puts_off_beats_at_its_free_ends(conn, stems, bars):
-    made = loops.create_from_span(
-        conn, group_id=stems, start_ms=1200, end_ms=1730, now=NOW
-    )
+    made = loops.create_from_span(conn, group_id=stems, start_ms=1200, end_ms=1730, now=NOW)
 
     offbeats = [
         (named.name, named.marker.at_ms)
@@ -180,11 +175,9 @@ def test_a_span_end_on_a_marker_uses_that_marker(conn, stems, bars):
 
 
 def test_a_span_with_nothing_in_it_is_refused(conn, stems, bars):
-    with pytest.raises(loops.BadLoop):
-        loops.create_from_span(
-            conn, group_id=stems, start_ms=1000, end_ms=1030, now=NOW
-        )
-    with pytest.raises(loops.BadLoop):
+    with pytest.raises(loops.BadLoopError):
+        loops.create_from_span(conn, group_id=stems, start_ms=1000, end_ms=1030, now=NOW)
+    with pytest.raises(loops.BadLoopError):
         loops.create_from_span(conn, group_id=stems, start_ms=-5, end_ms=900, now=NOW)
 
     assert shown(conn, stems) == []
@@ -212,9 +205,7 @@ def test_loops_are_made_from_each_adjacent_pair_of_a_run(conn, stems, bars):
 
 # @openspec loops#a-run-from-the-start
 def test_a_run_may_take_start_and_end_as_its_ends(conn, stems, bars):
-    loops.create_run(
-        conn, group_id=stems, marker_ids=[bars[2]], start=True, end=True, now=NOW
-    )
+    loops.create_run(conn, group_id=stems, marker_ids=[bars[2]], start=True, end=True, now=NOW)
 
     assert [name for name, _, _ in shown(conn, stems)] == ["START – M3", "M3 – END"]
 
@@ -225,16 +216,14 @@ def test_a_run_skips_pairs_that_have_a_loop_and_needs_two(conn, stems, bars):
     loops.create_run(conn, group_id=stems, marker_ids=bars[:3], now=NOW)
 
     assert len(shown(conn, stems)) == 2
-    with pytest.raises(loops.BadLoop):
+    with pytest.raises(loops.BadLoopError):
         loops.create_run(conn, group_id=stems, marker_ids=[bars[0]], now=NOW)
-    with pytest.raises(loops.BadLoop, match="already"):
+    with pytest.raises(loops.BadLoopError, match="already"):
         loops.create_run(conn, group_id=stems, marker_ids=bars[:3], now=NOW)
 
 
 # @openspec loops#merged
-def test_merging_replaces_loops_with_one_from_first_start_to_last_end(
-    conn, stems, bars
-):
+def test_merging_replaces_loops_with_one_from_first_start_to_last_end(conn, stems, bars):
     one = loops.create(conn, group_id=stems, start=bars[0], end=bars[1], now=NOW)
     two = loops.create(conn, group_id=stems, start=bars[2], end=bars[4], now=NOW)
 
@@ -261,9 +250,9 @@ def test_merging_onto_a_loop_that_is_there_keeps_that_one(conn, stems, bars):
 def test_merging_needs_two_loops_of_the_set(conn, stems, bars):
     one = loops.create(conn, group_id=stems, start=bars[0], end=bars[1], now=NOW)
 
-    with pytest.raises(loops.BadLoop):
+    with pytest.raises(loops.BadLoopError):
         loops.merge(conn, group_id=stems, loop_ids=[one.id], now=NOW)
-    with pytest.raises(loops.UnknownLoop):
+    with pytest.raises(loops.UnknownLoopError):
         loops.merge(conn, group_id=stems + 1, loop_ids=[one.id, one.id], now=NOW)
 
 
@@ -279,5 +268,5 @@ def test_loops_are_deleted_together_in_one_step(conn, stems, bars):
     assert len(shown(conn, stems)) == 2
     loops.delete_many(conn, group_id=stems, loop_ids=[one.id], now=NOW)
     assert undo.undo(conn, now=NOW) == "delete loop M1 – M2"
-    with pytest.raises(loops.BadLoop):
+    with pytest.raises(loops.BadLoopError):
         loops.delete_many(conn, group_id=stems, loop_ids=[], now=NOW)

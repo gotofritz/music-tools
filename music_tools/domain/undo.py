@@ -40,11 +40,11 @@ JOURNALED = (
 )
 
 
-class NothingToUndo(LookupError):
+class NothingToUndoError(LookupError):
     """The undo stack is empty."""
 
 
-class NothingToRedo(LookupError):
+class NothingToRedoError(LookupError):
     """The redo stack is empty."""
 
 
@@ -91,7 +91,7 @@ def undo(conn: sqlite3.Connection, *, now: datetime) -> str:
     """Undo the newest step, and put it on the redo stack. Returns its label."""
     label = _restore(conn, take="undo", record="redo", now=now)
     if label is None:
-        raise NothingToUndo("there is nothing to undo")
+        raise NothingToUndoError("there is nothing to undo")
     return label
 
 
@@ -99,7 +99,7 @@ def redo(conn: sqlite3.Connection, *, now: datetime) -> str:
     """Make the newest undone step again. Returns its label."""
     label = _restore(conn, take="redo", record="undo", now=now)
     if label is None:
-        raise NothingToRedo("there is nothing to redo")
+        raise NothingToRedoError("there is nothing to redo")
     return label
 
 
@@ -117,9 +117,7 @@ def _top(conn: sqlite3.Connection, kind: str) -> str | None:
     return row[0] if row else None
 
 
-def _restore(
-    conn: sqlite3.Connection, *, take: str, record: str, now: datetime
-) -> str | None:
+def _restore(conn: sqlite3.Connection, *, take: str, record: str, now: datetime) -> str | None:
     """Put back the images of the newest `take` step, recording a `record` one.
 
     Rows go back newest image first, with foreign keys checked at commit, so a
@@ -136,13 +134,10 @@ def _restore(
         if top is None:
             return None
         conn.execute("PRAGMA defer_foreign_keys = ON")
-        current = Step(
-            _open(conn, label=top["label"], kind=record, now=now), top["label"]
-        )
+        current = Step(_open(conn, label=top["label"], kind=record, now=now), top["label"])
         try:
             images = conn.execute(
-                "SELECT tbl, row_id, before FROM undo_row WHERE step_id = ?"
-                " ORDER BY id DESC",
+                "SELECT tbl, row_id, before FROM undo_row WHERE step_id = ? ORDER BY id DESC",
                 (top["id"],),
             ).fetchall()
             for image in images:
@@ -154,9 +149,7 @@ def _restore(
         return top["label"]
 
 
-def _put_back(
-    conn: sqlite3.Connection, table: str, row_id: int, before: str | None
-) -> None:
+def _put_back(conn: sqlite3.Connection, table: str, row_id: int, before: str | None) -> None:
     if table not in JOURNALED:  # pragma: no cover - only the triggers write tbl
         raise ValueError(f"not a journaled table: {table}")
     if before is None:
@@ -197,15 +190,11 @@ def _close(conn: sqlite3.Connection, current: Step) -> None:
     if touched is None:
         conn.execute("DELETE FROM undo_step WHERE id = ?", (current.id,))
     else:
-        conn.execute(
-            "UPDATE undo_step SET label = ? WHERE id = ?", (current.label, current.id)
-        )
+        conn.execute("UPDATE undo_step SET label = ? WHERE id = ?", (current.label, current.id))
 
 
 def _prune(conn: sqlite3.Connection, *, now: datetime) -> None:
-    conn.execute(
-        "DELETE FROM undo_step WHERE day != ?", (practice_day_for(now).isoformat(),)
-    )
+    conn.execute("DELETE FROM undo_step WHERE day != ?", (practice_day_for(now).isoformat(),))
 
 
 def _ensure_triggers(conn: sqlite3.Connection) -> None:

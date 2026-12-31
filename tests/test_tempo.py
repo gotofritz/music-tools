@@ -3,6 +3,8 @@
 Pure, total, never raises: the column has years of free text in it.
 """
 
+from dataclasses import FrozenInstanceError
+
 import pytest
 
 from music_tools.domain.tempo import Tempo, format_tempo, parse_tempo, write_ratio
@@ -89,7 +91,7 @@ def test_the_two_dialects_agree_against_the_same_target():
 
 
 def test_tempo_is_frozen():
-    with pytest.raises(Exception):
+    with pytest.raises(FrozenInstanceError):
         parse_tempo("100").bpm = 200.0  # ty: ignore[invalid-assignment]
 
 
@@ -104,9 +106,7 @@ def test_tempo_is_frozen():
         ("", None, ""),
     ],
 )
-def test_display_shows_the_pair_because_the_notation_carries_intent(
-    written, target, shown
-):
+def test_display_shows_the_pair_because_the_notation_carries_intent(written, target, shown):
     assert format_tempo(parse_tempo(written, target_bpm=target)) == shown
 
 

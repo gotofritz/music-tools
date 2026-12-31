@@ -3,18 +3,17 @@
 Editing the rest of an exercise is the catalogue's (`routes/catalogue.py`).
 """
 
-import sqlite3
-from datetime import datetime
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, HTTPException
+from fastapi import APIRouter, Form, HTTPException
 from fastapi.responses import HTMLResponse
 
 from music_tools.db import repository as repo
 from music_tools.domain import catalogue
 from music_tools.domain.tempo import format_tempo, parse_tempo, write_ratio
 from music_tools.web.deps import (
-    get_conn,
-    get_now,
+    Conn,
+    Now,
     render,
     tempo_text,
 )
@@ -25,9 +24,9 @@ router = APIRouter()
 @router.post("/exercises/{exercise_id}/speed")
 def set_speed(
     exercise_id: int,
-    ratio: float = Form(...),
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    ratio: Annotated[float, Form()],
+    conn: Conn,
+    now: Now,
 ) -> dict[str, str]:
     """The player's speed slider: set the row's speed from a ratio of its target.
 
@@ -39,9 +38,7 @@ def set_speed(
     if exercise is None:
         raise HTTPException(status_code=404, detail="no exercise with that id")
     try:
-        speed = write_ratio(
-            exercise.speed or "", ratio=ratio, target_bpm=exercise.target_bpm
-        )
+        speed = write_ratio(exercise.speed or "", ratio=ratio, target_bpm=exercise.target_bpm)
     except ValueError as refused:
         raise HTTPException(status_code=400, detail=str(refused)) from None
     exercise = catalogue.update_exercise(conn, exercise_id, speed=speed, now=now)
@@ -50,11 +47,12 @@ def set_speed(
 
 @router.get("/exercises/{exercise_id}/tempo", response_class=HTMLResponse)
 def tempo(
+    *,
     exercise_id: int,
     written: str = "",
     speed: str | None = None,
     target_bpm: str | None = None,
-    conn: sqlite3.Connection = Depends(get_conn),
+    conn: Conn,
 ) -> HTMLResponse:
     """What a speed resolves to, live, while it is being typed.
 

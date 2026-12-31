@@ -103,7 +103,7 @@ def test_console_deletes_a_marker(conn, bars):
 
 # @openspec command-scripts#onto-another-marker
 def test_console_refuses_a_move_onto_another_marker(conn, bars):
-    with pytest.raises(ScriptError, match="in the way|already there") as error:
+    with pytest.raises(ScriptError, match=r"in the way|already there") as error:
         run(conn, bars, "M1 += 10ms\nM3 = 2.0s")
 
     assert error.value.line == 2
@@ -236,5 +236,5 @@ def test_console_an_empty_script_is_nothing(conn, bars):
 
 
 def test_console_on_a_set_that_is_not_there(conn):
-    with pytest.raises(console.UnknownSet):
+    with pytest.raises(console.UnknownSetError):
         run(conn, 999, "M1 += 1s")

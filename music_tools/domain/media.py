@@ -72,39 +72,39 @@ MAX_OFFSET_MS = 5000
 DURATION_TOLERANCE = 0.25
 
 
-class NotFound(LookupError):
+class NotFoundError(LookupError):
     """No exercise with that id."""
 
 
-class UnknownMedia(LookupError):
+class UnknownMediaError(LookupError):
     """No media source or group with that id."""
 
 
-class BadMedia(ValueError):
+class BadMediaError(ValueError):
     """The attachment does not say what it is, or says two things at once."""
 
 
-class OutsideRoots(ValueError):
+class OutsideRootsError(ValueError):
     """The path resolves outside the configured roots."""
 
 
-class MissingFile(ValueError):
+class MissingFileError(ValueError):
     """The path is inside the roots, and there is nothing there."""
 
 
-class DuplicateMedia(ValueError):
+class DuplicateMediaError(ValueError):
     """That file is already attached to this exercise."""
 
 
-class SetTooBig(ValueError):
+class SetTooBigError(ValueError):
     """A track set holds at most `MAX_TRACKS`."""
 
 
-class MembersDisagree(ValueError):
+class MembersDisagreeError(ValueError):
     """The file is not the same length as the set it would join."""
 
 
-class UnreadableAudio(BadMedia):
+class UnreadableAudioError(BadMediaError):
     """The length of the file cannot be read, so a set cannot be checked."""
 
 
@@ -120,14 +120,17 @@ class MediaCard(BaseModel):
 
     @property
     def kind(self) -> str:
+        """What its sources are: every one in a set is of one kind."""
         return self.sources[0].kind
 
     @property
     def is_set(self) -> bool:
+        """Whether it has several tracks, to be played together."""
         return len(self.sources) > 1
 
     @property
     def label(self) -> str | None:
+        """The group's own label, or else its first source's."""
         if self.group is not None and self.group.label:
             return self.group.label
         return self.sources[0].label
@@ -159,12 +162,8 @@ def media_roots() -> tuple[Path, ...]:
     """
     written = os.environ.get("MUSIC_TOOLS_MEDIA_ROOTS")
     if written:
-        return tuple(
-            Path(part).expanduser() for part in written.split(os.pathsep) if part
-        )
-    return tuple(root.expanduser() for root in DEFAULT_ROOTS) + (
-        default_db_path().parent,
-    )
+        return tuple(Path(part).expanduser() for part in written.split(os.pathsep) if part)
+    return (*tuple(root.expanduser() for root in DEFAULT_ROOTS), default_db_path().parent)
 
 
 def unquote_path(path: str) -> str:
@@ -181,7 +180,7 @@ def unquote_path(path: str) -> str:
 
 
 def resolve_within_roots(path: str, *, roots: tuple[Path, ...] | None = None) -> Path:
-    """An absolute path inside the roots, or `OutsideRoots`.
+    """An absolute path inside the roots, or `OutsideRootsError`.
 
     A pair of quotes around it is dropped first (`unquote_path`).
 
@@ -193,12 +192,12 @@ def resolve_within_roots(path: str, *, roots: tuple[Path, ...] | None = None) ->
     path = unquote_path(path)
     written = Path(path).expanduser()
     if not written.is_absolute():
-        raise OutsideRoots(f"{path} is not an absolute path")
+        raise OutsideRootsError(f"{path} is not an absolute path")
     resolved = written.resolve()
     for root in roots if roots is not None else media_roots():
         if resolved.is_relative_to(root.expanduser().resolve()):
             return resolved
-    raise OutsideRoots(f"{path} is outside the configured roots")
+    raise OutsideRootsError(f"{path} is outside the configured roots")
 
 
 def attach(
@@ -218,28 +217,26 @@ def attach(
     that set, which is checked by `add_to_set`.
     """
     if kind not in KINDS:
-        raise BadMedia(ONLY_SOUND)
+        raise BadMediaError(ONLY_SOUND)
     if not path:
-        raise BadMedia("a sound file needs a path")
+        raise BadMediaError("a sound file needs a path")
     if not is_sound_path(path):
-        raise BadMedia(ONLY_SOUND)
+        raise BadMediaError(ONLY_SOUND)
     if repo.get_exercise(conn, exercise_id) is None:
-        raise NotFound(exercise_id)
+        raise NotFoundError(exercise_id)
 
     resolved = resolve_within_roots(path, roots=roots)
     if not resolved.is_file():
-        raise MissingFile(f"there is nothing at {resolved}")
+        raise MissingFileError(f"there is nothing at {resolved}")
     path = str(resolved)
     if any(
         source.path == path
         for source in repo.media_sources_for_exercise(conn, exercise_id=exercise_id)
     ):
-        raise DuplicateMedia(f"{resolved.name} is already attached to this one")
+        raise DuplicateMediaError(f"{resolved.name} is already attached to this one")
 
     if group_id is not None:
-        return add_to_set(
-            conn, group_id=group_id, path=path, label=label, now=now, roots=roots
-        )
+        return add_to_set(conn, group_id=group_id, path=path, label=label, now=now, roots=roots)
 
     with undo.step(conn, label=f"attach {label or resolved.name}", now=now):
         group = repo.create_media_group(
@@ -275,9 +272,7 @@ def detach(conn: sqlite3.Connection, *, source_id: int, now: datetime) -> None:
             repo.delete_media_group(conn, source.group_id)
 
 
-def move(
-    conn: sqlite3.Connection, *, source_id: int, direction: str, now: datetime
-) -> None:
+def move(conn: sqlite3.Connection, *, source_id: int, direction: str, now: datetime) -> None:
     """Move a card one place up or down the exercise.
 
     Positions are swapped rather than renumbered, so a move is one write per
@@ -309,9 +304,7 @@ def exercise_media(conn: sqlite3.Connection, *, exercise_id: int) -> list[MediaC
     YouTube embed sit in one list.
     """
     cards = [
-        MediaCard(
-            group=group, sources=repo.media_sources_in_group(conn, group_id=group.id)
-        )
+        MediaCard(group=group, sources=repo.media_sources_in_group(conn, group_id=group.id))
         for group in repo.media_groups_for_exercise(conn, exercise_id=exercise_id)
     ]
     cards += [
@@ -339,14 +332,14 @@ def add_to_set(
     """
     group = repo.get_media_group(conn, group_id)
     if group is None:
-        raise UnknownMedia(group_id)
+        raise UnknownMediaError(group_id)
     resolved = resolve_within_roots(path, roots=roots)
     if not resolved.is_file():
-        raise MissingFile(f"there is nothing at {resolved}")
+        raise MissingFileError(f"there is nothing at {resolved}")
 
     members = repo.media_sources_in_group(conn, group_id=group.id)
     if len(members) >= MAX_TRACKS:
-        raise SetTooBig(f"a track set holds {MAX_TRACKS} at most, and this one is full")
+        raise SetTooBigError(f"a track set holds {MAX_TRACKS} at most, and this one is full")
     _check_agrees(resolved, members)
 
     with undo.step(conn, label=f"attach {label or resolved.name}", now=now):
@@ -363,14 +356,14 @@ def add_to_set(
 
 
 def _check_agrees(joining: Path, members: list[MediaSource]) -> None:
-    """`MembersDisagree` unless `joining` is as long as every member of a set."""
+    """`MembersDisagreeError` unless `joining` is as long as every member of a set."""
     length = probe_duration(joining)
     for member in members:
         if member.path is None:  # pragma: no cover - a file always has a path
             continue
         theirs = probe_duration(Path(member.path))
         if abs(theirs - length) > DURATION_TOLERANCE:
-            raise MembersDisagree(
+            raise MembersDisagreeError(
                 f"{joining.name} is {length:.2f}s and"
                 f" {Path(member.path).name} is {theirs:.2f}s;"
                 " a set plays as one thing, so its members have to match"
@@ -394,20 +387,18 @@ def replace(
     """
     source = _source(conn, source_id)
     if not path:
-        raise BadMedia("a sound file needs a path")
+        raise BadMediaError("a sound file needs a path")
     if not is_sound_path(path):
-        raise BadMedia(ONLY_SOUND)
+        raise BadMediaError(ONLY_SOUND)
 
     resolved = resolve_within_roots(path, roots=roots)
     if not resolved.is_file():
-        raise MissingFile(f"there is nothing at {resolved}")
+        raise MissingFileError(f"there is nothing at {resolved}")
     if any(
         other.path == str(resolved) and other.id != source.id
-        for other in repo.media_sources_for_exercise(
-            conn, exercise_id=source.exercise_id
-        )
+        for other in repo.media_sources_for_exercise(conn, exercise_id=source.exercise_id)
     ):
-        raise DuplicateMedia(f"{resolved.name} is already attached to this one")
+        raise DuplicateMediaError(f"{resolved.name} is already attached to this one")
     if source.group_id is not None:
         others = [
             member
@@ -452,10 +443,8 @@ def probe_duration(path: Path) -> float:
 
     try:
         return AudioSegment.from_file(path).duration_seconds
-    except Exception as unreadable:  # pydub raises whatever ffmpeg gave it
-        raise UnreadableAudio(
-            f"cannot read the length of {path.name}: {unreadable}"
-        ) from None
+    except Exception as unreadable:  # noqa: BLE001 - pydub raises whatever ffmpeg gave it
+        raise UnreadableAudioError(f"cannot read the length of {path.name}: {unreadable}") from None
 
 
 def describe(
@@ -477,13 +466,12 @@ def describe(
     """
     source = _source(conn, source_id)
     if gain is not None and not 0.0 <= gain <= 2.0:
-        raise BadMedia(f"a gain runs from 0 to 2, not {gain}")
+        raise BadMediaError(f"a gain runs from 0 to 2, not {gain}")
     if pan is not None and not -1.0 <= pan <= 1.0:
-        raise BadMedia(f"a pan runs from -1 (left) to +1 (right), not {pan}")
+        raise BadMediaError(f"a pan runs from -1 (left) to +1 (right), not {pan}")
     if offset_ms is not None and abs(offset_ms) > MAX_OFFSET_MS:
-        raise BadMedia(
-            f"a shift runs from -{MAX_OFFSET_MS} to +{MAX_OFFSET_MS} ms,"
-            f" not {offset_ms}"
+        raise BadMediaError(
+            f"a shift runs from -{MAX_OFFSET_MS} to +{MAX_OFFSET_MS} ms, not {offset_ms}"
         )
     fields = {
         "label": label,
@@ -504,7 +492,7 @@ def label_set(
 ) -> MediaGroup:
     """Name a set as a whole: "stems", "with click"."""
     if repo.get_media_group(conn, group_id) is None:
-        raise UnknownMedia(group_id)
+        raise UnknownMediaError(group_id)
     with undo.step(conn, label=f"name the set {label or ''}".strip(), now=now):
         return repo.update_media_group(conn, group_id, label=label)
 
@@ -527,5 +515,5 @@ def _place(conn: sqlite3.Connection, card: MediaCard, *, position: int) -> None:
 def _source(conn: sqlite3.Connection, source_id: int) -> MediaSource:
     source = repo.get_media_source(conn, source_id)
     if source is None:
-        raise UnknownMedia(source_id)
+        raise UnknownMediaError(source_id)
     return source

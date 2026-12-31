@@ -114,16 +114,12 @@ def picked(client, exercise):
 # --- the finder ----------------------------------------------------------------
 
 
-def test_finder_is_on_today_with_a_box_and_a_menu_of_live_modules(
-    client, conn, slap, songs
-):
+def test_finder_is_on_today_with_a_box_and_a_menu_of_live_modules(client, conn, slap, songs):
     gone = repo.create_module(conn, name="GONE", log_group="X")
     repo.update_module(conn, gone.id, archived_at=NOW)
 
     page = client.get("/").text
-    finder = page[
-        page.index('id="finder"') : page.index("</form>", page.index('id="finder"'))
-    ]
+    finder = page[page.index('id="finder"') : page.index("</form>", page.index('id="finder"'))]
 
     assert 'name="q"' in finder
     assert f'<option value="{slap.id}">SLAP</option>' in finder
@@ -160,9 +156,7 @@ def test_finder_a_module_lists_its_live_exercises_due_first(
 
 
 # @openspec today-page#both
-def test_finder_text_and_module_narrow_together(
-    client, slap, le_freak, freaky, espresso
-):
+def test_finder_text_and_module_narrow_together(client, slap, le_freak, freaky, espresso):
     answer = client.get(f"/picker?q=fre&module={slap.id}", headers=hx())
 
     assert found(answer.text) == ["Freaky thumbs"]
@@ -229,9 +223,7 @@ def loop_wav(roots):
     return path
 
 
-def test_running_card_is_under_the_finder_and_plays_nothing(
-    client, conn, le_freak, loop_wav
-):
+def test_running_card_is_under_the_finder_and_plays_nothing(client, conn, le_freak, loop_wav):
     media.attach(
         conn,
         exercise_id=le_freak.id,
@@ -254,9 +246,7 @@ def test_running_card_is_under_the_finder_and_plays_nothing(
 
 
 # @openspec today-page#media-edited
-def test_running_card_media_list_redraws_without_players(
-    client, conn, le_freak, loop_wav
-):
+def test_running_card_media_list_redraws_without_players(client, conn, le_freak, loop_wav):
     picked(client, le_freak)
 
     answer = client.post(
@@ -273,9 +263,7 @@ def test_running_card_media_list_redraws_without_players(
 # --- switching ---------------------------------------------------------------
 
 
-def test_switch_rows_open_the_dialog_while_running(
-    client, conn, songs, le_freak, espresso
-):
+def test_switch_rows_open_the_dialog_while_running(client, conn, songs, le_freak, espresso):
     picked(client, le_freak)
     entry = live(conn)
 
@@ -284,9 +272,7 @@ def test_switch_rows_open_the_dialog_while_running(
     assert f'data-switch="{espresso.id}"' in page
     assert f'href="/entries/{entry.id}/switch?exercise_id={espresso.id}"' in page
     dialog = page[
-        page.index('id="switch-dialog"') : page.index(
-            "</dialog>", page.index('id="switch-dialog"')
-        )
+        page.index('id="switch-dialog"') : page.index("</dialog>", page.index('id="switch-dialog"'))
     ]
     assert f'hx-post="/entries/{entry.id}/switch"' in dialog
     for algorithm in ("normal", "short", "long", "rotate", "hold"):
@@ -337,17 +323,13 @@ def test_switch_cancel_is_a_button_that_posts_nothing(client, conn, le_freak, es
 
     page = client.get("/").text
     dialog = page[page.index('id="switch-dialog"') :]
-    cancel = re.search(
-        r'<button type="button"[^>]*data-closes[^>]*>cancel</button>', dialog
-    )
+    cancel = re.search(r'<button type="button"[^>]*data-closes[^>]*>cancel</button>', dialog)
 
     assert cancel is not None
     assert live(conn).exercise_id == le_freak.id
 
 
-def test_switch_without_htmx_is_a_page_with_the_same_form(
-    client, conn, le_freak, espresso
-):
+def test_switch_without_htmx_is_a_page_with_the_same_form(client, conn, le_freak, espresso):
     picked(client, le_freak)
     entry = live(conn)
 
@@ -390,9 +372,7 @@ def test_switch_from_a_closed_line_is_a_conflict(client, conn, le_freak, espress
 
 
 # @openspec today-page#cleared
-def test_finder_is_cleared_by_a_start_and_by_a_switch(
-    client, conn, songs, le_freak, espresso
-):
+def test_finder_is_cleared_by_a_start_and_by_a_switch(client, conn, songs, le_freak, espresso):
     finder = {"q": "fre", "module": str(songs.id)}
 
     started = client.post(f"/exercises/{le_freak.id}/start", data=finder, headers=hx())
@@ -406,9 +386,7 @@ def test_finder_is_cleared_by_a_start_and_by_a_switch(
         assert 'id="finder-q" name="q" value=""' in answer.text
         assert (
             " selected"
-            not in answer.text[answer.text.index('id="finder-module"') :].split(
-                "</select>"
-            )[0]
+            not in answer.text[answer.text.index('id="finder-module"') :].split("</select>")[0]
         )
         assert found(answer.text) == []
 
@@ -434,9 +412,7 @@ def le_freak_wav(conn, le_freak, roots):
 
     path = roots / "loop.wav"
     AudioSegment.silent(duration=1000).export(path, format="wav")
-    source = media.attach(
-        conn, exercise_id=le_freak.id, kind="file", path=str(path), now=NOW
-    )
+    source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(path), now=NOW)
     return source.group_id
 
 
@@ -452,9 +428,7 @@ def test_finder_an_exercise_with_a_sound_file_links_to_its_studio(
 ):
     page = client.get(f"/picker?module={le_freak.module_id}", headers=hx()).text
 
-    assert f'class="studio-mark" href="/studio/{le_freak_wav}"' in finder_row(
-        page, "le freak"
-    )
+    assert f'class="studio-mark" href="/studio/{le_freak_wav}"' in finder_row(page, "le freak")
     assert "studio-mark" not in finder_row(page, "espresso")
     assert found(page) == ["le freak", "espresso"]
 
@@ -532,17 +506,13 @@ def test_done_writes_the_forgotten_line_from_the_last_one_to_now(
     assert running(conn) is None
 
 
-def test_done_offers_the_five_stops_and_cancel_in_a_dialog(
-    client, conn, logged_earlier, espresso
-):
+def test_done_offers_the_five_stops_and_cancel_in_a_dialog(client, conn, logged_earlier, espresso):
     page = client.get(f"/?module={espresso.module_id}").text
 
     assert f'data-done="{espresso.id}"' in finder_row(page, "espresso")
     assert f'href="/exercises/{espresso.id}/done"' in finder_row(page, "espresso")
     dialog = page[
-        page.index('id="done-dialog"') : page.index(
-            "</dialog>", page.index('id="done-dialog"')
-        )
+        page.index('id="done-dialog"') : page.index("</dialog>", page.index('id="done-dialog"'))
     ]
     assert 'hx-post="/exercises/done"' in dialog
     for algorithm in ("normal", "short", "long", "rotate", "hold"):
@@ -550,22 +520,16 @@ def test_done_offers_the_five_stops_and_cancel_in_a_dialog(
 
 
 # @openspec today-page#done-cancelled
-def test_done_cancel_is_a_button_that_posts_nothing(
-    client, conn, logged_earlier, espresso
-):
+def test_done_cancel_is_a_button_that_posts_nothing(client, conn, logged_earlier, espresso):
     page = client.get("/").text
     dialog = page[page.index('id="done-dialog"') :]
-    cancel = re.search(
-        r'<button type="button"[^>]*data-closes[^>]*>cancel</button>', dialog
-    )
+    cancel = re.search(r'<button type="button"[^>]*data-closes[^>]*>cancel</button>', dialog)
 
     assert cancel is not None
     assert len(repo.entries_for_day(conn, logged_earlier.day_id)) == 1
 
 
-def test_done_without_htmx_is_a_page_with_the_same_form(
-    client, conn, logged_earlier, espresso
-):
+def test_done_without_htmx_is_a_page_with_the_same_form(client, conn, logged_earlier, espresso):
     page = client.get(f"/exercises/{espresso.id}/done")
 
     assert page.status_code == 200
@@ -595,9 +559,7 @@ def test_done_is_not_offered_with_nothing_logged_today(client, conn, espresso):
 
 
 # @openspec today-page#something-running
-def test_done_is_not_offered_while_something_runs(
-    client, conn, logged_earlier, le_freak, espresso
-):
+def test_done_is_not_offered_while_something_runs(client, conn, logged_earlier, le_freak, espresso):
     picked(client, le_freak)
 
     page = client.get(f"/?module={espresso.module_id}").text

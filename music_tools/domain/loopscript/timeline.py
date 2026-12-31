@@ -23,6 +23,7 @@ class Clip:
 
     @property
     def length(self) -> float:
+        """How long the clip is, in the unit of its ends."""
         return self.end - self.start
 
 

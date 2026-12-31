@@ -19,7 +19,7 @@ from music_tools.domain.models import Marker
 BAR_KINDS = {"section", "phrase", "bar"}
 
 
-class NoBars(ValueError):
+class NoBarsError(ValueError):
     """A set with no section, phrase or bar marker has no score."""
 
 
@@ -75,7 +75,7 @@ class Score:
         return self.places.get(name.lower())
 
     @classmethod
-    def of(cls, markers: Iterable[Marker], duration: float) -> "Score":
+    def of(cls, markers: Iterable[Marker], duration: float) -> Score:
         """The score of a set's markers, over a tune `duration` seconds long."""
         markers = list(markers)
         bars: list[Bar] = []
@@ -87,11 +87,9 @@ class Score:
             elif mark.kind == "beat" and bars:
                 bars[-1].beats.append(Beat(mark.name or "", at))
         if not bars:
-            raise NoBars("no bars: mark the bars in the studio")
+            raise NoBarsError("no bars: mark the bars in the studio")
         for i, bar in enumerate(bars):
-            bar.end = (
-                bars[i + 1].start if i + 1 < len(bars) else max(duration, bar.start)
-            )
+            bar.end = bars[i + 1].start if i + 1 < len(bars) else max(duration, bar.start)
             for j, beat in enumerate(bar.beats):
                 beat.end = bar.beats[j + 1].start if j + 1 < len(bar.beats) else bar.end
         places, counts = _places(markers, duration, bars)
@@ -151,7 +149,6 @@ def _place(
     later = (
         other.marker.at_ms / 1000
         for other in named[i + 1 :]
-        if other.marker.kind in marker_names.NESTED
-        and marker_names.rank(other.marker.kind) >= rank
+        if other.marker.kind in marker_names.NESTED and marker_names.rank(other.marker.kind) >= rank
     )
     return Place(at, next(later, max(duration, at)), bar=bar)

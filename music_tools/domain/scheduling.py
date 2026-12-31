@@ -97,17 +97,13 @@ def _from_table(
     return last_practiced + timedelta(days=round_half_up(max(1.0, days)))
 
 
-def _rotate(
-    last_practiced: date, module_dues: Sequence[date], rng: random.Random
-) -> date:
+def _rotate(last_practiced: date, module_dues: Sequence[date], rng: random.Random) -> date:
     """Put it at the back of the queue, give or take a couple of days."""
     behind = max(module_dues) if module_dues else last_practiced
     return behind + timedelta(days=rng.randint(-1, 2))
 
 
-def _hold(
-    last_practiced: date, module_dues: Sequence[date], current_due: date | None
-) -> date:
+def _hold(last_practiced: date, module_dues: Sequence[date], current_due: date | None) -> date:
     """Practised it, but it is not learned; keep it at the front."""
     if not module_dues:
         return current_due if current_due is not None else last_practiced

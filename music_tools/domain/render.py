@@ -75,9 +75,7 @@ def render_or_hit(
     )
 
 
-def cached(
-    key: str, /, *, cache: Path, suffix: str, produce: Callable[[Path], None]
-) -> Path:
+def cached(key: str, /, *, cache: Path, suffix: str, produce: Callable[[Path], None]) -> Path:
     """The cache entry named `key`, made by `produce(out)` if it is missing.
 
     For a render of more than one file — a drill mixed from a set — whose key
@@ -150,9 +148,7 @@ MAX_SEMITONES = 12
 @lru_cache(maxsize=1)
 def has_rubberband() -> bool:
     """Whether this ffmpeg was built with the `rubberband` filter."""
-    listing = subprocess.run(
-        ["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True
-    )
+    listing = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True)
     return " rubberband " in listing.stdout
 
 
@@ -303,9 +299,7 @@ def playable_audio(
     A plain audio file at full speed and no shift is the file itself — no
     render, no cache entry.
     """
-    return render_audio(
-        source, speed=speed, semitones=semitones, mono=mono, cache=cache
-    )
+    return render_audio(source, speed=speed, semitones=semitones, mono=mono, cache=cache)
 
 
 def duration_seconds(path: Path, /) -> float:

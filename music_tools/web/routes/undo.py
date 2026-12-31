@@ -6,36 +6,36 @@ Undoing reloads the page rather than redrawing parts of it: a step can touch
 anything, and the page is the one thing that shows all of it.
 """
 
-import sqlite3
-from datetime import datetime
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from music_tools.domain import undo
-from music_tools.web.deps import get_conn, get_now, is_htmx, render
+from music_tools.web.deps import Conn, Now, is_htmx, render
 
 router = APIRouter()
 
 
 @router.get("/undo", response_class=HTMLResponse)
 def buttons(
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> str:
+    """The undo and redo buttons, saying what each would do."""
     return render("_undo.html", newest=undo.newest(conn, now=now))
 
 
 @router.post("/undo")
 def undo_step(
     request: Request,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> Response:
+    """Take back the newest step, and reload the page it was asked from."""
     try:
         undo.undo(conn, now=now)
-    except undo.NothingToUndo as nothing:
+    except undo.NothingToUndoError as nothing:
         raise HTTPException(status_code=409, detail=str(nothing)) from None
     return _reload(request)
 
@@ -43,12 +43,13 @@ def undo_step(
 @router.post("/redo")
 def redo_step(
     request: Request,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> Response:
+    """Do the step last taken back again, and reload the page."""
     try:
         undo.redo(conn, now=now)
-    except undo.NothingToRedo as nothing:
+    except undo.NothingToRedoError as nothing:
         raise HTTPException(status_code=409, detail=str(nothing)) from None
     return _reload(request)
 
