@@ -14,8 +14,18 @@ There are two halves, and they are heading towards being one:
 
 Part 1 below is keeping track. Part 2 is drills. Read whichever you need.
 
-Ask a developer to do the one-off setup in [README.md](../README.md#setup)
-first.
+## Installing it
+
+You do this once. You need [uv](https://docs.astral.sh/uv/) 0.11 or newer, which
+brings the right Python, and `ffmpeg`, which the app uses for every sound file
+that is not a `.wav`. On a Mac with [Homebrew](https://brew.sh):
+
+```bash
+brew install uv ffmpeg
+git clone https://github.com/gotofritz/music-tools.git
+cd music-tools
+make setup
+```
 
 ---
 

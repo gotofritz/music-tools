@@ -103,7 +103,7 @@ def test_the_snapshot_does_not_follow_a_rename(...):
 - The reference is `<area>#<scenario>`, in lower case, every run of other characters one
   hyphen. Use `<area>#<requirement>#<scenario>` when two requirements share a scenario name.
 - `make scenarios` (part of `make qa`) fails on a scenario with no test, and on a reference
-  to no scenario. It needs `npm install -g @fission-ai/openspec@2.4.1`.
+  to no scenario. It needs `pnpm install -g @fission-ai/openspec@2.4.1`.
 - It does not check `openspec/changes/`. Add the references in the PR that archives the change.
 - `docs/archive/` holds the plans from before OpenSpec. History only.
 
