@@ -1,7 +1,7 @@
 # music-tools
 
 [![qa](https://github.com/gotofritz/music-tools/actions/workflows/qa.yml/badge.svg)](https://github.com/gotofritz/music-tools/actions/workflows/qa.yml)
-[![coverage](https://raw.githubusercontent.com/gotofritz/music-tools/badges/coverage.svg)](https://github.com/gotofritz/music-tools/actions/workflows/qa.yml)
+[![coverage](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgotofritz%2Fmusic-tools%2Fmain%2FMakefile&search=COVERAGE_MIN%20%3A%3D%20(%5Cd%2B)&replace=%E2%89%A5%20%241%25&label=coverage&color=brightgreen)](https://github.com/gotofritz/music-tools/actions/workflows/qa.yml)
 
 Bass practice tooling for one player on one machine.
 
@@ -150,13 +150,10 @@ make serve      # run the app
 ```
 
 CI runs `make qa` on every push to `main` and every pull request
-(`.github/workflows/qa.yml`). A push to `main` also uploads `.coverage` and
-regenerates the coverage badge onto the `badges` branch — generated output,
-kept off `main`. Coverage measures all of `music_tools/`.
+(`.github/workflows/qa.yml`). Coverage measures all of `music_tools/`.
 
-The two badges at the top read from that: the first is the workflow's own
-status badge, the second is `coverage.svg` off the `badges` branch. The
-coverage one stays broken until the first push to `main` creates that branch.
+The two badges at the top are the workflow's own status, and the lowest coverage
+`make qa` accepts, which shields.io reads from the `Makefile`.
 
 ### Layout
 
