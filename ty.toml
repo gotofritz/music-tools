@@ -1,0 +1,3 @@
+# ty's settings: what it checks.
+[src]
+include = ["src", "tests"]

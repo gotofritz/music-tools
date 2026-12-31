@@ -21,3 +21,6 @@ synced:
     github/release-python: {version: 2, path: .github/workflows/release-python.yml}
     docs/contributing: {version: 1, path: CONTRIBUTING.md}
     docs/license: {version: 1, path: LICENSE}
+    tooling/gitignore: {version: 1, path: .gitignore}
+    tooling/pre-commit: {version: 1, path: .pre-commit-config.yaml}
+    tooling/ruff: {version: 1, path: ruff.shared.toml}
