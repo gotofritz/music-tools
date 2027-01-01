@@ -5,19 +5,18 @@ answered with the editor alone when HTMX aims it at `#studio-editor`, and the
 render slot above the lists out of band. The writes stay in `routes/drills.py`.
 """
 
-import sqlite3
-from datetime import datetime
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 
 from music_tools.domain import console
 from music_tools.domain.loopscript import ScriptError
 from music_tools.web import views
 from music_tools.web.deps import (
+    Conn,
+    Now,
     fragment_or_redirect,
-    get_conn,
-    get_now,
     is_htmx,
     render,
 )
@@ -30,15 +29,17 @@ EDITOR = "studio-editor"
 
 @router.get("/studio/{group_id}", response_class=HTMLResponse)
 def studio(
+    *,
     request: Request,
     group_id: int,
     drill: int | None = None,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> HTMLResponse:
+    """A track set's page, or only its drill editor when HTMX asks for that."""
     try:
         context = views.studio_context(conn, group_id=group_id, drill_id=drill)
-    except views.NotInStudio as missing:
+    except views.NotInStudioError as missing:
         raise HTTPException(status_code=404, detail=str(missing)) from None
     if is_htmx(request) and request.headers.get("HX-Target") == EDITOR:
         return HTMLResponse(render("_studio_editor.html", oob=True, **context))
@@ -47,21 +48,22 @@ def studio(
 
 @router.post("/studio/{group_id}/console")
 def run_console(
+    *,
     request: Request,
     group_id: int,
-    script: str = Form(""),
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    script: Annotated[str, Form()] = "",
+    conn: Conn,
+    now: Now,
 ) -> Response:
-    """Run a command script once. It can touch the markers, the loops and the
-    drills at once, so the studio reloads, as it does after an undo; the
-    script is not kept. An error leaves the box as it is and says where."""
+    """Run a command script once.
+
+    It can touch the markers, the loops and the drills at once, so the studio
+    reloads, as it does after an undo; the script is not kept. An error leaves the box as it is and says where.
+    """
     try:
         console.run(conn, group_id=group_id, source=script, now=now)
-    except console.UnknownSet:
-        raise HTTPException(
-            status_code=404, detail="no track set with that id"
-        ) from None
+    except console.UnknownSetError:
+        raise HTTPException(status_code=404, detail="no track set with that id") from None
     except ScriptError as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
     response = fragment_or_redirect(request, "")

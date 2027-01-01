@@ -8,6 +8,7 @@ moved, renamed or renumbered, and the database deletes it with either marker.
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import pairwise
 from pathlib import Path
 
 from music_tools.db import repository as repo
@@ -17,11 +18,11 @@ from music_tools.domain.marker_names import Named
 from music_tools.domain.models import Loop
 
 
-class BadLoop(ValueError):
+class BadLoopError(ValueError):
     """A loop that cannot be made, merged or deleted as asked."""
 
 
-class UnknownLoop(LookupError):
+class UnknownLoopError(LookupError):
     """No such loop, or no such track set."""
 
 
@@ -74,14 +75,17 @@ def create_from_span(
     end_ms: int,
     now: datetime,
 ) -> Loop:
-    """A loop over any span: each end on the marker at its moment, or START or END
-    at the set's ends, or else on an off beat made there. One step for it all."""
+    """A loop over any span, in one step.
+
+    Each end is on the marker at its moment, or START or END at the set's ends,
+    or else on an off beat made there.
+    """
     if repo.get_media_group(conn, group_id) is None:
-        raise UnknownLoop(group_id)
+        raise UnknownLoopError(group_id)
     if start_ms < 0:
-        raise BadLoop("a loop starts at 0 or later")
+        raise BadLoopError("a loop starts at 0 or later")
     if end_ms - start_ms <= markers.MOMENT_MS:
-        raise BadLoop("drag over a longer stretch to make a loop")
+        raise BadLoopError("drag over a longer stretch to make a loop")
     length = _length_ms(conn, group_id=group_id, named={})
     with (
         undo.step(conn, label="", now=now) as step,
@@ -95,9 +99,7 @@ def create_from_span(
         return _create(conn, group_id=group_id, start=start, end=end, now=now)
 
 
-def _end_at(
-    conn: sqlite3.Connection, *, group_id: int, at_ms: int, edge: int
-) -> int | None:
+def _end_at(conn: sqlite3.Connection, *, group_id: int, at_ms: int, edge: int) -> int | None:
     """The marker on the moment of `at_ms`, START or END at `edge`, or an off beat.
 
     Inside the caller's step: the off beat is part of the loop's.
@@ -119,10 +121,10 @@ def create_run(
     end: bool = False,
     now: datetime,
 ) -> list[Loop]:
-    """One loop for each adjacent pair of the markers, in time order, in one step;
-    `start` and `end` put the set's START before them and its END after.
+    """One loop for each adjacent pair of the markers, in time order, in one step.
 
-    Pairs with a loop already are skipped.
+    `start` and `end` put the set's START before them and its END after. Pairs
+    with a loop already are skipped.
     """
     run: list[int | None] = [
         *([None] if start else []),
@@ -130,20 +132,12 @@ def create_run(
         *([None] if end else []),
     ]
     if len(run) < 2:
-        raise BadLoop("pick two markers or more to make loops between")
+        raise BadLoopError("pick two markers or more to make loops between")
     ends = _Ends(conn, group_id=group_id, needs_end=False)
-    pairs = [
-        (first, second)
-        for first, second in zip(run, run[1:], strict=False)
-        if not ends.taken(first, second)
-    ]
+    pairs = [(first, second) for first, second in pairwise(run) if not ends.taken(first, second)]
     if not pairs:
-        raise BadLoop("those loops are there already")
-    label = (
-        f"add loop {ends.name(*pairs[0])}"
-        if len(pairs) == 1
-        else f"add {len(pairs)} loops"
-    )
+        raise BadLoopError("those loops are there already")
+    label = f"add loop {ends.name(*pairs[0])}" if len(pairs) == 1 else f"add {len(pairs)} loops"
     with undo.step(conn, label=label, now=now):
         return [
             _create(conn, group_id=group_id, start=first, end=second, now=now)
@@ -151,13 +145,11 @@ def create_run(
         ]
 
 
-def merge(
-    conn: sqlite3.Connection, *, group_id: int, loop_ids: list[int], now: datetime
-) -> Loop:
+def merge(conn: sqlite3.Connection, *, group_id: int, loop_ids: list[int], now: datetime) -> Loop:
     """The loops replaced by one from the earliest start to the latest end."""
     picked = _of_group(conn, group_id=group_id, loop_ids=loop_ids)
     if len(picked) < 2:
-        raise BadLoop("pick two loops or more to merge")
+        raise BadLoopError("pick two loops or more to merge")
     ends = _Ends(conn, group_id=group_id, needs_end=True)
     spans = [ends.show(one) for one in picked]
     first = min(spans, key=lambda one: one.start_ms)
@@ -177,7 +169,7 @@ def delete_many(
 ) -> None:
     """The loops gone, in one step."""
     if not loop_ids:
-        raise BadLoop("pick a loop to delete")
+        raise BadLoopError("pick a loop to delete")
     picked = _of_group(conn, group_id=group_id, loop_ids=loop_ids)
     if len(picked) == 1:
         ends = _Ends(conn, group_id=group_id, needs_end=False)
@@ -197,7 +189,7 @@ def markers_in_order(
     wanted = set(marker_ids)
     named = markers.for_group(conn, group_id=group_id)
     if not wanted <= {one.marker.id for one in named}:
-        raise BadLoop("those are not all markers of this track set")
+        raise BadLoopError("those are not all markers of this track set")
     return [one.marker.id for one in named if one.marker.id in wanted]
 
 
@@ -207,28 +199,22 @@ def markers_in_order(
 class _Ends:
     """A set's markers, read once, to name loops and work out their times."""
 
-    def __init__(
-        self, conn: sqlite3.Connection, *, group_id: int, needs_end: bool
-    ) -> None:
+    def __init__(self, conn: sqlite3.Connection, *, group_id: int, needs_end: bool) -> None:
         if repo.get_media_group(conn, group_id) is None:
-            raise UnknownLoop(group_id)
+            raise UnknownLoopError(group_id)
         self.conn = conn
         self.group_id = group_id
         self.named: dict[int, Named] = {
             one.marker.id: one for one in markers.for_group(conn, group_id=group_id)
         }
-        self.length = (
-            _length_ms(conn, group_id=group_id, named=self.named) if needs_end else None
-        )
+        self.length = _length_ms(conn, group_id=group_id, named=self.named) if needs_end else None
 
     def at(self, marker_id: int | None, *, end: bool) -> int:
         if marker_id is None:
             if not end:
                 return 0
             if self.length is None:
-                self.length = _length_ms(
-                    self.conn, group_id=self.group_id, named=self.named
-                )
+                self.length = _length_ms(self.conn, group_id=self.group_id, named=self.named)
             return self.length
         return self.named[marker_id].marker.at_ms
 
@@ -240,13 +226,13 @@ class _Ends:
     def check(self, start: int | None, end: int | None) -> None:
         for marker_id in (start, end):
             if marker_id is not None and marker_id not in self.named:
-                raise BadLoop("a loop runs between two markers of this track set")
+                raise BadLoopError("a loop runs between two markers of this track set")
         if start is not None and start == end:
-            raise BadLoop("a loop needs two different markers")
+            raise BadLoopError("a loop needs two different markers")
         if end is not None and self.at(start, end=False) >= self.at(end, end=True):
-            raise BadLoop("a loop's end must come after its start")
+            raise BadLoopError("a loop's end must come after its start")
         if self.taken(start, end) is not None:
-            raise BadLoop(f"there is a loop {self.name(start, end)} already")
+            raise BadLoopError(f"there is a loop {self.name(start, end)} already")
 
     def taken(self, start: int | None, end: int | None) -> Loop | None:
         return next(
@@ -273,9 +259,7 @@ class _Ends:
         )
 
 
-def _length_ms(
-    conn: sqlite3.Connection, *, group_id: int, named: dict[int, Named]
-) -> int:
+def _length_ms(conn: sqlite3.Connection, *, group_id: int, named: dict[int, Named]) -> int:
     """The set's length, which is where END is: the first track's, as drills read it.
 
     With no readable track, the last marker stands in, so a loop to END still
@@ -305,12 +289,10 @@ def _create(
     )
 
 
-def _of_group(
-    conn: sqlite3.Connection, *, group_id: int, loop_ids: list[int]
-) -> list[Loop]:
+def _of_group(conn: sqlite3.Connection, *, group_id: int, loop_ids: list[int]) -> list[Loop]:
     if repo.get_media_group(conn, group_id) is None:
-        raise UnknownLoop(group_id)
+        raise UnknownLoopError(group_id)
     found = [repo.get_loop(conn, loop_id) for loop_id in dict.fromkeys(loop_ids)]
     if any(one is None or one.group_id != group_id for one in found):
-        raise UnknownLoop("those are not all loops of this track set")
+        raise UnknownLoopError("those are not all loops of this track set")
     return [one for one in found if one is not None]

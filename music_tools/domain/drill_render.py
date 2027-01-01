@@ -56,8 +56,7 @@ def render_timeline(
     """
     if len(members) != len(timeline.tracks):
         raise ValueError(
-            f"the timeline has {len(timeline.tracks)} tracks, but"
-            f" {len(members)} files were given"
+            f"the timeline has {len(timeline.tracks)} tracks, but {len(members)} files were given"
         )
     if not timeline.clips:
         raise ValueError("the timeline plays nothing, so there is nothing to render")

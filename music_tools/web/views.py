@@ -54,9 +54,7 @@ def chrome(conn: sqlite3.Connection, *, now: datetime) -> dict[str, Any]:
         "running": running,
         "running_exercise": exercise,
         "running_media": (
-            media.exercise_media(conn, exercise_id=exercise.id)
-            if exercise is not None
-            else []
+            media.exercise_media(conn, exercise_id=exercise.id) if exercise is not None else []
         ),
     }
 
@@ -97,15 +95,11 @@ def today_context(
         "day_has_entries": bool(summary.entries),
         "live": now,
         "modules_by_id": modules_by_id(conn),
-        **history_context(
-            conn, now=now, before=today + timedelta(days=1) if ended else today
-        ),
+        **history_context(conn, now=now, before=today + timedelta(days=1) if ended else today),
     }
 
 
-def day_context(
-    conn: sqlite3.Connection, *, now: datetime, day: date
-) -> dict[str, Any]:
+def day_context(conn: sqlite3.Connection, *, now: datetime, day: date) -> dict[str, Any]:
     """One day on its own — today's log, or a finished block, shown open."""
     is_today = is_live_day(conn, day=day, now=now)
     return {
@@ -120,9 +114,7 @@ def day_context(
     }
 
 
-def history_context(
-    conn: sqlite3.Connection, *, now: datetime, before: date
-) -> dict[str, Any]:
+def history_context(conn: sqlite3.Connection, *, now: datetime, before: date) -> dict[str, Any]:
     """One page of finished days, and the date the next page starts from.
 
     One row more than the page is read, and thrown away: it is the cheapest
@@ -134,9 +126,7 @@ def history_context(
     return {
         "group_order": group_order(conn),
         "studios": repo.studio_groups(conn),
-        "bar_scale": max(
-            (total.seconds for day in shown for total in day.groups), default=0
-        ),
+        "bar_scale": max((total.seconds for day in shown for total in day.groups), default=0),
         "history": shown,
         "more_before": days[PAGE_OF_DAYS - 1].day if len(days) > PAGE_OF_DAYS else None,
     }
@@ -144,9 +134,7 @@ def history_context(
 
 def modules_by_id(conn: sqlite3.Connection) -> dict[int, Module]:
     """Enough to name the module a due row belongs to, without a join."""
-    return {
-        module.id: module for module in repo.list_modules(conn, include_archived=True)
-    }
+    return {module.id: module for module in repo.list_modules(conn, include_archived=True)}
 
 
 #: How much of a name the finder needs before it searches every module.
@@ -198,8 +186,7 @@ def finder_context(
         "finder_module": module_id,
         # With nothing running, a row can still be logged as already played:
         # the start that was never pressed (`session.stop_exercise`).
-        "backfill": current_entry(conn, now=now) is None
-        and last_close(conn, now=now) is not None,
+        "backfill": current_entry(conn, now=now) is None and last_close(conn, now=now) is not None,
         "found": found,
         "modules_by_id": modules_by_id(conn),
         "studios": repo.studio_groups(conn),
@@ -229,7 +216,7 @@ def catalogue_context(
 ) -> dict[str, Any]:
     """The three columns of the catalogue: modules, one module's exercises, a card.
 
-    Raises `catalogue.NotFound` for an address naming something that is not
+    Raises `catalogue.NotFoundError` for an address naming something that is not
     there, or an exercise that is not in the module named with it.
     """
     today = practice_day_for(now)
@@ -238,29 +225,21 @@ def catalogue_context(
     if module_id is not None:
         module = repo.get_module(conn, module_id)
         if module is None:
-            raise catalogue.NotFound(f"module {module_id}")
+            raise catalogue.NotFoundError(f"module {module_id}")
         exercises = [
             row
-            for row in repo.exercises_due(
-                conn, module_id=module.id, include_archived=True
-            )
+            for row in repo.exercises_due(conn, module_id=module.id, include_archived=True)
             if archived or row.archived_at is None
         ]
     exercise = None
     if exercise_id is not None:
         exercise = repo.get_exercise(conn, exercise_id)
         if exercise is None or module is None or exercise.module_id != module.id:
-            raise catalogue.NotFound(f"exercise {exercise_id} in that module")
-    rows = (
-        repo.exercises_due(conn, module_id=module.id, include_archived=True)
-        if module
-        else []
-    )
+            raise catalogue.NotFoundError(f"exercise {exercise_id} in that module")
+    rows = repo.exercises_due(conn, module_id=module.id, include_archived=True) if module else []
     return {
         **chrome(conn, now=now),
-        "summaries": catalogue.module_overview(
-            conn, today=today, include_archived=archived
-        ),
+        "summaries": catalogue.module_overview(conn, today=today, include_archived=archived),
         "module": module,
         "module_size": len(rows),
         "module_deletable": not any(_logged(conn, row) for row in rows),
@@ -286,9 +265,7 @@ def card_context(conn: sqlite3.Connection, exercise: Exercise) -> dict[str, Any]
         "studio": studio,
         "deletable": not _logged(conn, exercise),
         "targets": [
-            module
-            for module in repo.list_modules(conn)
-            if module.id != exercise.module_id
+            module for module in repo.list_modules(conn) if module.id != exercise.module_id
         ],
     }
 
@@ -298,7 +275,7 @@ def _logged(conn: sqlite3.Connection, exercise: Exercise) -> bool:
     return repo.count_entries_for_exercise(conn, exercise.id) > 0
 
 
-class NotInStudio(LookupError):
+class NotInStudioError(LookupError):
     """No such track set, or a drill that is not one of its own."""
 
 
@@ -318,10 +295,10 @@ def studio_context(
     group = repo.get_media_group(conn, group_id)
     exercise = repo.get_exercise(conn, group.exercise_id) if group else None
     if group is None or exercise is None:
-        raise NotInStudio("no track set with that id")
+        raise NotInStudioError("no track set with that id")
     script = repo.get_drill(conn, drill_id) if drill_id is not None else None
     if drill_id is not None and (script is None or script.group_id != group_id):
-        raise NotInStudio("no drill with that id in this track set")
+        raise NotInStudioError("no drill with that id in this track set")
     card = next(
         card
         for card in media.exercise_media(conn, exercise_id=exercise.id)

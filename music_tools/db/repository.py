@@ -117,10 +117,9 @@ def create_module(
     slug: str | None = None,
     position: int | None = None,
 ) -> Module:
+    """Add a module, last in the order unless `position` says otherwise."""
     if position is None:
-        position = conn.execute(
-            "SELECT coalesce(max(position), 0) + 1 FROM module"
-        ).fetchone()[0]
+        position = conn.execute("SELECT coalesce(max(position), 0) + 1 FROM module").fetchone()[0]
     cursor = conn.execute(
         "INSERT INTO module (name, slug, log_group, position) VALUES (?, ?, ?, ?)",
         (name, slug or slugify(name), log_group, position),
@@ -129,6 +128,7 @@ def create_module(
 
 
 def get_module(conn: sqlite3.Connection, module_id: int) -> Module | None:
+    """The module with this id, archived or not, or `None`."""
     row = conn.execute("SELECT * FROM module WHERE id = ?", (module_id,)).fetchone()
     return Module.model_validate(dict(row)) if row else None
 
@@ -142,9 +142,8 @@ def find_module(conn: sqlite3.Connection, name: str) -> Module | None:
     return Module.model_validate(dict(row)) if row else None
 
 
-def list_modules(
-    conn: sqlite3.Connection, *, include_archived: bool = False
-) -> list[Module]:
+def list_modules(conn: sqlite3.Connection, *, include_archived: bool = False) -> list[Module]:
+    """The modules in their order, without the archived ones unless asked."""
     rows = conn.execute(
         "SELECT * FROM module WHERE (? OR archived_at IS NULL) ORDER BY position, name",
         (include_archived,),
@@ -153,6 +152,7 @@ def list_modules(
 
 
 def update_module(conn: sqlite3.Connection, module_id: int, **fields) -> Module:
+    """Change the given columns, and answer with the module as it now is."""
     columns = _check_columns(fields, MODULE_COLUMNS)
     conn.execute(
         f"UPDATE module SET {', '.join(f'{c} = ?' for c in columns)} WHERE id = ?",
@@ -169,25 +169,25 @@ def delete_module(conn: sqlite3.Connection, module_id: int) -> None:
 # --- exercises --------------------------------------------------------------
 
 
-def create_exercise(
-    conn: sqlite3.Connection, *, module_id: int, name: str, **fields
-) -> Exercise:
+def create_exercise(conn: sqlite3.Connection, *, module_id: int, name: str, **fields) -> Exercise:
+    """Add an exercise to a module, with any other columns given."""
     values = {"module_id": module_id, "name": name, **fields}
     columns = _check_columns(values, EXERCISE_COLUMNS)
     cursor = conn.execute(
-        f"INSERT INTO exercise ({', '.join(columns)})"
-        f" VALUES ({', '.join('?' for _ in columns)})",
+        f"INSERT INTO exercise ({', '.join(columns)}) VALUES ({', '.join('?' for _ in columns)})",
         [_encode(values[column]) for column in columns],
     )
     return _require(get_exercise(conn, _row_id(cursor)), "exercise")
 
 
 def get_exercise(conn: sqlite3.Connection, exercise_id: int) -> Exercise | None:
+    """The exercise with this id, archived or not, or `None`."""
     row = conn.execute("SELECT * FROM exercise WHERE id = ?", (exercise_id,)).fetchone()
     return Exercise.model_validate(dict(row)) if row else None
 
 
 def update_exercise(conn: sqlite3.Connection, exercise_id: int, **fields) -> Exercise:
+    """Change the given columns, and answer with the exercise as it now is."""
     columns = _check_columns(fields, EXERCISE_COLUMNS)
     conn.execute(
         f"UPDATE exercise SET {', '.join(f'{c} = ?' for c in columns)} WHERE id = ?",
@@ -202,6 +202,7 @@ def delete_exercise(conn: sqlite3.Connection, exercise_id: int) -> None:
 
 
 def count_entries_for_exercise(conn: sqlite3.Connection, exercise_id: int) -> int:
+    """How many lines of the log were played against this exercise."""
     return conn.execute(
         "SELECT count(*) FROM practice_entry WHERE exercise_id = ?", (exercise_id,)
     ).fetchone()[0]
@@ -284,22 +285,22 @@ def create_media_group(
     added_at: datetime,
     label: str | None = None,
 ) -> MediaGroup:
+    """Add an empty media group to an exercise."""
     cursor = conn.execute(
-        "INSERT INTO media_group (exercise_id, label, position, added_at)"
-        " VALUES (?, ?, ?, ?)",
+        "INSERT INTO media_group (exercise_id, label, position, added_at) VALUES (?, ?, ?, ?)",
         (exercise_id, label, position, added_at.isoformat()),
     )
     return _require(get_media_group(conn, _row_id(cursor)), "media group")
 
 
 def get_media_group(conn: sqlite3.Connection, group_id: int) -> MediaGroup | None:
+    """The media group with this id, or `None`."""
     row = conn.execute("SELECT * FROM media_group WHERE id = ?", (group_id,)).fetchone()
     return MediaGroup.model_validate(dict(row)) if row else None
 
 
-def media_groups_for_exercise(
-    conn: sqlite3.Connection, *, exercise_id: int
-) -> list[MediaGroup]:
+def media_groups_for_exercise(conn: sqlite3.Connection, *, exercise_id: int) -> list[MediaGroup]:
+    """An exercise's media groups, in their order."""
     rows = conn.execute(
         "SELECT * FROM media_group WHERE exercise_id = ? ORDER BY position, id",
         (exercise_id,),
@@ -307,9 +308,7 @@ def media_groups_for_exercise(
     return [MediaGroup.model_validate(dict(row)) for row in rows]
 
 
-def studio_groups(
-    conn: sqlite3.Connection, *, exercise_id: int | None = None
-) -> dict[int, int]:
+def studio_groups(conn: sqlite3.Connection, *, exercise_id: int | None = None) -> dict[int, int]:
     """Each exercise with a sound file, to its first track set: its studio."""
     rows = conn.execute(
         "SELECT exercise_id, id FROM ("
@@ -326,6 +325,7 @@ def studio_groups(
 
 
 def update_media_group(conn: sqlite3.Connection, group_id: int, **fields) -> MediaGroup:
+    """Change the given columns, and answer with the group as it now is."""
     columns = _check_columns(fields, MEDIA_GROUP_COLUMNS)
     conn.execute(
         f"UPDATE media_group SET {', '.join(f'{c} = ?' for c in columns)} WHERE id = ?",
@@ -348,6 +348,7 @@ def create_media_source(
     added_at: datetime,
     **fields,
 ) -> MediaSource:
+    """Add a file or a link to an exercise, with any other columns given."""
     values = {
         "exercise_id": exercise_id,
         "kind": kind,
@@ -365,15 +366,13 @@ def create_media_source(
 
 
 def get_media_source(conn: sqlite3.Connection, source_id: int) -> MediaSource | None:
-    row = conn.execute(
-        "SELECT * FROM media_source WHERE id = ?", (source_id,)
-    ).fetchone()
+    """The media source with this id, or `None`."""
+    row = conn.execute("SELECT * FROM media_source WHERE id = ?", (source_id,)).fetchone()
     return MediaSource.model_validate(dict(row)) if row else None
 
 
-def media_sources_for_exercise(
-    conn: sqlite3.Connection, *, exercise_id: int
-) -> list[MediaSource]:
+def media_sources_for_exercise(conn: sqlite3.Connection, *, exercise_id: int) -> list[MediaSource]:
+    """An exercise's media sources, in their order."""
     rows = conn.execute(
         "SELECT * FROM media_source WHERE exercise_id = ? ORDER BY position, id",
         (exercise_id,),
@@ -381,9 +380,7 @@ def media_sources_for_exercise(
     return [MediaSource.model_validate(dict(row)) for row in rows]
 
 
-def media_sources_in_group(
-    conn: sqlite3.Connection, *, group_id: int
-) -> list[MediaSource]:
+def media_sources_in_group(conn: sqlite3.Connection, *, group_id: int) -> list[MediaSource]:
     """The tracks of one set, in the order they play down the mixer strip."""
     rows = conn.execute(
         "SELECT * FROM media_source WHERE group_id = ? ORDER BY position, id",
@@ -392,19 +389,18 @@ def media_sources_in_group(
     return [MediaSource.model_validate(dict(row)) for row in rows]
 
 
-def update_media_source(
-    conn: sqlite3.Connection, source_id: int, **fields
-) -> MediaSource:
+def update_media_source(conn: sqlite3.Connection, source_id: int, **fields) -> MediaSource:
+    """Change the given columns, and answer with the source as it now is."""
     columns = _check_columns(fields, MEDIA_SOURCE_COLUMNS)
     conn.execute(
-        f"UPDATE media_source SET {', '.join(f'{c} = ?' for c in columns)}"
-        " WHERE id = ?",
+        f"UPDATE media_source SET {', '.join(f'{c} = ?' for c in columns)} WHERE id = ?",
         [_encode(fields[column]) for column in columns] + [source_id],
     )
     return _require(get_media_source(conn, source_id), "media source")
 
 
 def delete_media_source(conn: sqlite3.Connection, source_id: int) -> None:
+    """Remove the row. The file it points at is the player's, and stays."""
     conn.execute("DELETE FROM media_source WHERE id = ?", (source_id,))
 
 
@@ -449,9 +445,9 @@ def create_drill(
     created_at: datetime,
     source: str = "",
 ) -> Drill:
+    """Add a drill to a media group, created and last changed at one moment."""
     cursor = conn.execute(
-        "INSERT INTO drill (group_id, name, source, created_at, updated_at)"
-        " VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO drill (group_id, name, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
         (
             group_id,
             name,
@@ -464,11 +460,13 @@ def create_drill(
 
 
 def get_drill(conn: sqlite3.Connection, drill_id: int) -> Drill | None:
+    """The drill with this id, or `None`."""
     row = conn.execute("SELECT * FROM drill WHERE id = ?", (drill_id,)).fetchone()
     return Drill.model_validate(dict(row)) if row else None
 
 
 def drills_for_group(conn: sqlite3.Connection, *, group_id: int) -> list[Drill]:
+    """A media group's drills, by name."""
     rows = conn.execute(
         "SELECT * FROM drill WHERE group_id = ? ORDER BY name, id",
         (group_id,),
@@ -477,6 +475,7 @@ def drills_for_group(conn: sqlite3.Connection, *, group_id: int) -> list[Drill]:
 
 
 def update_drill(conn: sqlite3.Connection, drill_id: int, **fields: Any) -> Drill:
+    """Change the given columns, and answer with the drill as it now is."""
     columns = _check_columns(fields, DRILL_COLUMNS)
     conn.execute(
         f"UPDATE drill SET {', '.join(f'{c} = ?' for c in columns)} WHERE id = ?",
@@ -486,6 +485,7 @@ def update_drill(conn: sqlite3.Connection, drill_id: int, **fields: Any) -> Dril
 
 
 def delete_drill(conn: sqlite3.Connection, drill_id: int) -> None:
+    """Remove the drill."""
     conn.execute("DELETE FROM drill WHERE id = ?", (drill_id,))
 
 
@@ -501,6 +501,7 @@ def create_marker(
     name: str | None = None,
     laid: bool = False,
 ) -> Marker:
+    """Add a marker to a media group; `laid` says a grid put it there."""
     cursor = conn.execute(
         "INSERT INTO marker (group_id, kind, at_ms, name, laid) VALUES (?, ?, ?, ?, ?)",
         (group_id, kind, at_ms, name, int(laid)),
@@ -509,11 +510,13 @@ def create_marker(
 
 
 def get_marker(conn: sqlite3.Connection, marker_id: int) -> Marker | None:
+    """The marker with this id, or `None`."""
     row = conn.execute("SELECT * FROM marker WHERE id = ?", (marker_id,)).fetchone()
     return Marker.model_validate(dict(row)) if row else None
 
 
 def markers_for_group(conn: sqlite3.Connection, *, group_id: int) -> list[Marker]:
+    """A media group's markers, in time order."""
     rows = conn.execute(
         "SELECT * FROM marker WHERE group_id = ? ORDER BY at_ms, id", (group_id,)
     ).fetchall()
@@ -521,6 +524,7 @@ def markers_for_group(conn: sqlite3.Connection, *, group_id: int) -> list[Marker
 
 
 def update_marker(conn: sqlite3.Connection, marker_id: int, **fields: Any) -> Marker:
+    """Change the given columns, and answer with the marker as it now is."""
     columns = _check_columns(fields, MARKER_COLUMNS)
     conn.execute(
         f"UPDATE marker SET {', '.join(f'{c} = ?' for c in columns)} WHERE id = ?",
@@ -530,6 +534,7 @@ def update_marker(conn: sqlite3.Connection, marker_id: int, **fields: Any) -> Ma
 
 
 def delete_marker(conn: sqlite3.Connection, marker_id: int) -> None:
+    """Remove the marker."""
     conn.execute("DELETE FROM marker WHERE id = ?", (marker_id,))
 
 
@@ -544,6 +549,7 @@ def create_loop(
     end_marker_id: int | None,
     created_at: datetime,
 ) -> Loop:
+    """Add a loop to a media group; `None` for a marker is that end of the set."""
     cursor = conn.execute(
         "INSERT INTO loop (group_id, start_marker_id, end_marker_id, created_at)"
         " VALUES (?, ?, ?, ?)",
@@ -553,46 +559,41 @@ def create_loop(
 
 
 def get_loop(conn: sqlite3.Connection, loop_id: int) -> Loop | None:
+    """The loop with this id, or `None`."""
     row = conn.execute("SELECT * FROM loop WHERE id = ?", (loop_id,)).fetchone()
     return Loop.model_validate(dict(row)) if row else None
 
 
 def loops_for_group(conn: sqlite3.Connection, *, group_id: int) -> list[Loop]:
-    rows = conn.execute(
-        "SELECT * FROM loop WHERE group_id = ? ORDER BY id", (group_id,)
-    ).fetchall()
+    """A media group's loops, in the order they were made."""
+    rows = conn.execute("SELECT * FROM loop WHERE group_id = ? ORDER BY id", (group_id,)).fetchall()
     return [Loop.model_validate(dict(row)) for row in rows]
 
 
 def delete_loop(conn: sqlite3.Connection, loop_id: int) -> None:
+    """Remove the loop. Its markers stay."""
     conn.execute("DELETE FROM loop WHERE id = ?", (loop_id,))
 
 
 # --- days and entries -------------------------------------------------------
 
 
-def create_day(
-    conn: sqlite3.Connection, *, day: date, notes: str | None = None
-) -> PracticeDay:
+def create_day(conn: sqlite3.Connection, *, day: date, notes: str | None = None) -> PracticeDay:
+    """Add a practice day."""
     cursor = conn.execute(
         "INSERT INTO practice_day (day, notes) VALUES (?, ?)", (day.isoformat(), notes)
     )
-    row = conn.execute(
-        "SELECT * FROM practice_day WHERE id = ?", (_row_id(cursor),)
-    ).fetchone()
+    row = conn.execute("SELECT * FROM practice_day WHERE id = ?", (_row_id(cursor),)).fetchone()
     return PracticeDay.model_validate(dict(row))
 
 
 def get_day(conn: sqlite3.Connection, day: date) -> PracticeDay | None:
-    row = conn.execute(
-        "SELECT * FROM practice_day WHERE day = ?", (day.isoformat(),)
-    ).fetchone()
+    """The practice day on this date, or `None`."""
+    row = conn.execute("SELECT * FROM practice_day WHERE day = ?", (day.isoformat(),)).fetchone()
     return PracticeDay.model_validate(dict(row)) if row else None
 
 
-def set_day_ended(
-    conn: sqlite3.Connection, day_id: int, ended_at: datetime | None
-) -> PracticeDay:
+def set_day_ended(conn: sqlite3.Connection, day_id: int, ended_at: datetime | None) -> PracticeDay:
     """Stamp a day as ended, or clear the stamp to open it again."""
     conn.execute(
         "UPDATE practice_day SET ended_at = ? WHERE id = ?",
@@ -603,13 +604,12 @@ def set_day_ended(
 
 
 def list_days(conn: sqlite3.Connection) -> list[PracticeDay]:
+    """Every practice day, oldest first."""
     rows = conn.execute("SELECT * FROM practice_day ORDER BY day").fetchall()
     return [PracticeDay.model_validate(dict(row)) for row in rows]
 
 
-def days_before(
-    conn: sqlite3.Connection, *, before: date, limit: int
-) -> list[PracticeDay]:
+def days_before(conn: sqlite3.Connection, *, before: date, limit: int) -> list[PracticeDay]:
     """The days strictly before `before`, most recent first: a page of history."""
     rows = conn.execute(
         "SELECT * FROM practice_day WHERE day < ? ORDER BY day DESC LIMIT ?",
@@ -621,6 +621,7 @@ def days_before(
 def create_entry(
     conn: sqlite3.Connection, *, day_id: int, started_at: datetime, **fields
 ) -> PracticeEntry:
+    """Add a line to a day's log, with any other columns given."""
     values = {"day_id": day_id, "started_at": started_at, **fields}
     columns = _check_columns(values, ENTRY_COLUMNS)
     cursor = conn.execute(
@@ -632,17 +633,16 @@ def create_entry(
 
 
 def get_entry(conn: sqlite3.Connection, entry_id: int) -> PracticeEntry | None:
-    row = conn.execute(
-        "SELECT * FROM practice_entry WHERE id = ?", (entry_id,)
-    ).fetchone()
+    """The log line with this id, or `None`."""
+    row = conn.execute("SELECT * FROM practice_entry WHERE id = ?", (entry_id,)).fetchone()
     return PracticeEntry.model_validate(dict(row)) if row else None
 
 
 def update_entry(conn: sqlite3.Connection, entry_id: int, **fields) -> PracticeEntry:
+    """Change the given columns, and answer with the line as it now is."""
     columns = _check_columns(fields, ENTRY_COLUMNS)
     conn.execute(
-        f"UPDATE practice_entry SET {', '.join(f'{c} = ?' for c in columns)}"
-        " WHERE id = ?",
+        f"UPDATE practice_entry SET {', '.join(f'{c} = ?' for c in columns)} WHERE id = ?",
         [_encode(fields[column]) for column in columns] + [entry_id],
     )
     return _require(get_entry(conn, entry_id), "entry")
@@ -656,12 +656,11 @@ def close_entry(
 
 
 def delete_entry(conn: sqlite3.Connection, entry_id: int) -> None:
+    """Remove the line from the log."""
     conn.execute("DELETE FROM practice_entry WHERE id = ?", (entry_id,))
 
 
-def running_entry(
-    conn: sqlite3.Connection, *, day_id: int | None = None
-) -> PracticeEntry | None:
+def running_entry(conn: sqlite3.Connection, *, day_id: int | None = None) -> PracticeEntry | None:
     """The entry with no end — the running clock the sheet kept by hand."""
     row = conn.execute(
         "SELECT * FROM practice_entry WHERE ended_at IS NULL"
@@ -671,9 +670,7 @@ def running_entry(
     return PracticeEntry.model_validate(dict(row)) if row else None
 
 
-def running_entries_before(
-    conn: sqlite3.Connection, *, day_id: int
-) -> list[PracticeEntry]:
+def running_entries_before(conn: sqlite3.Connection, *, day_id: int) -> list[PracticeEntry]:
     """Entries still running on some earlier day: time nobody attributed."""
     rows = conn.execute(
         "SELECT * FROM practice_entry WHERE ended_at IS NULL AND day_id != ?",
@@ -683,6 +680,7 @@ def running_entries_before(
 
 
 def entries_for_day(conn: sqlite3.Connection, day_id: int) -> list[PracticeEntry]:
+    """A day's log, in the order it was played."""
     rows = conn.execute(
         "SELECT * FROM practice_entry WHERE day_id = ? ORDER BY started_at, id",
         (day_id,),

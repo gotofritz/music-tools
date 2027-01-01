@@ -52,9 +52,7 @@ def test_stereo_gives_the_same_shape_as_mono(tmp_path, cache):
 
 
 # @openspec playback#peaks
-def test_a_clip_shorter_than_the_bucket_count_still_returns_every_bucket(
-    tmp_path, cache
-):
+def test_a_clip_shorter_than_the_bucket_count_still_returns_every_bucket(tmp_path, cache):
     path = wav(tmp_path / "tiny.wav", [100, -100, 200])
 
     result = waveform.peaks(path, buckets=8, cache=cache)
@@ -67,7 +65,7 @@ def test_peaks_are_cached_beside_the_renders(tmp_path, cache, monkeypatch):
     path = wav(tmp_path / "a.wav", [0, 1000, -1000, 0] * 10)
     first = waveform.peaks(path, buckets=4, cache=cache)
     monkeypatch.setattr(
-        waveform.AudioSegment, "from_file", lambda *a, **k: pytest.fail("decoded")
+        waveform.AudioSegment, "from_file", lambda *_a, **_k: pytest.fail("decoded")
     )
 
     second = waveform.peaks(path, buckets=4, cache=cache)
@@ -90,7 +88,7 @@ def test_a_file_that_cannot_be_decoded_is_a_render_error(tmp_path, cache):
     junk = tmp_path / "junk.mp3"
     junk.write_bytes(b"not audio")
 
-    with pytest.raises(render.RenderError, match="junk.mp3"):
+    with pytest.raises(render.RenderError, match=r"junk\.mp3"):
         waveform.peaks(junk, buckets=4, cache=cache)
 
 
@@ -120,15 +118,11 @@ def test_each_part_is_its_own_cache_entry(tmp_path, cache):
 
 
 # @openspec playback#part-refused
-@pytest.mark.parametrize(
-    ("start", "end"), [(0.5, 0.5), (0.6, 0.2), (-0.1, 0.5), (0.5, 2.0)]
-)
-def test_a_part_that_is_empty_or_outside_the_file_is_refused(
-    tmp_path, cache, start, end
-):
+@pytest.mark.parametrize(("start", "end"), [(0.5, 0.5), (0.6, 0.2), (-0.1, 0.5), (0.5, 2.0)])
+def test_a_part_that_is_empty_or_outside_the_file_is_refused(tmp_path, cache, start, end):
     path = wav(tmp_path / "a.wav", [0] * 8000)  # one second
 
-    with pytest.raises(waveform.BadPart):
+    with pytest.raises(waveform.BadPartError):
         waveform.peaks(path, buckets=4, cache=cache, start=start, end=end)
 
 

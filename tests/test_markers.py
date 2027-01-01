@@ -17,9 +17,7 @@ NOW = datetime(2026, 12, 29, 3, 0)
 def group(db):
     module = repo.create_module(db, name="SONGS", log_group="REPERTOIRE")
     exercise = repo.create_exercise(db, module_id=module.id, name="le freak")
-    return repo.create_media_group(
-        db, exercise_id=exercise.id, position=0, added_at=NOW
-    ).id
+    return repo.create_media_group(db, exercise_id=exercise.id, position=0, added_at=NOW).id
 
 
 def add(db, group, kind, at_ms):
@@ -139,20 +137,20 @@ def test_markers_are_listed_by_time(db, group):
 def test_a_time_before_the_start_is_refused(db, group):
     kept = add(db, group, "bar", 0)
 
-    with pytest.raises(markers.BadMarker):
+    with pytest.raises(markers.BadMarkerError):
         add(db, group, "bar", -1)
-    with pytest.raises(markers.BadMarker):
+    with pytest.raises(markers.BadMarkerError):
         markers.move(db, marker_id=kept.id, at_ms=-5, now=NOW)
 
 
 # @openspec track-markers#no-such-set
 def test_a_marker_needs_a_set(db):
-    with pytest.raises(markers.UnknownMarker):
+    with pytest.raises(markers.UnknownMarkerError):
         markers.add(db, group_id=404, kind="bar", at_ms=0, now=NOW)
 
 
 def test_an_unknown_kind_is_refused(db, group):
-    with pytest.raises(markers.BadMarker):
+    with pytest.raises(markers.BadMarkerError):
         add(db, group, "downbeat", 0)
 
 
@@ -255,7 +253,7 @@ def test_a_marker_moved_onto_another_is_refused(db, group):
     add(db, group, "bar", 0)
     beat = add(db, group, "beat", 1000)
 
-    with pytest.raises(markers.BadMarker):
+    with pytest.raises(markers.BadMarkerError):
         markers.move(db, marker_id=beat.id, at_ms=40, now=NOW)
 
     assert [n.marker.at_ms for n in markers.for_group(db, group_id=group)] == [
@@ -276,11 +274,11 @@ def test_deleting_a_bar_renumbers_those_after_it(db, group):
 
 
 def test_an_unknown_marker_is_refused(db, group):
-    with pytest.raises(markers.UnknownMarker):
+    with pytest.raises(markers.UnknownMarkerError):
         markers.move(db, marker_id=404, at_ms=0, now=NOW)
-    with pytest.raises(markers.UnknownMarker):
+    with pytest.raises(markers.UnknownMarkerError):
         markers.delete(db, marker_id=404, now=NOW)
-    with pytest.raises(markers.UnknownMarker):
+    with pytest.raises(markers.UnknownMarkerError):
         markers.rename(db, marker_id=404, name="x", now=NOW)
 
 
@@ -349,16 +347,14 @@ def test_a_name_that_could_mean_another_marker_is_refused(db, group, phrase, nam
     first = markers.for_group(db, group_id=group)[0].marker
     markers.rename(db, marker_id=first.id, name="Intro", now=NOW)
 
-    with pytest.raises(markers.BadMarker):
+    with pytest.raises(markers.BadMarkerError):
         markers.rename(db, marker_id=phrase.id, name=name, now=NOW)
 
 
 def test_a_marker_may_keep_its_own_custom_name(db, group, phrase):
     markers.rename(db, marker_id=phrase.id, name="chorus", now=NOW)
 
-    assert markers.rename(db, marker_id=phrase.id, name="Chorus", now=NOW).name == (
-        "Chorus"
-    )
+    assert markers.rename(db, marker_id=phrase.id, name="Chorus", now=NOW).name == ("Chorus")
 
 
 # Undo
@@ -409,9 +405,7 @@ def test_the_undo_labels_name_the_marker(db, group, phrase):
 def other_group(db, group):
     first = repo.get_media_group(db, group)
     assert first is not None
-    return repo.create_media_group(
-        db, exercise_id=first.exercise_id, position=1, added_at=NOW
-    ).id
+    return repo.create_media_group(db, exercise_id=first.exercise_id, position=1, added_at=NOW).id
 
 
 def steps(db) -> int:
@@ -456,17 +450,15 @@ def test_a_batch_follows_the_moment_rule_in_order(db, group):
 
 
 def test_a_batch_with_a_bad_tap_adds_none(db, group):
-    with pytest.raises(markers.BadMarker):
-        markers.add_many(
-            db, group_id=group, taps=[("beat", 500), ("beat", -3)], now=NOW
-        )
+    with pytest.raises(markers.BadMarkerError):
+        markers.add_many(db, group_id=group, taps=[("beat", 500), ("beat", -3)], now=NOW)
 
     assert shown(db, group) == []
 
 
 # @openspec track-markers#nudged-together
 def test_markers_are_nudged_together(db, group):
-    one, two, still = (add(db, group, "beat", at) for at in (0, 500, 2000))
+    one, two, _still = (add(db, group, "beat", at) for at in (0, 500, 2000))
 
     markers.nudge(db, group_id=group, marker_ids=[one.id, two.id], by_ms=10, now=NOW)
 
@@ -494,11 +486,9 @@ def test_a_nudge_onto_a_still_marker_or_before_the_start_moves_none(db, group):
     one, two, _ = (add(db, group, "beat", at) for at in (0, 500, 600))
     before = journaled_rows(db)
 
-    with pytest.raises(markers.BadMarker):
-        markers.nudge(
-            db, group_id=group, marker_ids=[one.id, two.id], by_ms=80, now=NOW
-        )
-    with pytest.raises(markers.BadMarker):
+    with pytest.raises(markers.BadMarkerError):
+        markers.nudge(db, group_id=group, marker_ids=[one.id, two.id], by_ms=80, now=NOW)
+    with pytest.raises(markers.BadMarkerError):
         markers.nudge(db, group_id=group, marker_ids=[one.id], by_ms=-1, now=NOW)
 
     assert journaled_rows(db) == before
@@ -509,9 +499,7 @@ def test_markers_are_deleted_together(db, group):
     kept, *gone = (add(db, group, "bar", at) for at in (0, 1000, 2000, 3000))
     last = add(db, group, "bar", 4000)
 
-    markers.delete_many(
-        db, group_id=group, marker_ids=[marker.id for marker in gone], now=NOW
-    )
+    markers.delete_many(db, group_id=group, marker_ids=[marker.id for marker in gone], now=NOW)
 
     assert [n.marker.id for n in markers.for_group(db, group_id=group)] == [
         kept.id,
@@ -527,11 +515,9 @@ def test_another_sets_marker_is_refused(db, group, other_group):
     theirs = add(db, other_group, "bar", 0)
     before = journaled_rows(db)
 
-    with pytest.raises(markers.UnknownMarker):
-        markers.nudge(
-            db, group_id=group, marker_ids=[mine.id, theirs.id], by_ms=10, now=NOW
-        )
-    with pytest.raises(markers.UnknownMarker):
+    with pytest.raises(markers.UnknownMarkerError):
+        markers.nudge(db, group_id=group, marker_ids=[mine.id, theirs.id], by_ms=10, now=NOW)
+    with pytest.raises(markers.UnknownMarkerError):
         markers.delete_many(db, group_id=group, marker_ids=[theirs.id], now=NOW)
 
     assert journaled_rows(db) == before
@@ -604,8 +590,7 @@ def test_changes_a_move_that_keeps_the_order_changes_nothing():
 def picks(conn, stems) -> list[int]:
     """Two bars a second apart, at 0.5 s and 1.5 s of the four second stems."""
     return [
-        markers.add(conn, group_id=stems, kind="bar", at_ms=at, now=NOW).id
-        for at in (500, 1500)
+        markers.add(conn, group_id=stems, kind="bar", at_ms=at, now=NOW).id for at in (500, 1500)
     ]
 
 
@@ -623,10 +608,7 @@ def lay(conn, stems, ids, *, bars=1, beats=4, offbeats=False, phrase_every=2):
 
 
 def kinds_at(conn, stems) -> dict[int, str]:
-    return {
-        one.marker.at_ms: one.marker.kind
-        for one in markers.for_group(conn, group_id=stems)
-    }
+    return {one.marker.at_ms: one.marker.kind for one in markers.for_group(conn, group_id=stems)}
 
 
 # @openspec track-markers#laid
@@ -680,18 +662,14 @@ def test_laying_again_replaces_only_the_last_grid(conn, stems):
 def test_an_edited_grid_marker_is_the_players(conn, stems):
     ids = picks(conn, stems)
     lay(conn, stems, ids, phrase_every=0)
-    found = {
-        one.marker.at_ms: one.marker for one in markers.for_group(conn, group_id=stems)
-    }
+    found = {one.marker.at_ms: one.marker for one in markers.for_group(conn, group_id=stems)}
     markers.move(conn, marker_id=found[2500].id, at_ms=2600, now=NOW)
     markers.rename(conn, marker_id=found[3500].id, name="out", now=NOW)
     markers.nudge(conn, group_id=stems, marker_ids=[found[750].id], by_ms=-10, now=NOW)
 
     lay(conn, stems, ids, phrase_every=0)
 
-    kept = {
-        one.marker.at_ms: one.marker for one in markers.for_group(conn, group_id=stems)
-    }
+    kept = {one.marker.at_ms: one.marker for one in markers.for_group(conn, group_id=stems)}
     assert not kept[2600].laid and kept[3500].name == "out" and not kept[740].laid
     assert kept[2500].laid
 
@@ -710,37 +688,32 @@ def test_clearing_the_grid_leaves_the_players_markers(conn, stems):
 
 
 def test_clearing_with_no_grid_is_refused(conn, stems):
-    with pytest.raises(markers.BadMarker, match="no grid"):
+    with pytest.raises(markers.BadMarkerError, match="no grid"):
         markers.clear_grid(conn, group_id=stems, now=NOW)
 
 
 # @openspec track-markers#refused
 def test_a_grid_needs_two_bar_markers_of_the_set(conn, stems, le_freak):
     ids = picks(conn, stems)
-    group = repo.create_media_group(
-        conn, exercise_id=le_freak.id, position=1, added_at=NOW
-    ).id
+    group = repo.create_media_group(conn, exercise_id=le_freak.id, position=1, added_at=NOW).id
     beat = markers.add(conn, group_id=stems, kind="beat", at_ms=3000, now=NOW)
     other = markers.add(conn, group_id=group, kind="bar", at_ms=0, now=NOW)
 
-    with pytest.raises(markers.BadMarker, match="two bar markers"):
+    with pytest.raises(markers.BadMarkerError, match="two bar markers"):
         lay(conn, stems, [ids[0]])
-    with pytest.raises(markers.BadMarker, match="two bar markers"):
+    with pytest.raises(markers.BadMarkerError, match="two bar markers"):
         lay(conn, stems, [ids[0], beat.id])
-    with pytest.raises(markers.UnknownMarker):
+    with pytest.raises(markers.UnknownMarkerError):
         lay(conn, stems, [ids[0], other.id])
-    with pytest.raises(markers.BadMarker, match="200 ms"):
+    with pytest.raises(markers.BadMarkerError, match="200 ms"):
         lay(conn, stems, ids, bars=8)
     assert len(markers.for_group(conn, group_id=stems)) == 3
 
 
 def test_a_grid_needs_a_track_to_lay_over(db, group):
-    ids = [
-        markers.add(db, group_id=group, kind="bar", at_ms=at, now=NOW).id
-        for at in (0, 1000)
-    ]
+    ids = [markers.add(db, group_id=group, kind="bar", at_ms=at, now=NOW).id for at in (0, 1000)]
 
-    with pytest.raises(markers.BadMarker, match="no track"):
+    with pytest.raises(markers.BadMarkerError, match="no track"):
         markers.lay_grid(
             db,
             group_id=group,
@@ -797,9 +770,9 @@ def test_a_kind_it_has_already_changes_nothing(db, group):
 
 def test_a_kind_change_refuses_an_unknown_kind_or_another_sets_marker(db, group):
     bar = add(db, group, "bar", 0)
-    with pytest.raises(markers.BadMarker):
+    with pytest.raises(markers.BadMarkerError):
         retype(db, group, [bar.id], "chorus")
-    with pytest.raises(markers.UnknownMarker):
+    with pytest.raises(markers.UnknownMarkerError):
         retype(db, group, [bar.id + 99], "beat")
 
 
@@ -808,9 +781,7 @@ def test_a_retyped_grid_marker_is_the_players(conn, stems):
     ids = picks(conn, stems)
     lay(conn, stems, ids, phrase_every=0)
     beat = next(
-        one.marker
-        for one in markers.for_group(conn, group_id=stems)
-        if one.marker.at_ms == 750
+        one.marker for one in markers.for_group(conn, group_id=stems) if one.marker.at_ms == 750
     )
 
     markers.retype(conn, group_id=stems, marker_ids=[beat.id], kind="offbeat", now=NOW)

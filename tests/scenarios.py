@@ -29,9 +29,7 @@ FORM = "<capability>#[<requirement>#]<scenario>"
 
 def slug(text: str) -> str:
     """NFKC, lower case, every run of other characters than letters and digits a `-`."""
-    return re.sub(r"[\W_]+", "-", unicodedata.normalize("NFKC", text).lower()).strip(
-        "-"
-    )
+    return re.sub(r"[\W_]+", "-", unicodedata.normalize("NFKC", text).lower()).strip("-")
 
 
 class Scenario(NamedTuple):
@@ -92,11 +90,7 @@ def references(tests_dir: Path) -> list[tuple[str, str]]:
     for path in sorted(tests_dir.rglob("test_*.py")):
         where = path.relative_to(tests_dir).as_posix()
         with path.open("rb") as source:
-            comments = [
-                t
-                for t in tokenize.tokenize(source.readline)
-                if t.type == tokenize.COMMENT
-            ]
+            comments = [t for t in tokenize.tokenize(source.readline) if t.type == tokenize.COMMENT]
         found.extend(
             (match[1], f"{where}:{t.start[0]}")
             for t in comments

@@ -33,8 +33,7 @@ def markers(*, names: dict[float, str] | None = None) -> list[Marker]:
         at = bar * 4 * BEAT
         out.append(mark("bar", at, names.get(at)))
         out.extend(
-            mark("beat", at + beat * BEAT, names.get(at + beat * BEAT))
-            for beat in range(1, 4)
+            mark("beat", at + beat * BEAT, names.get(at + beat * BEAT)) for beat in range(1, 4)
         )
     return out
 
@@ -138,9 +137,7 @@ def test_off_beats_are_points():
 
 # @openspec loop-scripts#old-bar-names
 def test_the_old_bar_names_say_what_to_write(run):
-    assert error(run, "[BAR7]") == (
-        "line 1, column 2: BAR7 is not a name any more: write M7"
-    )
+    assert error(run, "[BAR7]") == ("line 1, column 2: BAR7 is not a name any more: write M7")
     assert error(run, "[bar7.b3]") == (
         "line 1, column 2: bar7.b3 is not a name any more: write M7.B3"
     )
@@ -153,9 +150,7 @@ def test_a_kind_the_set_does_not_have(run):
 
 
 def test_an_unknown_marker_of_a_kind_names_the_ones_there_are(run):
-    assert error(run, "[B40]") == (
-        "line 1, column 2: no beat called B40; the set has B1–B32"
-    )
+    assert error(run, "[B40]") == ("line 1, column 2: no beat called B40; the set has B1–B32")
 
 
 # @openspec loop-scripts#labels
@@ -192,9 +187,7 @@ def test_an_empty_range_plays_nothing_and_says_so(run):
     timeline = run("[M6:M2]\n[M1]")
 
     assert spans(timeline) == [(0.0, 2.0)]
-    assert timeline.warnings == [
-        "line 1: [M6:M2] ends before it starts, so it plays nothing"
-    ]
+    assert timeline.warnings == ["line 1: [M6:M2] ends before it starts, so it plays nothing"]
 
 
 # Repeats
@@ -219,9 +212,7 @@ def test_a_passage_repeated_for_a_duration_never_stops_mid_pass(run):
 
 # @openspec loop-scripts#block
 def test_a_block_repeats_a_sequence(run):
-    timeline = run(
-        "repeat 8:\n    [M2:M8]  bass=100 drums=100\n    [M2:M8]  bass=0   drums=100\n"
-    )
+    timeline = run("repeat 8:\n    [M2:M8]  bass=100 drums=100\n    [M2:M8]  bass=0   drums=100\n")
 
     assert spans(timeline) == [(2.0, 16.0)] * 16
     assert levels(timeline) == [(1.0, 1.0), (0.0, 1.0)] * 8
@@ -345,9 +336,7 @@ def test_a_bigger_set_names_the_four_tracks_it_uses(run):
 
 # @openspec loop-scripts#unknown-bar
 def test_an_unknown_bar_names_the_bars_there_are(run):
-    assert error(run, "[M1]\n[M19]") == (
-        "line 2, column 2: no bar called M19; the set has M1–M8"
-    )
+    assert error(run, "[M1]\n[M19]") == ("line 2, column 2: no bar called M19; the set has M1–M8")
 
 
 # @openspec loop-scripts#unknown-bar
@@ -357,9 +346,7 @@ def test_an_unknown_beat(run):
 
 # @openspec loop-scripts#unknown-bar
 def test_an_unknown_name(run):
-    assert error(run, "[CHORUS]") == (
-        "line 1, column 2: no bar, beat or name called CHORUS"
-    )
+    assert error(run, "[CHORUS]") == ("line 1, column 2: no bar, beat or name called CHORUS")
 
 
 # @openspec loop-scripts#unknown-track
@@ -371,23 +358,18 @@ def test_an_unknown_track_names_the_tracks_there_are(run):
 
 def test_start_alone_is_a_point_not_a_range(run):
     assert error(run, "[START]") == (
-        "line 1, column 2: START is a point, not a span;"
-        " give it an end, like [START:END]"
+        "line 1, column 2: START is a point, not a span; give it an end, like [START:END]"
     )
 
 
 # @openspec loop-scripts#wrong-shape
 def test_a_level_out_of_range(run):
-    assert error(run, "[M1] bass=150") == (
-        "line 1, column 11: a level runs from 0 to 100, not 150"
-    )
+    assert error(run, "[M1] bass=150") == ("line 1, column 11: a level runs from 0 to 100, not 150")
 
 
 # @openspec loop-scripts#wrong-shape
 def test_a_missing_colon_after_repeat(run):
-    assert error(run, "repeat 3\n    [M1]") == (
-        "line 1, column 9: expected ':' after repeat 3"
-    )
+    assert error(run, "repeat 3\n    [M1]") == ("line 1, column 9: expected ':' after repeat 3")
 
 
 def test_an_indent_with_nothing_to_belong_to(run):
@@ -425,9 +407,7 @@ def test_a_header_after_the_first_passage(run):
 
 # @openspec loop-scripts#out-of-range-or-place
 def test_speed_and_pitch_out_of_range(run):
-    assert error(run, "speed 40%") == (
-        "line 1, column 7: a speed runs from 50% to 100%, not 40%"
-    )
+    assert error(run, "speed 40%") == ("line 1, column 7: a speed runs from 50% to 100%, not 40%")
     assert error(run, "pitch 13") == (
         "line 1, column 7: a pitch runs from -12 to +12 semitones, not 13"
     )
@@ -556,9 +536,7 @@ def test_an_empty_script_is_an_empty_timeline(run):
 
 # @openspec loop-scripts#past-the-end
 def test_a_range_past_the_end_stops_at_the_end(score):
-    timeline = compile_script(
-        "[M7:M8]", score=Score.of(markers(), 15.0), tracks=("bass",)
-    )
+    timeline = compile_script("[M7:M8]", score=Score.of(markers(), 15.0), tracks=("bass",))
 
     assert spans(timeline) == [(12.0, 15.0)]
 
@@ -608,9 +586,7 @@ def test_arithmetic_on_a_loop_variable(run):
 
 # @openspec loop-scripts#arithmetic
 def test_a_loop_bound_can_come_from_the_loop_around_it(run):
-    timeline = run(
-        "repeat w in 1..2:\n    repeat s in 1..{3-w}:\n        [M{s}:M{s+w-1}]\n"
-    )
+    timeline = run("repeat w in 1..2:\n    repeat s in 1..{3-w}:\n        [M{s}:M{s+w-1}]\n")
 
     assert spans(timeline) == [(0.0, 2.0), (2.0, 4.0), (0.0, 4.0)]
 
@@ -621,16 +597,13 @@ def test_a_loop_bound_names_a_loop_that_exists(run):
         "line 1, column 16: no loop variable called w in {w}"
     )
     assert error(run, "repeat s in {/}..2:\n    [M1]") == (
-        "line 1, column 13: cannot read {/}: use whole numbers, loop variables,"
-        " + - * and brackets"
+        "line 1, column 13: cannot read {/}: use whole numbers, loop variables, + - * and brackets"
     )
 
 
 # @openspec loop-scripts#counting
 def test_loop_variables_nest(run):
-    timeline = run(
-        "repeat a in 1..2:\n    repeat b in 1..2:\n        [M{(a - 1) * 2 + b}]\n"
-    )
+    timeline = run("repeat a in 1..2:\n    repeat b in 1..2:\n        [M{(a - 1) * 2 + b}]\n")
 
     assert spans(timeline) == [(0.0, 2.0), (2.0, 4.0), (4.0, 6.0), (6.0, 8.0)]
 
@@ -719,13 +692,17 @@ def test_a_lane_after_a_silent_passage_brings_one_track_back(run):
         ),
         (
             "repeat n in 1..2:\n    [M{n/2}]",
-            "line 2, column 6: cannot read M{n/2}: use whole numbers, loop"
-            " variables, + - * and brackets",
+            (
+                "line 2, column 6: cannot read M{n/2}: use whole numbers, loop"
+                " variables, + - * and brackets"
+            ),
         ),
         (
             "repeat n in 1..2:\n    [M{n + }]",
-            "line 2, column 6: cannot read M{n + }: use whole numbers, loop"
-            " variables, + - * and brackets",
+            (
+                "line 2, column 6: cannot read M{n + }: use whole numbers, loop"
+                " variables, + - * and brackets"
+            ),
         ),
         (
             "repeat n in 1..2.5:\n    [M1]",
@@ -757,8 +734,10 @@ def test_a_lane_after_a_silent_passage_brings_one_track_back(run):
         ),
         (
             "[M1]\n    bass each phrase: [B1]=0",
-            "line 2, column 15: each bar is the only one so far; phrases and"
-            " beats need markers the score does not have yet",
+            (
+                "line 2, column 15: each bar is the only one so far; phrases and"
+                " beats need markers the score does not have yet"
+            ),
         ),
         (
             "[M1]\n    bass: [M1]",

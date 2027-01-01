@@ -22,7 +22,7 @@ Peak = tuple[float, float]
 SLACK_S = 0.05
 
 
-class BadPart(ValueError):
+class BadPartError(ValueError):
     """A part of a file that is empty, or not inside it."""
 
 
@@ -35,8 +35,9 @@ def peaks(
     start: float | None = None,
     end: float | None = None,
 ) -> list[Peak]:
-    """`buckets` (min, max) pairs in -1..1 over the whole file, or over the
-    part from `start` to `end`, in seconds, when both are given.
+    """`buckets` (min, max) pairs in -1..1 over the whole file, or a part of it.
+
+    The part is from `start` to `end`, in seconds, when both are given.
 
     Mono and stereo give the same shape: a bucket spans a range of frames and
     takes the extremes of every channel in it. A bucket with no frames in it
@@ -45,7 +46,7 @@ def peaks(
     part = None
     if start is not None or end is not None:
         if start is None or end is None or not 0 <= start < end:
-            raise BadPart(f"{start} to {end} s is not a part of the file")
+            raise BadPartError(f"{start} to {end} s is not a part of the file")
         part = (start, end)
 
     def produce(source: Path, out: Path) -> None:
@@ -63,9 +64,7 @@ def peaks(
     return [(low, high) for low, high in json.loads(cached.read_text())]
 
 
-def _reduce(
-    path: Path, *, buckets: int, part: tuple[float, float] | None
-) -> list[Peak]:
+def _reduce(path: Path, *, buckets: int, part: tuple[float, float] | None) -> list[Peak]:
     try:
         audio = AudioSegment.from_file(path)
     except CouldntDecodeError:
@@ -79,9 +78,7 @@ def _reduce(
     if part is not None:
         rate = audio.frame_rate
         if part[1] > frames / rate + SLACK_S:
-            raise BadPart(
-                f"{path}: {part[1]} s is past its end at {frames / rate:.3f} s"
-            )
+            raise BadPartError(f"{path}: {part[1]} s is past its end at {frames / rate:.3f} s")
         first = round(part[0] * rate)
         count = max(0, min(frames, round(part[1] * rate)) - first)
 

@@ -1,7 +1,7 @@
-# Created by frip discover. Declare or correct component functions here.
-# "unknown" means not decided yet: detection still applies.
+# Created by frip discover. Declare or correct the tags of each component here.
+# {} declares nothing: frip goes by the files.
 components:
-  .: {function: unknown}
+  .: {tags: [fastapi, starlette, htmx]}
 synced:
   .:
     make/common: {version: 3, path: mk/common.mk}
@@ -9,7 +9,7 @@ synced:
     github/settings: {version: 4, path: infra/modules/repository/main.tf}
     github/pr-title: {version: 2, path: .github/workflows/pr-title.yml}
     github/audit-python: {version: 1, path: .github/workflows/audit-python.yml}
-    agents/common: {version: 4, path: .agents/rules/common.md}
+    agents/common: {version: 5, path: .agents/rules/common.md}
     agents/deai: {version: 1, path: .agents/skills/deai/SKILL.md}
     agents/openspec: {version: 1, path: .agents/rules/openspec.md}
     agents/ponytail: {version: 1, path: .agents/skills/ponytail/SKILL.md}
@@ -21,3 +21,6 @@ synced:
     github/release-python: {version: 2, path: .github/workflows/release-python.yml}
     docs/contributing: {version: 1, path: CONTRIBUTING.md}
     docs/license: {version: 1, path: LICENSE}
+    tooling/gitignore: {version: 1, path: .gitignore}
+    tooling/pre-commit: {version: 1, path: .pre-commit-config.yaml}
+    tooling/ruff: {version: 1, path: ruff.shared.toml}

@@ -67,9 +67,7 @@ def test_undo_takes_back_an_insert(stocked):
 def test_undo_puts_back_an_update(stocked):
     before = rows(stocked)
     with undo.step(stocked, label="edit", now=NOW):
-        stocked.execute(
-            "UPDATE exercise SET name = 'Stomp', notes = 'x', speed = '80%'"
-        )
+        stocked.execute("UPDATE exercise SET name = 'Stomp', notes = 'x', speed = '80%'")
 
     undo.undo(stocked, now=NOW)
 
@@ -128,9 +126,9 @@ def test_writes_outside_a_step_are_not_journaled(stocked):
 
 
 def test_undo_with_nothing_to_undo_refuses(stocked):
-    with pytest.raises(undo.NothingToUndo):
+    with pytest.raises(undo.NothingToUndoError):
         undo.undo(stocked, now=NOW)
-    with pytest.raises(undo.NothingToRedo):
+    with pytest.raises(undo.NothingToRedoError):
         undo.redo(stocked, now=NOW)
 
 
@@ -183,7 +181,7 @@ def test_the_stack_stops_at_the_start_of_the_practice_day(stocked):
 
     morning = datetime(2026, 7, 6, 4, 30)
     assert undo.newest(stocked, now=morning) == undo.Newest(None, None)
-    with pytest.raises(undo.NothingToUndo):
+    with pytest.raises(undo.NothingToUndoError):
         undo.undo(stocked, now=morning)
     assert stocked.execute("SELECT count(*) FROM undo_step").fetchone()[0] == 0
 
@@ -200,8 +198,7 @@ def test_a_step_on_a_new_day_prunes_the_old_ones(stocked):
     assert labels == ["today"]
     assert (
         stocked.execute(
-            "SELECT count(*) FROM undo_row"
-            " WHERE step_id NOT IN (SELECT id FROM undo_step)"
+            "SELECT count(*) FROM undo_row WHERE step_id NOT IN (SELECT id FROM undo_step)"
         ).fetchone()[0]
         == 0
     )
@@ -237,9 +234,7 @@ def _writers(module) -> dict[str, bool]:
     import inspect
 
     tree = ast.parse(inspect.getsource(module))
-    functions = {
-        node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)
-    }
+    functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
 
     def calls(node) -> set[str]:
         found = set()
@@ -276,9 +271,7 @@ def _writers(module) -> dict[str, bool]:
     }
 
 
-@pytest.mark.parametrize(
-    "name", ["session", "catalogue", "media", "drills", "markers", "loops"]
-)
+@pytest.mark.parametrize("name", ["session", "catalogue", "media", "drills", "markers", "loops"])
 def test_every_public_write_holds_an_undo_step(name):
     import importlib
 
@@ -296,9 +289,7 @@ def test_a_catalogue_edit_then_a_discard_undo_newest_first(db):
 
     songs = catalogue.add_module(db, name="SONGS", log_group="REPERTOIRE", now=NOW)
     freak = catalogue.add_exercise(db, module_id=songs.id, name="le freak", now=NOW)
-    started = session.start_exercise(
-        db, exercise_id=freak.id, now=NOW, rng=SteadyRandom()
-    )
+    started = session.start_exercise(db, exercise_id=freak.id, now=NOW, rng=SteadyRandom())
     catalogue.update_exercise(db, freak.id, notes="slap the 16ths", now=NOW)
     session.discard_entry(db, entry_id=started.entry.id, now=NOW)
 

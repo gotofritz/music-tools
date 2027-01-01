@@ -16,13 +16,12 @@ mistyped path is a mistake to fix, not an error to hide.
 import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
-from datetime import datetime
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import (
     APIRouter,
     BackgroundTasks,
-    Depends,
     Form,
     HTTPException,
     Query,
@@ -35,10 +34,10 @@ from music_tools.domain import media, waveform
 from music_tools.domain import render as renders
 from music_tools.domain.models import Exercise, MediaSource
 from music_tools.web.deps import (
+    Conn,
+    Now,
     exercise_ratio,
     fragment_or_redirect,
-    get_conn,
-    get_now,
     render,
 )
 
@@ -66,7 +65,7 @@ def _playable_path(conn: sqlite3.Connection, source_id: int) -> Path:
         raise HTTPException(status_code=404, detail="only sound files are played")
     try:
         path = media.resolve_within_roots(source.path)
-    except media.OutsideRoots as outside:
+    except media.OutsideRootsError as outside:
         raise HTTPException(status_code=403, detail=str(outside)) from None
     if not path.is_file():
         # The row is fine and the world has moved: a collision with what the
@@ -76,9 +75,7 @@ def _playable_path(conn: sqlite3.Connection, source_id: int) -> Path:
 
 
 @router.get("/media/{source_id}/file")
-def media_file(
-    source_id: int, conn: sqlite3.Connection = Depends(get_conn)
-) -> FileResponse:
+def media_file(source_id: int, conn: Conn) -> FileResponse:
     """The file itself, as it sits on disk. Never copied, only read.
 
     `FileResponse` answers range requests on its own — `Accept-Ranges: bytes`,
@@ -91,11 +88,12 @@ def media_file(
 
 @router.get("/media/{source_id}/audio")
 def media_audio(
+    *,
     source_id: int,
-    speed: float = Query(1.0, ge=renders.MIN_SPEED, le=renders.MAX_SPEED),
-    semitones: int = Query(0, ge=-renders.MAX_SEMITONES, le=renders.MAX_SEMITONES),
-    mono: bool = Query(False),
-    conn: sqlite3.Connection = Depends(get_conn),
+    speed: Annotated[float, Query(ge=renders.MIN_SPEED, le=renders.MAX_SPEED)] = 1.0,
+    semitones: Annotated[int, Query(ge=-renders.MAX_SEMITONES, le=renders.MAX_SEMITONES)] = 0,
+    mono: Annotated[bool, Query()] = False,
+    conn: Conn,
 ) -> FileResponse:
     """What the player plays: the file's audio, at `speed` and `semitones`.
 
@@ -118,11 +116,12 @@ def media_audio(
 
 @router.get("/media/{source_id}/peaks")
 def media_peaks(
+    *,
     source_id: int,
-    buckets: int = Query(2000, ge=1, le=10_000),
+    buckets: Annotated[int, Query(ge=1, le=10_000)] = 2000,
     start: float | None = None,
     end: float | None = None,
-    conn: sqlite3.Connection = Depends(get_conn),
+    conn: Conn,
 ) -> dict[str, object]:
     """The waveform as `buckets` min/max pairs, and the length in seconds.
 
@@ -134,23 +133,24 @@ def media_peaks(
             peaks = waveform.peaks(
                 path, buckets=buckets, cache=renders.cache_dir(), start=start, end=end
             )
-        except waveform.BadPart as bad:
+        except waveform.BadPartError as bad:
             raise HTTPException(status_code=400, detail=str(bad)) from None
         return {"duration": renders.duration_seconds(path), "peaks": peaks}
 
 
 @router.post("/exercises/{exercise_id}/media")
 def attach(
+    *,
     request: Request,
     background: BackgroundTasks,
     exercise_id: int,
-    kind: str = Form("file"),
-    value: str | None = Form(None),
-    path: str | None = Form(None),
-    label: str | None = Form(None),
-    group_id: int | None = Form(None),
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    kind: Annotated[str, Form()] = "file",
+    value: Annotated[str | None, Form()] = None,
+    path: Annotated[str | None, Form()] = None,
+    label: Annotated[str | None, Form()] = None,
+    group_id: Annotated[int | None, Form()] = None,
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """Attach a sound file to an exercise.
 
@@ -176,9 +176,7 @@ def attach(
     return fragment_or_redirect(request, _list(request, conn, exercise_id))
 
 
-def _prerender(
-    conn: sqlite3.Connection, background: BackgroundTasks, *, group_id: int
-) -> None:
+def _prerender(conn: sqlite3.Connection, background: BackgroundTasks, *, group_id: int) -> None:
     """Render a set at the speeds the slider will ask for, after answering.
 
     Every member, because a second track turns a stereo lone file into a mono
@@ -207,8 +205,8 @@ def _prerender(
 def detach(
     request: Request,
     source_id: int,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """Take an attachment off an exercise. The file itself is left alone.
 
@@ -225,9 +223,9 @@ def detach(
 def move(
     request: Request,
     source_id: int,
-    direction: str = Form(...),
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    direction: Annotated[str, Form()],
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """Move a card one place up or down the exercise."""
     source = _source(conn, source_id)
@@ -240,6 +238,7 @@ def move(
 
 @router.api_route("/media/{source_id}", methods=["PATCH", "POST"])
 def describe(
+    *,
     request: Request,
     source_id: int,
     label: str | None = Form(None),
@@ -247,8 +246,8 @@ def describe(
     pan: float | None = Form(None),
     muted: bool = Form(False),
     offset_ms: int | None = Form(None),
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """Name a track, and set where it sits in the mix and in time.
 
@@ -272,12 +271,13 @@ def describe(
 
 @router.post("/media/{source_id}/edit")
 def edit(
+    *,
     request: Request,
     source_id: int,
-    value: str | None = Form(None),
-    label: str | None = Form(None),
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    value: Annotated[str | None, Form()] = None,
+    label: Annotated[str | None, Form()] = None,
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """The row's edit box: what an attachment points at, and its name.
 
@@ -297,11 +297,12 @@ def edit(
 
 @router.post("/groups/{group_id}/label")
 def label_set(
+    *,
     request: Request,
     group_id: int,
-    label: str | None = Form(None),
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    label: Annotated[str | None, Form()] = None,
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """Name a set as a whole: "stems", "with click"."""
     group = repo.get_media_group(conn, group_id)
@@ -331,23 +332,21 @@ def _reporting() -> Generator[None]:
     A path that is wrong or missing is something the player typed and can
     retype: 400, with the message the domain wrote. A set that will not take
     another member, or a file that is already attached, is a collision with what
-    is already there: 409, like every other `InUse` in this app.
+    is already there: 409, like every other `InUseError` in this app.
     """
     try:
         yield
-    except media.NotFound:
-        raise HTTPException(
-            status_code=404, detail="no exercise with that id"
-        ) from None
-    except media.UnknownMedia:
+    except media.NotFoundError:
+        raise HTTPException(status_code=404, detail="no exercise with that id") from None
+    except media.UnknownMediaError:
         raise HTTPException(status_code=404, detail="no media with that id") from None
     except (
-        media.DuplicateMedia,
-        media.SetTooBig,
-        media.MembersDisagree,
+        media.DuplicateMediaError,
+        media.SetTooBigError,
+        media.MembersDisagreeError,
     ) as refused:
         raise HTTPException(status_code=409, detail=str(refused)) from None
-    except (media.OutsideRoots, media.MissingFile, media.BadMedia) as wrong:
+    except (media.OutsideRootsError, media.MissingFileError, media.BadMediaError) as wrong:
         raise HTTPException(status_code=400, detail=str(wrong)) from None
 
 
@@ -377,6 +376,4 @@ def _list(request: Request, conn: sqlite3.Connection, exercise_id: int) -> str:
         return render("_row_media.html", exercise=exercise, cards=cards)
     if request.headers.get("HX-Target") != NOW_MEDIA_LIST:
         return render("_media_list.html", exercise=exercise, cards=cards)
-    return render(
-        "_media_list.html", exercise=exercise, cards=cards, list_id=NOW_MEDIA_LIST
-    )
+    return render("_media_list.html", exercise=exercise, cards=cards, list_id=NOW_MEDIA_LIST)

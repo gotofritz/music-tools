@@ -2,7 +2,7 @@
 
 import pytest
 
-from music_tools.domain.marker_grid import BadGrid, lay
+from music_tools.domain.marker_grid import BadGridError, lay
 
 
 def times(grid, kind: str) -> list[int]:
@@ -88,7 +88,7 @@ def test_a_beat_that_rounds_to_a_thousandth_of_a_third_does_not_drift():
     ],
 )
 def test_a_grid_that_cannot_be_laid(first, second, bars, beats, message):
-    with pytest.raises(BadGrid, match=message):
+    with pytest.raises(BadGridError, match=message):
         lay(
             first_ms=first,
             second_ms=second,

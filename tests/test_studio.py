@@ -29,9 +29,7 @@ def lone(conn, le_freak, roots):
     exercise = repo.create_exercise(
         conn, module_id=le_freak.module_id, name="alone", speed="75%", target_bpm=120
     )
-    source = media.attach(
-        conn, exercise_id=exercise.id, kind="file", path=str(path), now=NOW
-    )
+    source = media.attach(conn, exercise_id=exercise.id, kind="file", path=str(path), now=NOW)
     assert source.group_id is not None
     return source
 
@@ -40,9 +38,7 @@ def lone(conn, le_freak, roots):
 
 
 # @openspec studio#layout
-def test_the_studio_has_the_player_render_lists_and_drills_in_order(
-    client, stems, drill
-):
+def test_the_studio_has_the_player_render_lists_and_drills_in_order(client, stems, drill):
     page = client.get(f"/studio/{stems}").text
 
     parts = ['class="player set"', 'class="marker-tools"', 'class="tracks"']
@@ -57,9 +53,7 @@ def test_the_studio_has_the_player_render_lists_and_drills_in_order(
     work += r'.*</fieldset>\s*<fieldset class="studio-drills"'
     assert re.search(work, page, re.DOTALL)
     assert "<h1>le freak" in page
-    assert (
-        section(page, 'class="tracks"', 'id="drill-render"').count('class="track"') == 2
-    )
+    assert section(page, 'class="tracks"', 'id="drill-render"').count('class="track"') == 2
 
 
 # @openspec studio#controls-above-the-lanes
@@ -225,9 +219,7 @@ def test_moving_the_slider_saves_the_speed_as_an_undo_step(client, conn, lone):
 
 # @openspec playback#no-target
 def test_with_no_target_the_slider_sits_at_one_and_is_disabled(client, conn, lone):
-    conn.execute(
-        "UPDATE exercise SET target_bpm = NULL WHERE id = ?", (lone.exercise_id,)
-    )
+    conn.execute("UPDATE exercise SET target_bpm = NULL WHERE id = ?", (lone.exercise_id,))
     conn.commit()
 
     page = client.get(f"/studio/{lone.group_id}").text
@@ -283,9 +275,7 @@ def test_each_drill_is_an_option_linking_to_it(client, conn, stems, drill):
     assert options.count('role="option"') == 2
     verse = section(options, f'data-id="{drill.id}"', "</li>")
     assert 'aria-selected="true"' in verse
-    assert 'aria-selected="false"' in section(
-        options, f'data-id="{chorus.id}"', "</li>"
-    )
+    assert 'aria-selected="false"' in section(options, f'data-id="{chorus.id}"', "</li>")
 
 
 # @openspec studio#new-drill-in-the-pulldown
@@ -293,9 +283,7 @@ def test_the_new_drill_box_is_the_first_entry(client, conn, stems, drill):
     options = menu(client.get(f"/studio/{stems}").text)
     new = section(options, f'action="/groups/{stems}/drills"', "</form>")
 
-    assert options.index(f'action="/groups/{stems}/drills"') < options.index(
-        'role="option"'
-    )
+    assert options.index(f'action="/groups/{stems}/drills"') < options.index('role="option"')
     assert 'name="name"' in new and "required" in new
 
 

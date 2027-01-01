@@ -14,6 +14,7 @@ HOST = "127.0.0.1"
 
 
 def main(env: Mapping[str, str]) -> None:
+    """Start the app as `env` says."""
     port = int(env.get("PORT") or 8567)
     db_path = default_db_path()
     print(f"serving {db_path} on http://{HOST}:{port}/", flush=True)

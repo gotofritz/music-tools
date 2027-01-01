@@ -6,6 +6,7 @@ hash of both and every file in it is disposable.
 
 import os
 import subprocess
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -32,7 +33,7 @@ class Producer:
         self.calls = 0
         self.payload = payload
 
-    def __call__(self, source: Path, out: Path) -> None:
+    def __call__(self, _source: Path, out: Path) -> None:
         self.calls += 1
         out.write_bytes(self.payload)
 
@@ -71,9 +72,7 @@ def test_the_key_changes_with_any_parameter(source):
 
 
 def test_the_order_parameters_are_written_in_does_not_matter(source):
-    assert render.cache_key(source, op="x", a=1, b=2) == render.cache_key(
-        source, b=2, a=1, op="x"
-    )
+    assert render.cache_key(source, op="x", a=1, b=2) == render.cache_key(source, b=2, a=1, op="x")
 
 
 # @openspec playback#same-request
@@ -97,14 +96,10 @@ def test_a_miss_renders_into_the_cache_and_a_hit_does_not(source, cache):
 # @openspec playback#entry-deleted
 def test_a_file_deleted_underneath_is_rendered_again(source, cache):
     produce = Producer()
-    cached = render.render_or_hit(
-        source, cache=cache, suffix=".wav", produce=produce, op="speed"
-    )
+    cached = render.render_or_hit(source, cache=cache, suffix=".wav", produce=produce, op="speed")
     cached.unlink()
 
-    again = render.render_or_hit(
-        source, cache=cache, suffix=".wav", produce=produce, op="speed"
-    )
+    again = render.render_or_hit(source, cache=cache, suffix=".wav", produce=produce, op="speed")
 
     assert again == cached
     assert again.read_bytes() == b"rendered"
@@ -112,23 +107,17 @@ def test_a_file_deleted_underneath_is_rendered_again(source, cache):
 
 
 # @openspec playback#render-fails
-def test_a_render_that_fails_leaves_nothing_behind_to_be_mistaken_for_one(
-    source, cache
-):
+def test_a_render_that_fails_leaves_nothing_behind_to_be_mistaken_for_one(source, cache):
     def broken(source: Path, out: Path) -> None:
         out.write_bytes(b"half")
         raise RuntimeError("ffmpeg fell over")
 
     with pytest.raises(RuntimeError):
-        render.render_or_hit(
-            source, cache=cache, suffix=".wav", produce=broken, op="speed"
-        )
+        render.render_or_hit(source, cache=cache, suffix=".wav", produce=broken, op="speed")
 
     assert list(cache.iterdir()) == []
     produce = Producer()
-    render.render_or_hit(
-        source, cache=cache, suffix=".wav", produce=produce, op="speed"
-    )
+    render.render_or_hit(source, cache=cache, suffix=".wav", produce=produce, op="speed")
     assert produce.calls == 1
 
 
@@ -152,12 +141,8 @@ def test_eviction_of_a_cache_that_is_not_there_is_nothing(cache):
 # @openspec playback#used-again
 def test_a_hit_counts_as_use_so_eviction_spares_it(source, cache):
     produce = Producer()
-    kept = render.render_or_hit(
-        source, cache=cache, suffix=".wav", produce=produce, op="a"
-    )
-    other = render.render_or_hit(
-        source, cache=cache, suffix=".wav", produce=produce, op="b"
-    )
+    kept = render.render_or_hit(source, cache=cache, suffix=".wav", produce=produce, op="a")
+    other = render.render_or_hit(source, cache=cache, suffix=".wav", produce=produce, op="b")
     os.utime(kept, (1_000, 1_000))
     os.utime(other, (2_000, 2_000))
 
@@ -199,9 +184,7 @@ def dominant_hz(path: Path) -> float:
 
     audio = AudioSegment.from_file(path).set_channels(1)
     samples = audio.get_array_of_samples()
-    crossings = sum(
-        1 for a, b in zip(samples, samples[1:]) if a < 0 <= b
-    )  # rising edges
+    crossings = sum(1 for a, b in pairwise(samples) if a < 0 <= b)  # rising edges
     return crossings / audio.duration_seconds
 
 
@@ -223,9 +206,7 @@ def test_an_octave_up_doubles_the_frequency_and_keeps_the_length(tmp_path, cache
     assert dominant_hz(shifted) == pytest.approx(880, rel=0.03)
     from pydub import AudioSegment
 
-    assert AudioSegment.from_file(shifted).duration_seconds == pytest.approx(
-        1.0, abs=0.05
-    )
+    assert AudioSegment.from_file(shifted).duration_seconds == pytest.approx(1.0, abs=0.05)
 
 
 def test_down_a_fifth_is_a_ratio_of_two_thirds(tmp_path, cache):
@@ -237,9 +218,7 @@ def test_down_a_fifth_is_a_ratio_of_two_thirds(tmp_path, cache):
 
 
 # @openspec playback#transposed
-def test_the_fallback_without_rubberband_keeps_pitch_and_length_too(
-    tmp_path, cache, monkeypatch
-):
+def test_the_fallback_without_rubberband_keeps_pitch_and_length_too(tmp_path, cache, monkeypatch):
     monkeypatch.setattr(render, "has_rubberband", lambda: False)
     path = sine(tmp_path / "a.wav")
 
@@ -248,9 +227,7 @@ def test_the_fallback_without_rubberband_keeps_pitch_and_length_too(
     from pydub import AudioSegment
 
     assert dominant_hz(shifted) == pytest.approx(880, rel=0.03)
-    assert AudioSegment.from_file(shifted).duration_seconds == pytest.approx(
-        1.0, abs=0.05
-    )
+    assert AudioSegment.from_file(shifted).duration_seconds == pytest.approx(1.0, abs=0.05)
 
 
 def test_a_shift_is_cached_per_amount(tmp_path, cache):
@@ -303,9 +280,7 @@ def test_speed_and_pitch_are_one_render(tmp_path, cache):
 
 # @openspec playback#slower
 @pytest.mark.parametrize("semitones", [0, 12, -12])
-def test_the_fallback_slows_down_without_rubberband_too(
-    tmp_path, cache, monkeypatch, semitones
-):
+def test_the_fallback_slows_down_without_rubberband_too(tmp_path, cache, monkeypatch, semitones):
     monkeypatch.setattr(render, "has_rubberband", lambda: False)
     path = sine(tmp_path / "a.wav")
 
@@ -363,9 +338,7 @@ def test_the_ladder_is_the_common_speeds_plus_the_exercises_own():
     assert render.speed_ladder(1.0) == (0.6, 0.7, 0.8, 0.9)
 
 
-def test_prerendering_fills_the_cache_so_the_slider_hits_it(
-    tmp_path, cache, monkeypatch
-):
+def test_prerendering_fills_the_cache_so_the_slider_hits_it(tmp_path, cache, monkeypatch):
     path = sine(tmp_path / "a.wav", seconds=0.2)
     render.prerender([path], speeds=(0.6, 0.8), mono=True, cache=cache)
     made = set(cache.iterdir())

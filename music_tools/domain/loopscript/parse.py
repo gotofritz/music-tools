@@ -51,6 +51,7 @@ class Range:
 
     @property
     def text(self) -> str:
+        """The target as a script writes it, brackets and all."""
         if self.end is None:
             return f"[{self.start.written}]"
         joint = ".." if self.to_start else ":"
@@ -66,6 +67,7 @@ class RangeName:
 
     @property
     def text(self) -> str:
+        """The target as a script writes it: its name."""
         return self.name
 
 
@@ -162,7 +164,7 @@ class Variable:
 @dataclass(frozen=True)
 class Repeat:
     count: Count | Variable
-    body: "list[Statement]"
+    body: list[Statement]
     where: Where
 
 
@@ -177,6 +179,7 @@ class Setting:
 
     @property
     def where(self) -> Where:
+        """The place of the token being read, for an error to point at."""
         return Where(self.token.line, self.token.column)
 
 
@@ -233,7 +236,7 @@ class _Parser:
         script = Script()
         while self.looking_at("NAME") and self.token.text.lower() in HEADERS:
             self.header(script)
-        script.body = self.statements(top=True)
+        script.body = self.statements()
         if not self.looking_at("EOF"):
             raise self.fail(f"unexpected {self.token.text!r}")
         return script
@@ -265,13 +268,13 @@ class _Parser:
         token = self.take()
         return token.text, Where(token.line, token.column)
 
-    def statements(self, *, top: bool = False) -> list[Statement]:
+    def statements(self) -> list[Statement]:
         body: list[Statement] = []
         while not (self.looking_at("EOF") or self.looking_at("DEDENT")):
-            body.append(self.statement(top=top))
+            body.append(self.statement())
         return body
 
-    def statement(self, *, top: bool) -> Statement:
+    def statement(self) -> Statement:
         token = self.token
         where = Where(token.line, token.column)
         if token.kind == "INDENT":
@@ -351,21 +354,15 @@ class _Parser:
         token = self.token
         where = Where(token.line, token.column)
         if token.kind != "NUMBER" or token.unit not in ("", "m", "s"):
-            raise self.fail(
-                f"expected a count, like 8, or a time, like 2m, after {after}"
-            )
+            raise self.fail(f"expected a count, like 8, or a time, like 2m, after {after}")
         self.take()
         if token.unit == "":
             if token.value != int(token.value) or token.value < 1:
-                raise self.fail(
-                    f"a count is a whole number from 1, not {token.text}", token
-                )
+                raise self.fail(f"a count is a whole number from 1, not {token.text}", token)
             return Count(int(token.value), None, token.text, where)
         seconds = token.value * (60 if token.unit == "m" else 1)
         if seconds <= 0:
-            raise self.fail(
-                f"a time to fill is more than nothing, not {token.text}", token
-            )
+            raise self.fail(f"a time to fill is more than nothing, not {token.text}", token)
         return Count(None, seconds, token.text, where)
 
     def passage(self, where: Where) -> Passage:
@@ -384,9 +381,7 @@ class _Parser:
             here = Where(token.line, token.column)
             if self.looking_at("PUNCT", "*"):
                 if count is not None:
-                    raise self.fail(
-                        "a passage repeats once; this one already has a count"
-                    )
+                    raise self.fail("a passage repeats once; this one already has a count")
                 self.take()
                 count = self.count("*")
                 # A count's place for errors is its '*', which is what reads
@@ -426,8 +421,7 @@ class _Parser:
             )
         if token.kind != "NAME" or not (opens or following.text.lower() == "each"):
             raise self.fail(
-                "a line indented under a passage sets one track's levels,"
-                " like: bass: [M2]=0"
+                "a line indented under a passage sets one track's levels, like: bass: [M2]=0"
             )
         self.take()
         each = None

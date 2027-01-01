@@ -20,4 +20,3 @@ An exercise card SHALL list the exercise's media, a set with its tracks, each wi
 #### Scenario: Studio
 - **WHEN** the exercise has a track set
 - **THEN** the card links to the set's studio
-

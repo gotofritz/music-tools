@@ -1,0 +1,25 @@
+# The shared rules. frip manages that file: what this repository does
+# differently goes below. To add rules, use extend-select: select would
+# replace the shared list.
+
+extend = "ruff.shared.toml"
+# ruff reformats python blocks inside markdown; the plans are prose and the
+# snippets in them are sketches, not code the formatter has any say over.
+extend-exclude = ["docs"]
+
+[lint]
+ignore = [
+  # The domain says what is wrong in the words the player reads, and a route
+  # passes them on: a class for each message would only move the text.
+  "TRY003"
+]
+# A range is written with an en dash, on the page and in the messages: bars 2–4.
+allowed-confusables = ["–"]
+
+[lint.extend-per-file-ignores]
+# Printing is what the two commands do: where the dump went, where the app is.
+"music_tools/db/dump.py" = ["T201"]
+"music_tools/web/__main__.py" = ["T201"]
+# A test's name is a sentence that says what it checks; a docstring would say it
+# twice. DTZ001: the player's clock is local time, and so are the test's.
+"tests/**/*.py" = ["D102", "D103", "DTZ001"]

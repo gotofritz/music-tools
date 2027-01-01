@@ -10,9 +10,9 @@ import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import asdict
-from datetime import datetime
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import (
     FileResponse,
     HTMLResponse,
@@ -27,15 +27,13 @@ from music_tools.domain import render as renders
 from music_tools.domain.loopscript import ScriptError
 from music_tools.domain.models import Drill, MediaGroup
 from music_tools.web import views
-from music_tools.web.deps import download_name, get_conn, get_now, is_htmx, render
+from music_tools.web.deps import Conn, Now, download_name, is_htmx, render
 
 router = APIRouter()
 
 
 @router.get("/groups/{group_id}/drills")
-def group_drills(
-    group_id: int, conn: sqlite3.Connection = Depends(get_conn)
-) -> RedirectResponse:
+def group_drills(group_id: int, conn: Conn) -> RedirectResponse:
     """The old page of a set's drills: they are in its studio now."""
     _group(conn, group_id)
     return RedirectResponse(f"/studio/{group_id}", status_code=303)
@@ -43,10 +41,11 @@ def group_drills(
 
 @router.post("/groups/{group_id}/drills")
 def create_drill(
+    *,
     group_id: int,
-    name: str = Form(""),
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    name: Annotated[str, Form()] = "",
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """A new drill, then the studio with it open."""
     _group(conn, group_id)
@@ -58,9 +57,9 @@ def create_drill(
 @router.post("/groups/{group_id}/drills/delete")
 def delete_drills(
     group_id: int,
-    id: list[int] = Form([]),  # noqa: A002 - the form field's name
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    id: Annotated[list[int], Form(default_factory=list)],  # noqa: A002 - the form field's name
+    conn: Conn,
+    now: Now,
 ) -> RedirectResponse:
     """The drills picked in the studio's pulldown, then the studio with none open."""
     _group(conn, group_id)
@@ -70,21 +69,20 @@ def delete_drills(
 
 
 @router.get("/drills/{drill_id}")
-def editor(
-    drill_id: int, conn: sqlite3.Connection = Depends(get_conn)
-) -> RedirectResponse:
+def editor(drill_id: int, conn: Conn) -> RedirectResponse:
     """The old page of one drill: the studio, with it open."""
     return RedirectResponse(_studio(_drill(conn, drill_id)), status_code=303)
 
 
 @router.post("/drills/{drill_id}")
 def save_drill(
+    *,
     request: Request,
     drill_id: int,
-    name: str | None = Form(None),
-    source: str | None = Form(None),
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    name: Annotated[str | None, Form()] = None,
+    source: Annotated[str | None, Form()] = None,
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """Keep the script, compiling or not. From script, nothing to redraw: 204."""
     drill = _drill(conn, drill_id)
@@ -97,12 +95,13 @@ def save_drill(
 
 @router.post("/drills/{drill_id}/name")
 def rename_drill(
+    *,
     request: Request,
     drill_id: int,
-    name: str = Form(""),
-    open: str = Form(""),  # noqa: A002 - the form field's name
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    name: Annotated[str, Form()] = "",
+    open: Annotated[str, Form()] = "",  # noqa: A002 - the form field's name
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """From the pulldown: the pulldown, and the open drill's render link oob.
 
@@ -118,11 +117,10 @@ def rename_drill(
         context = views.studio_context(
             conn, group_id=drill.group_id, drill_id=int(open) if open else None
         )
-    except ValueError, views.NotInStudio:
+    except ValueError, views.NotInStudioError:
         raise HTTPException(status_code=404, detail="no such drill open") from None
     return HTMLResponse(
-        render("_drill_list.html", **context)
-        + render("_drill_render.html", oob=True, **context)
+        render("_drill_list.html", **context) + render("_drill_render.html", oob=True, **context)
     )
 
 
@@ -130,8 +128,8 @@ def rename_drill(
 def dismiss_note(
     request: Request,
     drill_id: int,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> Response:
     """The note goes; the pulldown comes back oob, without the drill's mark."""
     drill = _drill(conn, drill_id)
@@ -144,9 +142,10 @@ def dismiss_note(
 
 @router.post("/drills/{drill_id}/check")
 def check_drill(
+    *,
     drill_id: int,
-    source: str = Form(""),
-    conn: sqlite3.Connection = Depends(get_conn),
+    source: Annotated[str, Form()] = "",
+    conn: Conn,
 ) -> JSONResponse:
     """What `source` compiles to, for the editor to show as it is typed."""
     _drill(conn, drill_id)
@@ -154,9 +153,7 @@ def check_drill(
 
 
 @router.get("/drills/{drill_id}/audio")
-def drill_audio(
-    drill_id: int, conn: sqlite3.Connection = Depends(get_conn)
-) -> FileResponse:
+def drill_audio(drill_id: int, conn: Conn) -> FileResponse:
     """The saved script, rendered: a cache hit after the first time.
 
     A script that does not compile is a 422 with its error; a file that has
@@ -167,19 +164,18 @@ def drill_audio(
         path = drills.render(conn, drill_id=drill_id)
     except ScriptError as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
-    except (drills.DrillProblem, renders.RenderError) as problem:
+    except (drills.DrillProblemError, renders.RenderError) as problem:
         raise HTTPException(status_code=409, detail=str(problem)) from None
-    return FileResponse(
-        path, media_type="audio/wav", filename=download_name(drill.name)
-    )
+    return FileResponse(path, media_type="audio/wav", filename=download_name(drill.name))
 
 
 @router.post("/drills/{drill_id}/delete")
 def delete_drill(
     drill_id: int,
-    conn: sqlite3.Connection = Depends(get_conn),
-    now: datetime = Depends(get_now),
+    conn: Conn,
+    now: Now,
 ) -> RedirectResponse:
+    """Delete a drill, and go back to its track set."""
     drill = _drill(conn, drill_id)
     drills.delete(conn, drill_id=drill_id, now=now)
     return RedirectResponse(f"/studio/{drill.group_id}", status_code=303)
@@ -208,7 +204,7 @@ def _reporting() -> Generator[None]:
     """A drill that cannot be made as asked is something to retype: 400."""
     try:
         yield
-    except drills.BadDrill as wrong:
+    except drills.BadDrillError as wrong:
         raise HTTPException(status_code=400, detail=str(wrong)) from None
-    except drills.UnknownDrill:
+    except drills.UnknownDrillError:
         raise HTTPException(status_code=404, detail="no such drill here") from None

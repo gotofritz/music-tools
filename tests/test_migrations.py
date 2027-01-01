@@ -32,9 +32,7 @@ INDEXES = {
 
 
 def names(conn, kind):
-    rows = conn.execute(
-        "SELECT name FROM sqlite_master WHERE type = ?", (kind,)
-    ).fetchall()
+    rows = conn.execute("SELECT name FROM sqlite_master WHERE type = ?", (kind,)).fetchall()
     return {row[0] for row in rows}
 
 
@@ -46,9 +44,7 @@ def migrate_to(conn, version):
     """`migrate`, stopping at `version`, for what a later one would undo."""
     for number, path in available_migrations():
         if user_version(conn) < number <= version:
-            conn.executescript(
-                f"BEGIN;{path.read_text()}PRAGMA user_version = {number};COMMIT;"
-            )
+            conn.executescript(f"BEGIN;{path.read_text()}PRAGMA user_version = {number};COMMIT;")
 
 
 # @openspec practice-database#new-file
@@ -56,8 +52,8 @@ def test_migrate_creates_the_schema_and_stamps_the_version(memory_db):
     migrate(memory_db)
 
     assert user_version(memory_db) == latest_version()
-    assert TABLES <= names(memory_db, "table")
-    assert INDEXES <= names(memory_db, "index")
+    assert names(memory_db, "table") >= TABLES
+    assert names(memory_db, "index") >= INDEXES
 
 
 def test_the_module_table_does_not_track_an_instrument(db):
@@ -85,8 +81,7 @@ def test_a_score_attached_before_the_rename_is_carried_over(memory_db):
             " VALUES ('SONGS', 'songs', 'REPERTOIRE', 0)"
         )
         memory_db.execute(
-            "INSERT INTO exercise (module_id, name, practiced_count)"
-            " VALUES (1, 'le freak', 0)"
+            "INSERT INTO exercise (module_id, name, practiced_count) VALUES (1, 'le freak', 0)"
         )
         memory_db.execute(
             "INSERT INTO media_source (exercise_id, kind, path, position, added_at)"
@@ -146,9 +141,7 @@ def test_a_loop_script_stored_before_the_rename_is_a_drill(memory_db):
     # scripts to drills in place, so a script written before it still opens.
     memory_db.executescript(
         "BEGIN;"
-        + "".join(
-            path.read_text() for path in sorted(MIGRATIONS_DIR.glob("00[1-7]_*.sql"))
-        )
+        + "".join(path.read_text() for path in sorted(MIGRATIONS_DIR.glob("00[1-7]_*.sql")))
         + "PRAGMA user_version = 7;COMMIT;"
     )
     with transaction(memory_db):
@@ -248,13 +241,12 @@ def test_media_goes_when_the_exercise_it_hangs_off_goes(db):
 
 # @openspec practice-database#failure
 def test_a_transaction_rolls_back_on_an_exception(db):
-    with pytest.raises(RuntimeError):
-        with transaction(db):
-            db.execute(
-                "INSERT INTO module (name, slug, log_group, position) VALUES (?,?,?,?)",
-                ("SLAP", "slap", "TECHNIQUE", 1),
-            )
-            raise RuntimeError("boom")
+    with pytest.raises(RuntimeError), transaction(db):
+        db.execute(
+            "INSERT INTO module (name, slug, log_group, position) VALUES (?,?,?,?)",
+            ("SLAP", "slap", "TECHNIQUE", 1),
+        )
+        raise RuntimeError("boom")
 
     assert db.execute("SELECT count(*) FROM module").fetchone()[0] == 0
 
@@ -267,12 +259,11 @@ def _add_module(conn, name):
 
 
 def test_a_transaction_nests_and_an_inner_failure_rolls_back_the_whole(db):
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError), transaction(db):
+        _add_module(db, "SLAP")
         with transaction(db):
-            _add_module(db, "SLAP")
-            with transaction(db):
-                _add_module(db, "SONGS")
-                raise RuntimeError("boom")
+            _add_module(db, "SONGS")
+            raise RuntimeError("boom")
 
     assert db.execute("SELECT count(*) FROM module").fetchone()[0] == 0
     assert not db.in_transaction
@@ -352,9 +343,7 @@ def test_migrate_011_deletes_what_is_not_a_sound_file(memory_db, attached_before
     migrate(memory_db)
 
     def ids(table):
-        return [
-            row[0] for row in memory_db.execute(f"SELECT id FROM {table} ORDER BY id")
-        ]
+        return [row[0] for row in memory_db.execute(f"SELECT id FROM {table} ORDER BY id")]
 
     assert ids("media_source") == [3, 4]
     assert ids("media_group") == [2, 3]

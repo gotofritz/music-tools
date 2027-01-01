@@ -15,20 +15,20 @@ from music_tools.domain import media, undo
 from music_tools.domain import render as renders
 from music_tools.domain.drill_render import Member, render_timeline
 from music_tools.domain.loopscript import ScriptError, Timeline, compile_script
-from music_tools.domain.loopscript.score import NoBars, Score
+from music_tools.domain.loopscript.score import NoBarsError, Score
 from music_tools.domain.models import Drill, Exercise, MediaSource
 from music_tools.domain.tempo import parse_tempo
 
 
-class UnknownDrill(LookupError):
+class UnknownDrillError(LookupError):
     """No drill, or no group, with that id."""
 
 
-class BadDrill(ValueError):
+class BadDrillError(ValueError):
     """A drill that cannot be made as asked: no name, or none picked to delete."""
 
 
-class DrillProblem(RuntimeError):
+class DrillProblemError(RuntimeError):
     """The world has moved under a stored drill: a file gone, markers unreadable."""
 
 
@@ -44,8 +44,11 @@ class Located:
 
 @dataclass(frozen=True)
 class Pass:
-    """One clip as the page draws it: how long, whether anything sounds, and
-    whether it starts a pass or continues one a level lane split."""
+    """One clip as the page draws it.
+
+    How long, whether anything sounds, and whether it starts a pass or
+    continues one a level lane split.
+    """
 
     length: float
     silent: bool
@@ -85,16 +88,17 @@ def create(
 ) -> Drill:
     """A new, empty drill on a group, reading the group's markers."""
     if repo.get_media_group(conn, group_id) is None:
-        raise UnknownDrill(group_id)
+        raise UnknownDrillError(group_id)
     called = _name(name)
     with undo.step(conn, label=f"add drill {called}", now=now):
         return repo.create_drill(conn, group_id=group_id, name=called, created_at=now)
 
 
 def get(conn: sqlite3.Connection, drill_id: int) -> Drill:
+    """The drill with this id, or `UnknownDrillError`."""
     drill = repo.get_drill(conn, drill_id)
     if drill is None:
-        raise UnknownDrill(drill_id)
+        raise UnknownDrillError(drill_id)
     return drill
 
 
@@ -104,6 +108,7 @@ MORE = "and more changes before these:"
 
 
 def for_group(conn: sqlite3.Connection, *, group_id: int) -> list[Drill]:
+    """A track set's drills, by name."""
     return repo.drills_for_group(conn, group_id=group_id)
 
 
@@ -158,6 +163,7 @@ def _note(conn: sqlite3.Connection, *, group_id: int, lines: list[str]) -> None:
 
 
 def delete(conn: sqlite3.Connection, *, drill_id: int, now: datetime) -> None:
+    """Delete the drill, as one undo step."""
     drill = get(conn, drill_id)
     with undo.step(conn, label=f"delete drill {drill.name}", now=now):
         repo.delete_drill(conn, drill_id)
@@ -168,10 +174,10 @@ def delete_many(
 ) -> None:
     """The drills picked in a set's studio, gone in one undo step."""
     if not drill_ids:
-        raise BadDrill("pick a drill to delete")
+        raise BadDrillError("pick a drill to delete")
     going = [get(conn, drill_id) for drill_id in drill_ids]
     if any(drill.group_id != group_id for drill in going):
-        raise UnknownDrill(group_id)
+        raise UnknownDrillError(group_id)
     label = f"delete drill {going[0].name}" if len(going) == 1 else ""
     with undo.step(conn, label=label or f"delete {len(going)} drills", now=now):
         for drill in going:
@@ -180,7 +186,7 @@ def delete_many(
 
 def _name(name: str) -> str:
     if not name.strip():
-        raise BadDrill("a drill needs a name")
+        raise BadDrillError("a drill needs a name")
     return name.strip()
 
 
@@ -196,7 +202,7 @@ def check(conn: sqlite3.Connection, *, drill_id: int, source: str) -> Check:
     tracks = [_track_name(member) for member in _members(conn, drill)]
     try:
         context = _context(conn, drill)
-    except DrillProblem as problem:
+    except DrillProblemError as problem:
         return Check(problem=str(problem), tracks=tracks)
     result = Check(tracks=tracks, names=_names(context.score))
     try:
@@ -217,12 +223,10 @@ def check(conn: sqlite3.Connection, *, drill_id: int, source: str) -> Check:
     return result
 
 
-def render(
-    conn: sqlite3.Connection, *, drill_id: int, cache: Path | None = None
-) -> Path:
+def render(conn: sqlite3.Connection, *, drill_id: int, cache: Path | None = None) -> Path:
     """The saved script, rendered to a cached wav.
 
-    Raises `ScriptError` for the script, `DrillProblem` for missing files or
+    Raises `ScriptError` for the script, `DrillProblemError` for missing files or
     a set with no bars, and `render.RenderError` when ffmpeg refuses.
     """
     drill = get(conn, drill_id)
@@ -255,31 +259,31 @@ def _members(conn: sqlite3.Connection, drill: Drill) -> list[MediaSource]:
 
 
 def _context(conn: sqlite3.Connection, drill: Drill) -> _Context:
-    """The drill's exercise, tracks and score, or `DrillProblem` saying why not."""
+    """The drill's exercise, tracks and score, or `DrillProblemError` saying why not."""
     group = repo.get_media_group(conn, drill.group_id)
     exercise = repo.get_exercise(conn, group.exercise_id) if group else None
     members = _members(conn, drill)
     if exercise is None or not members:
-        raise DrillProblem("this drill's tracks have been removed")
+        raise DrillProblemError("this drill's tracks have been removed")
     paths = [_present(member.path or "") for member in members]
     try:
         length = renders.duration_seconds(paths[0])
     except renders.RenderError as unreadable:
-        raise DrillProblem(str(unreadable)) from None
+        raise DrillProblemError(str(unreadable)) from None
     try:
         score = Score.of(repo.markers_for_group(conn, group_id=drill.group_id), length)
-    except NoBars as none:
-        raise DrillProblem(f"this set has {none}") from None
+    except NoBarsError as none:
+        raise DrillProblemError(f"this set has {none}") from None
     return _Context(exercise, members, paths, score)
 
 
 def _present(path: str) -> Path:
     try:
         resolved = media.resolve_within_roots(path)
-    except media.OutsideRoots as outside:
-        raise DrillProblem(str(outside)) from None
+    except media.OutsideRootsError as outside:
+        raise DrillProblemError(str(outside)) from None
     if not resolved.is_file():
-        raise DrillProblem(f"{path} is not there")
+        raise DrillProblemError(f"{path} is not there")
     return resolved
 
 

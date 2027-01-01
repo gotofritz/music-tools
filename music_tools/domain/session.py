@@ -49,19 +49,19 @@ from music_tools.domain.scheduling import (
 from music_tools.domain.tempo import parse_tempo
 
 
-class UnknownExercise(LookupError):
+class UnknownExerciseError(LookupError):
     """No exercise with that id."""
 
 
-class UnknownEntry(LookupError):
+class UnknownEntryError(LookupError):
     """No day-log entry with that id."""
 
 
-class EntryRunning(RuntimeError):
+class EntryRunningError(RuntimeError):
     """The entry is the one being practised; `done` and `discard` move it."""
 
 
-class EntryClosed(RuntimeError):
+class EntryClosedError(RuntimeError):
     """The entry is already finished, so there is nothing to close or drop."""
 
 
@@ -69,9 +69,7 @@ class EntryClosed(RuntimeError):
 DEFAULT_DESCRIPTION = "Practice"
 
 
-def start_day(
-    conn: sqlite3.Connection, *, now: datetime, notes: str | None = None
-) -> PracticeDay:
+def start_day(conn: sqlite3.Connection, *, now: datetime, notes: str | None = None) -> PracticeDay:
     """`New Day`: open the day `now` falls in. No entry, and no clock.
 
     Starting an exercise opens the day it falls in anyway, so this is only for
@@ -95,7 +93,7 @@ def end_day(conn: sqlite3.Connection, *, now: datetime) -> PracticeDay | None:
         if day is None or not repo.entries_for_day(conn, day.id):
             return None
         if repo.running_entry(conn, day_id=day.id) is not None:
-            raise EntryRunning(day.id)
+            raise EntryRunningError(day.id)
         return repo.set_day_ended(conn, day.id, now)
 
 
@@ -142,7 +140,7 @@ def start_exercise(
     with undo.step(conn, label="start", now=now) as current:
         exercise = repo.get_exercise(conn, exercise_id)
         if exercise is None:
-            raise UnknownExercise(exercise_id)
+            raise UnknownExerciseError(exercise_id)
         current.label = f"start {exercise.name}"
         running = _running_for(conn, now=now)
         if running is not None and running.exercise_id == exercise_id:
@@ -155,9 +153,7 @@ def start_exercise(
             return StartResult(entry=_claim(conn, running, exercise), closed=None)
         day = _start_day(conn, now=now)
         closed = _close_running(conn, day_id=day.id, now=now, rng=rng)
-        return StartResult(
-            entry=_open(conn, exercise, day_id=day.id, now=now), closed=closed
-        )
+        return StartResult(entry=_open(conn, exercise, day_id=day.id, now=now), closed=closed)
 
 
 def switch_exercise(
@@ -178,12 +174,12 @@ def switch_exercise(
     with undo.step(conn, label="switch", now=now) as current:
         entry = repo.get_entry(conn, entry_id)
         if entry is None:
-            raise UnknownEntry(entry_id)
+            raise UnknownEntryError(entry_id)
         if entry.ended_at is not None:
-            raise EntryClosed(entry_id)
+            raise EntryClosedError(entry_id)
         exercise = repo.get_exercise(conn, exercise_id)
         if exercise is None:
-            raise UnknownExercise(exercise_id)
+            raise UnknownExerciseError(exercise_id)
         current.label = f"switch to {exercise.name}"
         if algorithm is None:
             repo.delete_entry(conn, entry.id)
@@ -261,9 +257,9 @@ def finish_entry(
     with undo.step(conn, label="done", now=now) as current:
         entry = repo.get_entry(conn, entry_id)
         if entry is None:
-            raise UnknownEntry(entry_id)
+            raise UnknownEntryError(entry_id)
         if entry.ended_at is not None:
-            raise EntryClosed(entry_id)
+            raise EntryClosedError(entry_id)
         current.label = done_label(entry.description, algorithm)
         return _finish(conn, entry, algorithm=algorithm, now=now, rng=rng, notes=notes)
 
@@ -282,11 +278,7 @@ def _finish(
     The body `finish_entry` and `_close_running` share: `done` said out loud,
     and `done` said by starting the next thing.
     """
-    exercise = (
-        repo.get_exercise(conn, entry.exercise_id)
-        if entry.exercise_id is not None
-        else None
-    )
+    exercise = repo.get_exercise(conn, entry.exercise_id) if entry.exercise_id is not None else None
     closed = repo.close_entry(
         conn,
         entry.id,
@@ -428,19 +420,18 @@ def _claim_and_finish(
     with transaction(conn):
         exercise = repo.get_exercise(conn, exercise_id)
         if exercise is None:
-            raise UnknownExercise(exercise_id)
+            raise UnknownExerciseError(exercise_id)
         claimed = _claim(conn, entry, exercise)
-        return _finish(
-            conn, claimed, algorithm=algorithm, now=now, rng=rng, notes=notes
-        )
+        return _finish(conn, claimed, algorithm=algorithm, now=now, rng=rng, notes=notes)
 
 
-def _claim(
-    conn: sqlite3.Connection, entry: PracticeEntry, exercise: Exercise
-) -> PracticeEntry:
-    """An unattached line, made the exercise's: its start stays, the rest is
-    snapshotted from the exercise as `start_exercise` would have. A name the
-    player typed is kept; the placeholder `Practice` gives way to the row's."""
+def _claim(conn: sqlite3.Connection, entry: PracticeEntry, exercise: Exercise) -> PracticeEntry:
+    """An unattached line, made the exercise's.
+
+    Its start stays, the rest is snapshotted from the exercise as
+    `start_exercise` would have. A name the player typed is kept; the
+    placeholder `Practice` gives way to the row's.
+    """
     module = repo.get_module(conn, exercise.module_id)
     tempo = parse_tempo(exercise.speed or "", target_bpm=exercise.target_bpm)
     return repo.update_entry(
@@ -448,9 +439,7 @@ def _claim(
         entry.id,
         exercise_id=exercise.id,
         description=(
-            exercise.name
-            if entry.description == DEFAULT_DESCRIPTION
-            else entry.description
+            exercise.name if entry.description == DEFAULT_DESCRIPTION else entry.description
         ),
         speed=exercise.speed,
         bpm=tempo.bpm,
@@ -478,7 +467,7 @@ def _backfill(
     with transaction(conn):
         exercise = repo.get_exercise(conn, exercise_id)
         if exercise is None:
-            raise UnknownExercise(exercise_id)
+            raise UnknownExerciseError(exercise_id)
         day = repo.get_day(conn, practice_day_for(now))
         last_end = last_close(conn, now=now)
         if day is None or last_end is None or last_end >= now:
@@ -514,9 +503,7 @@ def last_close(conn: sqlite3.Connection, *, now: datetime) -> datetime | None:
 def _last_end(conn: sqlite3.Connection, *, day_id: int) -> datetime | None:
     """When the last line of the day closed, or None on an empty day."""
     ends = [
-        entry.ended_at
-        for entry in repo.entries_for_day(conn, day_id)
-        if entry.ended_at is not None
+        entry.ended_at for entry in repo.entries_for_day(conn, day_id) if entry.ended_at is not None
     ]
     return max(ends) if ends else None
 
@@ -531,9 +518,9 @@ def discard_entry(conn: sqlite3.Connection, *, entry_id: int, now: datetime) -> 
     with undo.step(conn, label="discard", now=now) as current:
         entry = repo.get_entry(conn, entry_id)
         if entry is None:
-            raise UnknownEntry(entry_id)
+            raise UnknownEntryError(entry_id)
         if entry.ended_at is not None:
-            raise EntryClosed(entry_id)
+            raise EntryClosedError(entry_id)
         current.label = f"discard {entry.description or DEFAULT_DESCRIPTION}"
         repo.delete_entry(conn, entry.id)
 
@@ -553,9 +540,7 @@ def entry_duration(entry: PracticeEntry, *, now: datetime | None = None) -> int:
     return int((ended - entry.started_at).total_seconds())
 
 
-def day_summary(
-    conn: sqlite3.Connection, *, day: date, now: datetime | None = None
-) -> DaySummary:
+def day_summary(conn: sqlite3.Connection, *, day: date, now: datetime | None = None) -> DaySummary:
     """A day block with its per-log-group subtotals and its total.
 
     Subtotals are grouped, not summed over a range of rows, so the groups need
@@ -576,9 +561,7 @@ def day_summary(
         seconds = entry_duration(entry, now=live)
         total += seconds
         if entry.log_group:
-            seconds_by_group[entry.log_group] = (
-                seconds_by_group.get(entry.log_group, 0) + seconds
-            )
+            seconds_by_group[entry.log_group] = seconds_by_group.get(entry.log_group, 0) + seconds
 
     return DaySummary(
         day=day,
@@ -619,9 +602,9 @@ def amend_entry(
     with undo.step(conn, label="edit log line", now=now) as current:
         entry = repo.get_entry(conn, entry_id)
         if entry is None:
-            raise UnknownEntry(entry_id)
+            raise UnknownEntryError(entry_id)
         if entry.ended_at is None:
-            raise EntryRunning(entry_id)
+            raise EntryRunningError(entry_id)
         current.label = f"edit {entry.description or DEFAULT_DESCRIPTION}"
         fields = {
             "started_at": started_at,
@@ -647,9 +630,9 @@ def delete_entry(conn: sqlite3.Connection, *, entry_id: int, now: datetime) -> N
     with undo.step(conn, label="remove log line", now=now) as current:
         entry = repo.get_entry(conn, entry_id)
         if entry is None:
-            raise UnknownEntry(entry_id)
+            raise UnknownEntryError(entry_id)
         if entry.ended_at is None:
-            raise EntryRunning(entry_id)
+            raise EntryRunningError(entry_id)
         current.label = f"remove {entry.description or DEFAULT_DESCRIPTION}"
         repo.delete_entry(conn, entry.id)
 
@@ -691,9 +674,7 @@ def format_when(due: date | None, today: date) -> str:
     return f"in {days} day{'s' if days != 1 else ''}"
 
 
-def _start_day(
-    conn: sqlite3.Connection, *, now: datetime, notes: str | None = None
-) -> PracticeDay:
+def _start_day(conn: sqlite3.Connection, *, now: datetime, notes: str | None = None) -> PracticeDay:
     """The body of `start_day`, for callers already inside a transaction."""
     today = practice_day_for(now)
     day = repo.get_day(conn, today) or repo.create_day(conn, day=today, notes=notes)
