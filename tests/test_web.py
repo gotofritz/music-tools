@@ -2549,6 +2549,55 @@ def test_the_row_list_is_a_framed_list_of_labels_with_edit_and_delete(
     assert row.count(f'data-opens="media-add-{le_freak.id}"') == 1
 
 
+def _framed_by(html: str, text: str) -> list[list[str]]:
+    """For each place `text` is shown, the classes of the elements round it."""
+    from html.parser import HTMLParser
+
+    void = {"input", "br", "img", "meta", "link", "hr"}
+
+    class Walk(HTMLParser):
+        def __init__(self) -> None:
+            super().__init__()
+            self.open: list[str] = []
+            self.found: list[list[str]] = []
+
+        def handle_starttag(self, tag, attrs):
+            if tag not in void:
+                self.open.append(dict(attrs).get("class") or "")
+
+        def handle_endtag(self, tag):
+            if tag not in void and self.open:
+                self.open.pop()
+
+        def handle_data(self, data):
+            if data.strip() == text:
+                self.found.append(list(self.open))
+
+    walk = Walk()
+    walk.feed(html)
+    return walk.found
+
+
+def test_each_track_set_has_its_own_frame_with_its_track_button_inside(
+    client, conn, le_freak, loop_wav
+):
+    media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
+    click = loop_wav.with_name("click.wav")
+    click.write_bytes(loop_wav.read_bytes())
+    media.attach(conn, exercise_id=le_freak.id, path=str(click), now=NOW)
+
+    row = client.get(f"/catalogue?module={le_freak.module_id}&exercise={le_freak.id}").text
+    row = row.split(f'<div class="row-media" id="row-media-{le_freak.id}">')[1]
+    row = row.split('<div class="card-actions">')[0]
+
+    assert row.count('class="media-box"') == 2
+    tracks = _framed_by(row, "+ track")
+    assert len(tracks) == 2
+    assert all("media-box" in around for around in tracks)
+    (add,) = _framed_by(row, "+ add")
+    assert "media-box" not in add
+
+
 # @openspec catalogue#media-on-the-card#added
 def test_adding_and_editing_happen_in_a_small_dialog_of_two_boxes(
     client, conn, le_freak, loop_wav, roots

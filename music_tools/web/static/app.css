@@ -360,14 +360,18 @@ main > :not(.miller) {
 /* A module row's attachments, under its name: a frame like the stop box round
    one line per item (edit, remove, kind, label), the add button last. */
 .row-media {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
   font-size: 0.8rem;
 }
 
+/* One frame for each track set: its files, and "+ track" for it. */
 .media-box {
   display: inline-flex;
   flex-direction: column;
   gap: 0.15rem;
-  margin: 0.3rem 0 0.1rem;
   padding: 6px 10px;
   border: 1px solid var(--muted);
   border-radius: 6px;
