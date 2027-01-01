@@ -1,8 +1,10 @@
 {# A module row's attachments, in its name cell. `exercise` and its `cards`.
 
-   A frame round one line per item: edit, remove, what kind it is, and its
-   label (the file's name when it has none); the path only shows in the edit
-   box. The last line adds another. Adding and editing happen in a small
+   A frame round each track set, a set of one file too, with one line per
+   file: edit, remove, what kind it is, and its label (the file's name when it
+   has none); the path only shows in the edit box. The set's last line, inside
+   its frame, adds a track to it; "+ add", outside every frame, starts a new
+   set. Adding and editing happen in a small
    dialog of two boxes (`_media_form.html`); `data-opens` in app.js shows it.
    With nothing attached there is only the add button. Every write here
    answers with this block (`HX-Target: row-media-N`). #}
@@ -10,9 +12,8 @@
 {% set list_id = "row-media-" ~ exercise.id %}
 {% set add_id = "media-add-" ~ exercise.id %}
 <div class="row-media" id="{{ list_id }}">
-  {% if cards %}
+  {% for card in cards %}
   <div class="media-box">
-    {% for card in cards %}
     {% if card.is_set %}
     <div class="set-name muted">{{ card.group.label or "track set" }}</div>
     {% endif %}
@@ -49,16 +50,12 @@
                     group_id=card.group.id) }}
     </dialog>
     {% endif %}
-    {% endfor %}
-    <div class="media-item">
-      <button type="button" class="add" data-opens="{{ add_id }}"
-              title="attach a sound file">+ add</button>
-    </div>
   </div>
-  {% else %}
-  <button type="button" class="add" data-opens="{{ add_id }}"
-          title="attach a sound file">+ add</button>
-  {% endif %}
+  {% endfor %}
+  <div class="media-add">
+    <button type="button" class="add" data-opens="{{ add_id }}"
+            title="attach a sound file">+ add</button>
+  </div>
   <dialog id="{{ add_id }}" class="media-dialog">
     {{ media_form("/exercises/" ~ exercise.id ~ "/media", list_id) }}
   </dialog>
