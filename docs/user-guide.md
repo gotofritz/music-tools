@@ -224,12 +224,14 @@ what it will undo (`undo: done le freak`), so it never surprises you.
 
 ## Attaching the tune to the row
 
-On each exercise's card in the catalogue is a framed list of the sound files
-that exercise is practised from, one line each: **✎** to edit it, **×** to
-remove it, a ♪ and its label (or the file's name when it has none). **✎** opens
-a small box with its path and its label: change either and **save** (a new path
-keeps its place and its mix). The last line, **+ add**, opens the same box
-empty; with nothing attached it is the only thing there.
+On each exercise's card in the catalogue are the sound files that exercise is
+practised from, with a frame round each track set (a lone file is a set of one),
+one line for each file: **✎** to edit it, **×** to remove it, a ♪ and its label
+(or the file's name when it has none). **✎** opens a small box with its path and
+its label: change either and **save** (a new path keeps its place and its mix).
+Inside each frame, **+ track** adds a file to that set. Below the frames,
+**+ add** opens the same box empty and starts a new set; with nothing attached
+it is the only thing there.
 
 Only **sound files** can be attached, by path (anything starting with `/` or
 `~`). A video, a score (`.pdf`, `.mscz`), a web link or a sentence is refused
