@@ -17,18 +17,6 @@
 
   function list() { return document.getElementById("markers-list"); }
 
-  // The list is its own scroll box, and every write answers with a fresh one,
-  // which would start at the top. Where it was scrolled to is kept here, and
-  // put back on each new list, however it was swapped in.
-  var scrolled = 0;
-  document.addEventListener("scroll", function (event) {
-    if (event.target === list()) scrolled = event.target.scrollTop;
-  }, true);
-  function keepScroll() {
-    var box = list();
-    if (box && box.scrollTop !== scrolled) box.scrollTop = scrolled;
-  }
-  document.addEventListener("htmx:afterSwap", keepScroll);
 
   function rows() {
     var box = list();
@@ -126,7 +114,7 @@
     holder.innerHTML = html;
     var fresh = holder.firstElementChild;
     old.replaceWith(fresh);
-    keepScroll();
+    if (window.keepScrolls) window.keepScrolls(); // back where it was scrolled (app.js)
     failed.forEach(insert);
     if (window.htmx) htmx.process(fresh); // its boxes' hx-patch
     show();

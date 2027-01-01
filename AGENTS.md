@@ -80,6 +80,10 @@ Easy to break, and not obvious from any one file:
 - **Routes answer with HTML fragments, not JSON** (the player, the drill check and the speed
   slider excepted). Other parts of the page ride along out of band, and an id must not
   appear twice in one answer.
+- **A redraw keeps the scroll.** A scroll box with an id (the markers and loops lists)
+  stays where it was scrolled when a write swaps in a fresh one: `app.js` puts it back
+  after every HTMX swap, and a script that inserts markup itself calls
+  `window.keepScrolls()`. A new scrolling list needs an id, and nothing more.
 - **HTMX first.** Every write is a form or an `hx-*` request, with a plain-form fallback where
   it costs nothing; dragging needs JavaScript (`app.js`). A form cannot span table cells: use
   `form="…"`, or one `hx-patch` for each box.
