@@ -2,6 +2,7 @@
 
 ### Feat
 
+- frame each track set on the catalogue card (#140)
 - command scripts in a studio console (#68) (#118)
 - search box in the catalogue (#77) (#117)
 - log a forgotten start from the finder (#74) (#116)
@@ -31,6 +32,7 @@
 
 ### Fix
 
+- scrolled lists keep their place through a redraw (#133)
 - trim the render cache when the app starts (#61) (#115)
 - practice serve loses work — START slot, silent saves, no logs (#47)
 - read an edited time within its practice day (#46)
