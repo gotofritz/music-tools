@@ -1,0 +1,36 @@
+## v0.2.0 (2027-01-01)
+
+### Feat
+
+- command scripts in a studio console (#68) (#118)
+- search box in the catalogue (#77) (#117)
+- log a forgotten start from the finder (#74) (#116)
+- download a rendered drill (#111) (#112)
+- markers list tools (#105) (#113)
+- marker grid (#109) (#110)
+- script names and ranges (#107) (#108)
+- hide delete when the day log refuses it (#106)
+- loops in the studio (#102) (#103)
+- one drills box in the studio (#100) (#101)
+- drills read the studio's markers (#94) (#95)
+- zoom in and out of a track in the studio (#92) (#93)
+- make and edit markers in the studio (#87) (#88)
+- mark exercises with a sound file, lay out the studio (#89) (#90)
+- sound files as the only attachment (#91)
+- markers on a track set (#85) (#86)
+- studio for a track set (#81) (#82)
+- undo every change from one stack (#79) (#80)
+- retire the practice command (#72) (#78)
+- simplify today's card into a finder and the running card (#75) (#76)
+- manage the catalogue in miller columns (#71) (#73)
+- loop scripts replace the loop CLI (#57)
+- loop variables and level lanes in loop scripts (#56)
+- loop scripts: plan, track shift, language, render and editor (#55)
+- play a track set as one transport with a mixer (phase 5b) (#45)
+- run a whole practice session from the Today page (#44)
+
+### Fix
+
+- trim the render cache when the app starts (#61) (#115)
+- practice serve loses work — START slot, silent saves, no logs (#47)
+- read an edited time within its practice day (#46)
