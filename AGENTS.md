@@ -7,6 +7,9 @@ repository.
 @.agents/rules/tdd.md
 @.agents/rules/openspec.md
 @.agents/rules/python.md
+@.agents/rules/fastapi.md
+@.agents/rules/htmx.md
+@.agents/rules/starlette.md
 
 ## Read First
 
