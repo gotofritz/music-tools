@@ -376,6 +376,7 @@ main > :not(.miller) {
   border: 1px solid var(--muted);
   border-radius: 6px;
   max-width: 100%;
+  min-width: 200px;
 }
 
 .media-item {
