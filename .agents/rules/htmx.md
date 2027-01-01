@@ -8,6 +8,7 @@ HTML rendered by the server. No SPA, no Node, no JavaScript build.
 - Fragment templates start with `_`.
 - Every write is a form or an `hx-*` request, with a plain-form fallback where it costs nothing.
 - An `id` appears once in an answer, also with fragments swapped out of band.
+- A swap keeps the scroll: a fresh list starts at the top, so give every scroll box an `id`, remember its `scrollTop` by that `id`, and put it back on `htmx:afterSwap` and after markup a script inserts itself.
 - Templates carry identity in `data-` attributes; CSS decides the look.
 - Handwritten JavaScript only enhances what the server sends.
 
