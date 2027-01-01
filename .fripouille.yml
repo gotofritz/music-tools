@@ -25,6 +25,6 @@ synced:
     tooling/pre-commit: {version: 1, path: .pre-commit-config.yaml}
     tooling/ruff: {version: 1, path: ruff.shared.toml}
     agents/fastapi: {version: 2, path: .agents/rules/fastapi.md}
-    agents/htmx: {version: 1, path: .agents/rules/htmx.md}
+    agents/htmx: {version: 2, path: .agents/rules/htmx.md}
     agents/starlette: {version: 1, path: .agents/rules/starlette.md}
     agents/share-improvement: {version: 1, path: .agents/skills/share-improvement/SKILL.md}
