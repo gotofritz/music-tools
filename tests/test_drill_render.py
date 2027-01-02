@@ -11,10 +11,10 @@ import pytest
 from pydub import AudioSegment
 from pydub.generators import Sine
 
-from music_tools.domain.drill_render import Member, render_timeline
-from music_tools.domain.loopscript import Clip, Timeline, compile_script
-from music_tools.domain.loopscript.score import Score
-from music_tools.domain.models import Marker
+from beemo.domain.drill_render import Member, render_timeline
+from beemo.domain.loopscript import Clip, Timeline, compile_script
+from beemo.domain.loopscript.score import Score
+from beemo.domain.models import Marker
 
 RATE = 44100
 

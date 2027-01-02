@@ -2,8 +2,8 @@
 
 ## 1. The package
 
-- [ ] 1.1 `git mv music_tools beemo`; rename the project and package in `pyproject.toml`, `uv.lock` (`uv lock`), `Makefile` (`COV`, `python -m`), `ty.toml`, `.ruff.toml`, `.pre-commit-config.yaml` and every import; verify `make qa` passes with no behaviour changed
-- [ ] 1.2 Update the tree and names in the Architecture section of `AGENTS.md` and in `docs/developer-guide.md`; verify `grep -rn music_tools` finds only `docs/archive` and archived changes
+- [x] 1.1 `git mv beemo beemo`; rename the project and package in `pyproject.toml`, `uv.lock` (`uv lock`), `Makefile` (`COV`, `python -m`), `ty.toml`, `.ruff.toml`, `.pre-commit-config.yaml` and every import; verify `make qa` passes with no behaviour changed
+- [x] 1.2 Update the tree and names in the Architecture section of `AGENTS.md` and in `docs/developer-guide.md`; verify `grep -rn beemo` finds only `docs/archive` and archived changes
 
 ## 2. Settings and the data folder
 

@@ -1,6 +1,6 @@
 """Which markers a detection lays between two times: pure, no I/O."""
 
-from music_tools.domain.marker_grid import detected
+from beemo.domain.marker_grid import detected
 
 BEATS = [1000, 2000, 3000, 4000, 5100]
 DOWNBEATS = [1000, 3000, 5100]

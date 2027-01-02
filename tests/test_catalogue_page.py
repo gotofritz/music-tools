@@ -11,13 +11,13 @@ from datetime import date, datetime
 import pytest
 from fastapi.testclient import TestClient
 
-from music_tools.db import repository as repo
-from music_tools.db.connection import open_db
-from music_tools.db.migrate import migrate
-from music_tools.domain import catalogue, media, session
-from music_tools.domain.scheduling import Algorithm
-from music_tools.web.app import create_app
-from music_tools.web.deps import get_now, get_rng
+from beemo.db import repository as repo
+from beemo.db.connection import open_db
+from beemo.db.migrate import migrate
+from beemo.domain import catalogue, media, session
+from beemo.domain.scheduling import Algorithm
+from beemo.web.app import create_app
+from beemo.web.deps import get_now, get_rng
 from tests.conftest import SteadyRandom
 
 NOW = datetime(2026, 7, 5, 22, 47)

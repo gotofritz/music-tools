@@ -16,12 +16,12 @@ from fastapi.testclient import TestClient
 from pydub import AudioSegment
 from pydub.generators import Sine
 
-from music_tools.db import repository
-from music_tools.db.connection import open_db
-from music_tools.db.migrate import migrate
-from music_tools.domain import drills, markers, media
-from music_tools.web.app import create_app
-from music_tools.web.deps import get_now
+from beemo.db import repository
+from beemo.db.connection import open_db
+from beemo.db.migrate import migrate
+from beemo.domain import drills, markers, media
+from beemo.web.app import create_app
+from beemo.web.deps import get_now
 
 
 @pytest.fixture
@@ -114,7 +114,7 @@ def sample_day(db):
 
 def journaled_rows(conn) -> dict[str, list[tuple]]:
     """Every row of every table the undo journal covers, to compare whole states."""
-    from music_tools.domain.undo import JOURNALED
+    from beemo.domain.undo import JOURNALED
 
     return {
         table: [tuple(row) for row in conn.execute(f"SELECT * FROM {table} ORDER BY id")]

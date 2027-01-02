@@ -4,8 +4,8 @@ from datetime import datetime
 
 import pytest
 
-from music_tools.domain import console, drills, loops, markers, undo
-from music_tools.domain.loopscript import ScriptError
+from beemo.domain import console, drills, loops, markers, undo
+from beemo.domain.loopscript import ScriptError
 
 NOW = datetime(2026, 12, 30, 2, 0)
 

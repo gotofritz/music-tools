@@ -26,7 +26,7 @@ each work out their own default today; the Makefile has a fourth copy for `make 
 
 ### The package is renamed with `git mv`
 
-`music_tools/` becomes `beemo/`, and every import follows. Keeping the old package name would
+`beemo/` becomes `beemo/`, and every import follows. Keeping the old package name would
 leave the rename half done in every traceback and `python -m` line. A `git mv` keeps the history
 of each file (`git log --follow`).
 

@@ -1,5 +1,5 @@
 PY_PATHS := .
-COV := music_tools
+COV := beemo
 COVERAGE_MIN := 95
 DUMP_TO ?= backups/practice.sql
 BEAT_THIS_DIR ?= $(or $(MUSIC_TOOLS_BEAT_THIS),$(HOME)/.local/share/music-tools/beat-this)
@@ -13,10 +13,10 @@ include mk/python.mk
 qa: scenarios
 
 db-dump: ## Dump the practice database to DUMP_TO (backups/practice.sql)
-	uv run python -m music_tools.db.dump $(DUMP_TO)
+	uv run python -m beemo.db.dump $(DUMP_TO)
 
 serve: ## Serve the practice app on 127.0.0.1 (PORT=8567, BROWSER=no to stay closed)
-	uv run python -m music_tools.web
+	uv run python -m beemo.web
 
 scenarios: ## Check every scenario in openspec/specs has an @openspec test reference, and every reference resolves
 	uv run pytest --tb=short --no-header -q tests/test_scenarios.py

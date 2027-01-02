@@ -10,11 +10,11 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-from music_tools.db import repository as repo
-from music_tools.db.connection import transaction
-from music_tools.domain import undo
-from music_tools.domain.scheduling import Algorithm
-from music_tools.domain.session import (
+from beemo.db import repository as repo
+from beemo.db.connection import transaction
+from beemo.domain import undo
+from beemo.domain.scheduling import Algorithm
+from beemo.domain.session import (
     EntryClosedError,
     EntryRunningError,
     UnknownEntryError,

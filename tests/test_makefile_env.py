@@ -64,7 +64,7 @@ def variables_read() -> set[str]:
     read = re.compile(
         r'(?:environ|env)\.get\("([A-Z_]+)"|getenv\("([A-Z_]+)"|\b(MUSIC_TOOLS_[A-Z_]+)\b'
     )
-    sources = [*ROOT.joinpath("music_tools").rglob("*.py"), ROOT / "Makefile"]
+    sources = [*ROOT.joinpath("beemo").rglob("*.py"), ROOT / "Makefile"]
     found = {
         name
         for path in sources

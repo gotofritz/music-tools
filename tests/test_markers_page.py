@@ -4,8 +4,8 @@ import re
 
 import pytest
 
-from music_tools.db import repository as repo
-from music_tools.domain import markers
+from beemo.db import repository as repo
+from beemo.domain import markers
 from tests.conftest import DRILL_NOW as NOW
 
 pytestmark = pytest.mark.usefixtures("cache_home")
@@ -538,7 +538,7 @@ def test_the_toolbar_has_change_type_delete_and_a_filter(client, conn, stems):
 def test_a_cue_row_is_marked_as_a_cue_so_its_box_hides_it(client, conn, stems):
     from pathlib import Path
 
-    from music_tools.web import deps
+    from beemo.web import deps
 
     cue = add(conn, stems, "cue", 1000)
     off = add(conn, stems, "offbeat", 2000)

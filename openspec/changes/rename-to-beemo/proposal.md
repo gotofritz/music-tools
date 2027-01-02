@@ -13,7 +13,7 @@ that has to keep an existing install, and its practice history, working.
 
 - The repository `gotofritz/music-tools` becomes `gotofritz/beemo`, through `infra/main.tf`:
   the merge to `main` applies it. GitHub redirects the old address.
-- The Python package `music_tools` becomes `beemo`, and the project in `pyproject.toml` becomes
+- The Python package `beemo` becomes `beemo`, and the project in `pyproject.toml` becomes
   `beemo`. `make serve`, `make db-dump` and `make beat-this` are unchanged to use.
 - The settings become `BEEMO_DB`, `BEEMO_MEDIA_ROOTS` and `BEEMO_BEAT_THIS`. The old
   `MUSIC_TOOLS_*` names are still read when the new one is not set, so an existing `.env` keeps

@@ -26,7 +26,7 @@ It has no command line: `make serve` starts it and `make db-dump` backs it up. T
 (modules, exercises and their cards, in miller columns) and the studio (a track set's player, its markers, and its drills in a pulldown over the script editor, `/studio/{group}`, with a console under them). Its drills are built from scripts.
 
 ```
-music_tools/
+beemo/
   web/routes/            thin: parse input, call the domain, render
   web/__main__.py        make serve; db/dump.py is make db-dump
   web/views.py           what a page reads; a write re-reads through it

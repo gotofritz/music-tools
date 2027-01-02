@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from music_tools.db import repository as repo
-from music_tools.domain import beat_detection, media
+from beemo.db import repository as repo
+from beemo.domain import beat_detection, media
 from tests.conftest import DRILL_NOW
 
 

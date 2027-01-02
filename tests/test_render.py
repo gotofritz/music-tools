@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from music_tools.domain import render
+from beemo.domain import render
 
 
 @pytest.fixture

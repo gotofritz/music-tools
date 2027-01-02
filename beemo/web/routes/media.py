@@ -1,0 +1,379 @@
+"""The material an exercise is practised from: serving it, and attaching it.
+
+Serving is deliberately thin. A bare `<audio>` needs a URL, so one exists, with the
+render cache, speed and pitch, and the range handling Safari insists on behind it. Every
+path in this app goes through the same guard: a source's path is re-checked against the
+configured roots as it is served, not only as it was attached, because the roots can be
+narrowed after the fact and a stored path is not a promise.
+
+The attaching half lives on each module row, under the exercise's name
+(`_row_media.html`). Paths are typed rather than picked from a tree — there is no
+browsing of the filesystem from the browser — so the box says which roots a path may
+point into and the domain refuses anything else. A refusal is a message on the page: a
+mistyped path is a mistake to fix, not an error to hide.
+"""
+
+import sqlite3
+from collections.abc import Generator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+)
+from fastapi.responses import FileResponse, Response
+
+from beemo.db import repository as repo
+from beemo.domain import media, waveform
+from beemo.domain import render as renders
+from beemo.domain.models import Exercise, MediaSource
+from beemo.web.deps import (
+    Conn,
+    Now,
+    exercise_ratio,
+    fragment_or_redirect,
+    render,
+)
+
+router = APIRouter()
+
+#: The element id (as HTMX sends it in `HX-Target`) of the running card's list.
+NOW_MEDIA_LIST = "now-media-list"
+
+#: The prefix of a module row's attachment list, `row-media-<exercise id>`.
+ROW_MEDIA = "row-media-"
+
+
+def _playable_path(conn: sqlite3.Connection, source_id: int) -> Path:
+    """The file a media row points at, guarded the way every path in is.
+
+    Re-checked against the roots on every request, because the roots can be
+    narrowed after a row was written. A file that has gone is a 409 naming the
+    path rather than a stack trace.
+    """
+    source = repo.get_media_source(conn, source_id)
+    if source is None or source.path is None:
+        raise HTTPException(status_code=404, detail="no media with that id")
+    if not media.is_sound_path(source.path):
+        # a video or a score written before they were refused; never served
+        raise HTTPException(status_code=404, detail="only sound files are played")
+    try:
+        path = media.resolve_within_roots(source.path)
+    except media.OutsideRootsError as outside:
+        raise HTTPException(status_code=403, detail=str(outside)) from None
+    if not path.is_file():
+        # The row is fine and the world has moved: a collision with what the
+        # database remembers, so 409 with the path to go and look for.
+        raise HTTPException(status_code=409, detail=f"{source.path} is not there")
+    return path
+
+
+@router.get("/media/{source_id}/file")
+def media_file(source_id: int, conn: Conn) -> FileResponse:
+    """The file itself, as it sits on disk. Never copied, only read.
+
+    `FileResponse` answers range requests on its own — `Accept-Ranges: bytes`,
+    206 with `Content-Range`, 416 past the end — which Safari insists on and
+    every browser seeking through a track sends.
+    """
+    path = _playable_path(conn, source_id)
+    return FileResponse(path, filename=Path(path).name)
+
+
+@router.get("/media/{source_id}/audio")
+def media_audio(
+    *,
+    source_id: int,
+    speed: Annotated[float, Query(ge=renders.MIN_SPEED, le=renders.MAX_SPEED)] = 1.0,
+    semitones: Annotated[int, Query(ge=-renders.MAX_SEMITONES, le=renders.MAX_SEMITONES)] = 0,
+    mono: Annotated[bool, Query()] = False,
+    conn: Conn,
+) -> FileResponse:
+    """What the player plays: the file's audio, at `speed` and `semitones`.
+
+    Speed, pitch and a `mono` downmix (what a member
+    of a set is played as) are one render, all through the cache; a plain
+    audio file at full speed, no shift and stereo is served as it sits. Ranges
+    come with `FileResponse`, from the cache as from the roots.
+    """
+    path = _playable_path(conn, source_id)
+    with _rendering(path):
+        audio = renders.playable_audio(
+            path,
+            speed=speed,
+            semitones=semitones,
+            mono=mono,
+            cache=renders.cache_dir(),
+        )
+    return FileResponse(audio, filename=audio.name)
+
+
+@router.get("/media/{source_id}/peaks")
+def media_peaks(
+    *,
+    source_id: int,
+    buckets: Annotated[int, Query(ge=1, le=10_000)] = 2000,
+    start: float | None = None,
+    end: float | None = None,
+    conn: Conn,
+) -> dict[str, object]:
+    """The waveform as `buckets` min/max pairs, and the length in seconds.
+
+    With `start` and `end`, in seconds, the pairs are over that part alone.
+    """
+    path = _playable_path(conn, source_id)
+    with _rendering(path):
+        try:
+            peaks = waveform.peaks(
+                path, buckets=buckets, cache=renders.cache_dir(), start=start, end=end
+            )
+        except waveform.BadPartError as bad:
+            raise HTTPException(status_code=400, detail=str(bad)) from None
+        return {"duration": renders.duration_seconds(path), "peaks": peaks}
+
+
+@router.post("/exercises/{exercise_id}/media")
+def attach(
+    *,
+    request: Request,
+    background: BackgroundTasks,
+    exercise_id: int,
+    kind: Annotated[str, Form()] = "file",
+    value: Annotated[str | None, Form()] = None,
+    path: Annotated[str | None, Form()] = None,
+    label: Annotated[str | None, Form()] = None,
+    group_id: Annotated[int | None, Form()] = None,
+    conn: Conn,
+    now: Now,
+) -> Response:
+    """Attach a sound file to an exercise.
+
+    A file with a `group_id` joins that track set, which is where the two
+    checks on a set live; without one it gets a group of its own. Its set is
+    then rendered at the common speeds behind the answer (`_prerender`).
+
+    The row's add box sends its path as `value`; anything that is not a sound
+    file is refused with a message in the box.
+    """
+    with _reporting():
+        source = media.attach(
+            conn,
+            exercise_id=exercise_id,
+            kind=kind,
+            path=value or path or None,
+            label=label or None,
+            group_id=group_id,
+            now=now,
+        )
+    if request.app.state.prerender and source.group_id is not None:
+        _prerender(conn, background, group_id=source.group_id)
+    return fragment_or_redirect(request, _list(request, conn, exercise_id))
+
+
+def _prerender(conn: sqlite3.Connection, background: BackgroundTasks, *, group_id: int) -> None:
+    """Render a set at the speeds the slider will ask for, after answering.
+
+    Every member, because a second track turns a stereo lone file into a mono
+    member of a set and its renders with it. The speeds are `LADDER` plus the
+    exercise's own, so the slider's first position is a hit too.
+    """
+    members = repo.media_sources_in_group(conn, group_id=group_id)
+    paths = []
+    for member in members:
+        try:
+            paths.append(_playable_path(conn, member.id))
+        except HTTPException:
+            continue  # gone or out of bounds: the player will say so when asked
+    ratio = exercise_ratio(repo.get_exercise(conn, members[0].exercise_id))
+    background.add_task(
+        renders.prerender,
+        paths,
+        speeds=renders.speed_ladder(ratio),
+        mono=len(members) > 1,
+        cache=renders.cache_dir(),
+    )
+
+
+@router.api_route("/media/{source_id}", methods=["DELETE"])
+@router.post("/media/{source_id}/delete")
+def detach(
+    request: Request,
+    source_id: int,
+    conn: Conn,
+    now: Now,
+) -> Response:
+    """Take an attachment off an exercise. The file itself is left alone.
+
+    HTMX sends the `DELETE`; the `/delete` path is the same handler for a
+    plain form, which can only manage GET and POST.
+    """
+    source = _source(conn, source_id)
+    with _reporting():
+        media.detach(conn, source_id=source_id, now=now)
+    return fragment_or_redirect(request, _list(request, conn, source.exercise_id))
+
+
+@router.post("/media/{source_id}/move")
+def move(
+    request: Request,
+    source_id: int,
+    direction: Annotated[str, Form()],
+    conn: Conn,
+    now: Now,
+) -> Response:
+    """Move a card one place up or down the exercise."""
+    source = _source(conn, source_id)
+    try:
+        media.move(conn, source_id=source_id, direction=direction, now=now)
+    except ValueError as unknown:
+        raise HTTPException(status_code=400, detail=str(unknown)) from None
+    return fragment_or_redirect(request, _list(request, conn, source.exercise_id))
+
+
+@router.api_route("/media/{source_id}", methods=["PATCH", "POST"])
+def describe(
+    *,
+    request: Request,
+    source_id: int,
+    label: str | None = Form(None),
+    gain: float | None = Form(None),
+    pan: float | None = Form(None),
+    muted: bool = Form(False),
+    offset_ms: int | None = Form(None),
+    conn: Conn,
+    now: Now,
+) -> Response:
+    """Name a track, and set where it sits in the mix and in time.
+
+    `muted` is a checkbox, so its absence is a real answer — unlike the two
+    numbers, where absence means "leave it alone".
+    """
+    source = _source(conn, source_id)
+    with _reporting():
+        media.describe(
+            conn,
+            source_id=source_id,
+            now=now,
+            label=label or None,
+            gain=gain,
+            pan=pan,
+            muted=muted,
+            offset_ms=offset_ms,
+        )
+    return fragment_or_redirect(request, _list(request, conn, source.exercise_id))
+
+
+@router.post("/media/{source_id}/edit")
+def edit(
+    *,
+    request: Request,
+    source_id: int,
+    value: Annotated[str | None, Form()] = None,
+    label: Annotated[str | None, Form()] = None,
+    conn: Conn,
+    now: Now,
+) -> Response:
+    """The row's edit box: what an attachment points at, and its name.
+
+    The value is held to an attach's rules (`media.replace`) only when it
+    changed, and is checked before the label is written, so a refused path
+    leaves the name as it was. Not `PATCH /media/{id}`: that is the mix
+    form's, where an unticked `muted` box means unmuted.
+    """
+    source = _source(conn, source_id)
+    with _reporting():
+        media.edit(conn, source_id=source_id, value=value, label=label, now=now)
+    return fragment_or_redirect(
+        request,
+        _list(request, conn, source.exercise_id),
+    )
+
+
+@router.post("/groups/{group_id}/label")
+def label_set(
+    *,
+    request: Request,
+    group_id: int,
+    label: Annotated[str | None, Form()] = None,
+    conn: Conn,
+    now: Now,
+) -> Response:
+    """Name a set as a whole: "stems", "with click"."""
+    group = repo.get_media_group(conn, group_id)
+    if group is None:
+        raise HTTPException(status_code=404, detail="no track set with that id")
+    media.label_set(conn, group_id=group_id, label=label or None, now=now)
+    return fragment_or_redirect(request, _list(request, conn, group.exercise_id))
+
+
+@contextmanager
+def _rendering(path: Path) -> Generator[None]:
+    """A file the roots allow and ffmpeg cannot read is a 409 naming it."""
+    try:
+        yield
+    except renders.RenderError as failed:
+        message = str(failed)
+        raise HTTPException(
+            status_code=409,
+            detail=message if str(path) in message else f"{path}: {message}",
+        ) from None
+
+
+@contextmanager
+def _reporting() -> Generator[None]:
+    """Turn the domain's refusals into status codes, here and only here.
+
+    A path that is wrong or missing is something the player typed and can
+    retype: 400, with the message the domain wrote. A set that will not take
+    another member, or a file that is already attached, is a collision with what
+    is already there: 409, like every other `InUseError` in this app.
+    """
+    try:
+        yield
+    except media.NotFoundError:
+        raise HTTPException(status_code=404, detail="no exercise with that id") from None
+    except media.UnknownMediaError:
+        raise HTTPException(status_code=404, detail="no media with that id") from None
+    except (
+        media.DuplicateMediaError,
+        media.SetTooBigError,
+        media.MembersDisagreeError,
+    ) as refused:
+        raise HTTPException(status_code=409, detail=str(refused)) from None
+    except (media.OutsideRootsError, media.MissingFileError, media.BadMediaError) as wrong:
+        raise HTTPException(status_code=400, detail=str(wrong)) from None
+
+
+def _exercise(conn: sqlite3.Connection, exercise_id: int) -> Exercise:
+    exercise = repo.get_exercise(conn, exercise_id)
+    if exercise is None:
+        raise HTTPException(status_code=404, detail="no exercise with that id")
+    return exercise
+
+
+def _source(conn: sqlite3.Connection, source_id: int) -> MediaSource:
+    source = repo.get_media_source(conn, source_id)
+    if source is None:
+        raise HTTPException(status_code=404, detail="no media with that id")
+    return source
+
+
+def _list(request: Request, conn: sqlite3.Connection, exercise_id: int) -> str:
+    """The attachment list, as it now reads: what every write answers with.
+
+    Aimed at the running card (`HX-Target: now-media-list`) the list keeps the
+    card's id; aimed at a catalogue card (`row-media-N`) it is that card's list.
+    """
+    exercise = _exercise(conn, exercise_id)
+    cards = media.exercise_media(conn, exercise_id=exercise_id)
+    if request.headers.get("HX-Target", "").startswith(ROW_MEDIA):
+        return render("_row_media.html", exercise=exercise, cards=cards)
+    if request.headers.get("HX-Target") != NOW_MEDIA_LIST:
+        return render("_media_list.html", exercise=exercise, cards=cards)
+    return render("_media_list.html", exercise=exercise, cards=cards, list_id=NOW_MEDIA_LIST)

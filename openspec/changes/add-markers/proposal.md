@@ -37,6 +37,6 @@ None.
 ## Impact
 
 - Database: a migration for the markers, and one that imports the export each stored loop names.
-- `music_tools/loop.py`: `Score.build` takes markers from the database as well as from a file.
+- `beemo/loop.py`: `Score.build` takes markers from the database as well as from a file.
 - `domain/loops.py`, `web/routes/`, the player's JavaScript, and `docs/user-guide.md`.
 - No new dependency.

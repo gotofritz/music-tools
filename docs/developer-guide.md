@@ -40,10 +40,10 @@ uv writes in `uv.lock` beside it means nothing.
 ## Layout
 
 ```
-music_tools/web/        the browser app: routes, templates, static files
-music_tools/domain/     the rules: session, catalogue, tempo, scheduling, markers, loops, drills
-music_tools/domain/loopscript/  the drill language: tokens, parse, score, compile
-music_tools/db/         connection, migrations, repository
+beemo/web/        the browser app: routes, templates, static files
+beemo/domain/     the rules: session, catalogue, tempo, scheduling, markers, loops, drills
+beemo/domain/loopscript/  the drill language: tokens, parse, score, compile
+beemo/db/         connection, migrations, repository
 tests/                  conftest.py, and one file for each module
 openspec/specs/         what the app does, one folder for each area
 openspec/changes/       what is planned
@@ -55,16 +55,16 @@ the rules that no single file shows, are in the
 [Architecture section of AGENTS.md](../AGENTS.md#architecture).
 
 The database is brought up to date each time it is opened, by the numbered `.sql` files in
-`music_tools/db/migrations/`.
+`beemo/db/migrations/`.
 
 ### A newer htmx
 
-`htmx.min.js` (2.0.4) is kept in `music_tools/web/static/`. To replace it, fetch the new version
+`htmx.min.js` (2.0.4) is kept in `beemo/web/static/`. To replace it, fetch the new version
 outside the repository, copy it in, and try the pages by hand:
 
 ```bash
 cd "$(mktemp -d)" && pnpm add htmx.org@2.0.4
-cp node_modules/htmx.org/dist/htmx.min.js ~/music-tools/music_tools/web/static/htmx.min.js
+cp node_modules/htmx.org/dist/htmx.min.js ~/music-tools/beemo/web/static/htmx.min.js
 ```
 
 ## Checks

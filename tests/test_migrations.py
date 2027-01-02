@@ -4,8 +4,8 @@ import sqlite3
 
 import pytest
 
-from music_tools.db.connection import open_db, transaction
-from music_tools.db.migrate import (
+from beemo.db.connection import open_db, transaction
+from beemo.db.migrate import (
     MIGRATIONS_DIR,
     MigrationError,
     available_migrations,
@@ -512,7 +512,7 @@ def test_migrate_016_keeps_foreign_keys_on_afterwards(memory_db, off_beats_befor
 def test_a_migration_with_foreign_keys_off_fails_on_a_broken_reference(
     memory_db, tmp_path, monkeypatch
 ):
-    from music_tools.db import migrate as migrate_module
+    from beemo.db import migrate as migrate_module
 
     newest = latest_version()
     for _, path in available_migrations():

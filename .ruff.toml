@@ -18,8 +18,8 @@ allowed-confusables = ["–"]
 
 [lint.extend-per-file-ignores]
 # Printing is what the two commands do: where the dump went, where the app is.
-"music_tools/db/dump.py" = ["T201"]
-"music_tools/web/__main__.py" = ["T201"]
+"beemo/db/dump.py" = ["T201"]
+"beemo/web/__main__.py" = ["T201"]
 # A test's name is a sentence that says what it checks; a docstring would say it
 # twice. DTZ001: the player's clock is local time, and so are the test's.
 "tests/**/*.py" = ["D102", "D103", "DTZ001"]

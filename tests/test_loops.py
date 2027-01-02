@@ -4,8 +4,8 @@ from datetime import datetime
 
 import pytest
 
-from music_tools.db import repository as repo
-from music_tools.domain import loops, markers, undo
+from beemo.db import repository as repo
+from beemo.domain import loops, markers, undo
 
 NOW = datetime(2026, 12, 29, 3, 0)
 
@@ -152,7 +152,7 @@ def test_a_span_saved_puts_cues_at_its_free_ends(conn, stems, bars):
 
 # @openspec drills#renumbered
 def test_cues_a_span_makes_before_others_note_the_drills(conn, stems, bars):
-    from music_tools.domain import drills
+    from beemo.domain import drills
 
     loops.create_from_span(conn, group_id=stems, start_ms=2200, end_ms=2730, now=NOW)
     drill = drills.create(conn, group_id=stems, name="verse", now=NOW)

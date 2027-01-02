@@ -1,12 +1,12 @@
-"""`make serve`: `python -m music_tools.web`, over the database in `MUSIC_TOOLS_DB`."""
+"""`make serve`: `python -m beemo.web`, over the database in `MUSIC_TOOLS_DB`."""
 
 import os
 import time
 
 import pytest
 
-from music_tools.domain import render
-from music_tools.web import __main__ as web_main
+from beemo.domain import render
+from beemo.web import __main__ as web_main
 
 
 @pytest.fixture

@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from music_tools.db import repository as repo
-from music_tools.domain import media
+from beemo.db import repository as repo
+from beemo.domain import media
 
 NOW = datetime(2026, 8, 17, 21, 5)
 
