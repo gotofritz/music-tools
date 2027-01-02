@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from music_tools.db import repository as repo
-from music_tools.domain import beat_detection, media
+from beemo.db import repository as repo
+from beemo.domain import beat_detection, media
 from tests.conftest import DRILL_NOW
 
 
@@ -22,17 +22,22 @@ def test_available_with_something_missing_is_false_and_names_make(
     if missing:
         (detector.home / missing).unlink()
     else:
-        monkeypatch.setenv("MUSIC_TOOLS_BEAT_THIS", str(tmp_path / "nowhere"))
+        monkeypatch.setenv("BEEMO_BEAT_THIS", str(tmp_path / "nowhere"))
 
     assert not beat_detection.available()
     with pytest.raises(beat_detection.DetectorMissingError, match="make beat-this"):
         beat_detection.check()
 
 
-def test_home_without_the_variable_is_under_local_share(monkeypatch):
-    monkeypatch.delenv("MUSIC_TOOLS_BEAT_THIS", raising=False)
+def test_home_without_the_variable_is_under_local_share(home):
+    assert beat_detection.home() == home / ".local/share/beemo/beat-this"
 
-    assert str(beat_detection.home()).endswith(".local/share/music-tools/beat-this")
+
+# @openspec bar-detection#old-setting
+def test_home_reads_the_old_setting(home, monkeypatch):
+    monkeypatch.setenv("MUSIC_TOOLS_BEAT_THIS", str(home / "old"))
+
+    assert beat_detection.home() == home / "old"
 
 
 # @openspec bar-detection#beats-and-downbeats

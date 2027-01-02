@@ -8,14 +8,14 @@ import math
 
 import pytest
 
-from music_tools.domain.loopscript import (
+from beemo.domain.loopscript import (
     Clip,
     ScriptError,
     compile_script,
     parse,
 )
-from music_tools.domain.loopscript.score import Score
-from music_tools.domain.models import Marker
+from beemo.domain.loopscript.score import Score
+from beemo.domain.models import Marker
 
 BEAT = 0.5  # seconds; four beats to a bar, so a bar is 2 s
 BARS = 8

@@ -2,7 +2,7 @@
 
 ## Context
 
-A loop names a Transcribe! export, and `parse_markers` and `Score.build` (`music_tools/loop.py`)
+A loop names a Transcribe! export, and `parse_markers` and `Score.build` (`beemo/loop.py`)
 turn it into bars, beats and cues. The player has one position shared by every track of a set,
 draws a waveform for each, and plays at half speed.
 

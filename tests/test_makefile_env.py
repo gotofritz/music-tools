@@ -61,10 +61,8 @@ def test_make_without_env_file_sets_nothing(project):
 
 def variables_read() -> set[str]:
     """Every environment variable the app or the Makefile reads."""
-    read = re.compile(
-        r'(?:environ|env)\.get\("([A-Z_]+)"|getenv\("([A-Z_]+)"|\b(MUSIC_TOOLS_[A-Z_]+)\b'
-    )
-    sources = [*ROOT.joinpath("music_tools").rglob("*.py"), ROOT / "Makefile"]
+    read = re.compile(r'(?:environ|env)\.get\("([A-Z_]+)"|getenv\("([A-Z_]+)"|\b(BEEMO_[A-Z_]+)\b')
+    sources = [*ROOT.joinpath("beemo").rglob("*.py"), ROOT / "Makefile"]
     found = {
         name
         for path in sources
@@ -78,5 +76,5 @@ def variables_read() -> set[str]:
 # @openspec browser-app#every-variable-listed
 def test_env_example_lists_every_variable_read():
     listed = set(re.findall(r"^# ([A-Z_]+)=", (ROOT / ".env.example").read_text(), flags=re.M))
-    assert {"MUSIC_TOOLS_DB", "MUSIC_TOOLS_MEDIA_ROOTS", "PORT", "BROWSER"} <= variables_read()
+    assert {"BEEMO_DB", "BEEMO_MEDIA_ROOTS", "PORT", "BROWSER"} <= variables_read()
     assert variables_read() <= listed

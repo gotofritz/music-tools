@@ -4,8 +4,8 @@ import re
 
 import pytest
 
-from music_tools.domain.loopscript import ScriptError
-from music_tools.domain.loopscript.commands import (
+from beemo.domain.loopscript import ScriptError
+from beemo.domain.loopscript.commands import (
     DeleteDrill,
     DeleteLoop,
     DeleteMarkers,
@@ -16,8 +16,8 @@ from music_tools.domain.loopscript.commands import (
     WriteDrill,
     parse_commands,
 )
-from music_tools.domain.loopscript.parse import Address, Range
-from music_tools.domain.loopscript.tokens import tokenize
+from beemo.domain.loopscript.parse import Address, Range
+from beemo.domain.loopscript.tokens import tokenize
 
 
 def one(source: str):

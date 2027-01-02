@@ -1,4 +1,4 @@
-# Practising with music-tools — a user guide
+# Practising with beemo — a user guide
 
 This guide is for playing, not programming. It assumes you can open a
 Terminal window, type one command into it to start the app, and use a browser.
@@ -22,20 +22,20 @@ that is not a `.wav`. On a Mac with [Homebrew](https://brew.sh):
 
 ```bash
 brew install uv ffmpeg
-git clone https://github.com/gotofritz/music-tools.git
-cd music-tools
+git clone https://github.com/gotofritz/beemo.git
+cd beemo
 make setup
 ```
 
 **Detect bars** (optional) needs beat-this, a beat tracker built with Rust. Install
-Rust from [rustup.rs](https://rustup.rs), then, in the `music-tools` folder:
+Rust from [rustup.rs](https://rustup.rs), then, in the `beemo` folder:
 
 ```bash
 make beat-this
 ```
 
 It builds beat-this and downloads its model (about 83 MB) into
-`~/.local/share/music-tools/beat-this`, once; set `MUSIC_TOOLS_BEAT_THIS` to keep it
+`~/.local/share/beemo/beat-this`, once; set `BEEMO_BEAT_THIS` to keep it
 somewhere else. The app never goes online to use it.
 
 ---
@@ -58,8 +58,13 @@ you ask one module at a time what to play.
 - A row can also carry its **material**: the sound files you play along to.
   Attach them once and they are in front of you every time that row comes up.
 
-Everything lives in one file: `~/.local/share/music-tools/practice.db`. Set
-`MUSIC_TOOLS_DB` to keep it somewhere else.
+Everything lives in one file: `~/.local/share/beemo/practice.db`. Set
+`BEEMO_DB` to keep it somewhere else.
+
+The app used to be called music-tools. If you used it then, the first `make serve`
+moves `~/.local/share/music-tools` to `~/.local/share/beemo`, everything in it
+as it was, and leaves a link at the old name. The old `MUSIC_TOOLS_` settings
+in your `.env` still work; rename them to `BEEMO_` when you like.
 
 ## Starting it
 
@@ -268,7 +273,7 @@ Files are **referenced where they are and never copied**, so a path has to be
 absolute and has to point inside the folders the app is allowed to read —
 normally your home directory and the app's own data directory — so file
 your music however you like. The roots are there to keep the app out of the
-machine's own files, not to tidy yours. The **?** in the add box lists them; set `MUSIC_TOOLS_MEDIA_ROOTS` (a
+machine's own files, not to tidy yours. The **?** in the add box lists them; set `BEEMO_MEDIA_ROOTS` (a
 `:`-separated list, like `PATH`) to change them. Anything outside is refused
 with a message rather than quietly read.
 

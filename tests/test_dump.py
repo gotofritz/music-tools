@@ -2,10 +2,10 @@
 
 from datetime import datetime
 
-from music_tools.db import dump
-from music_tools.db.connection import open_db
-from music_tools.db.migrate import migrate
-from music_tools.domain import catalogue
+from beemo.db import dump
+from beemo.db.connection import open_db
+from beemo.db.migrate import migrate
+from beemo.domain import catalogue
 
 
 # @openspec practice-database#dumped
@@ -26,8 +26,8 @@ def test_dump_writes_the_tables_and_the_rows(tmp_path):
 
 
 # @openspec practice-database#dumped
-def test_main_dumps_the_database_in_music_tools_db(tmp_path, monkeypatch, capsys):
-    monkeypatch.setenv("MUSIC_TOOLS_DB", str(tmp_path / "practice.db"))
+def test_main_dumps_the_database_in_beemo_db(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("BEEMO_DB", str(tmp_path / "practice.db"))
     out = tmp_path / "out.sql"
 
     dump.main([str(out)])
@@ -37,9 +37,19 @@ def test_main_dumps_the_database_in_music_tools_db(tmp_path, monkeypatch, capsys
 
 
 def test_main_defaults_to_the_backups_folder(tmp_path, monkeypatch):
-    monkeypatch.setenv("MUSIC_TOOLS_DB", str(tmp_path / "practice.db"))
+    monkeypatch.setenv("BEEMO_DB", str(tmp_path / "practice.db"))
     monkeypatch.chdir(tmp_path)
 
     dump.main([])
 
     assert (tmp_path / "backups" / "practice.sql").exists()
+
+
+def test_main_carries_the_old_data_folder_over_first(home, tmp_path):
+    old = home / ".local/share/music-tools"
+    old.mkdir(parents=True)
+
+    dump.main([str(tmp_path / "out.sql")])
+
+    assert old.is_symlink()
+    assert (home / ".local/share/beemo/practice.db").exists()

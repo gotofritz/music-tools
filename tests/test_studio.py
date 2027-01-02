@@ -5,8 +5,8 @@ from datetime import datetime
 
 import pytest
 
-from music_tools.db import repository as repo
-from music_tools.domain import drills, markers, media
+from beemo.db import repository as repo
+from beemo.domain import drills, markers, media
 
 pytestmark = pytest.mark.usefixtures("cache_home")
 

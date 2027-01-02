@@ -12,8 +12,8 @@ You need [uv](https://docs.astral.sh/uv/) 0.11 or newer, which brings Python 3.1
 ```bash
 pnpm install -g @fission-ai/openspec@2.4.1
 
-git clone https://github.com/gotofritz/music-tools.git
-cd music-tools
+git clone https://github.com/gotofritz/beemo.git
+cd beemo
 make setup                          # the dependencies from uv.lock
 make serve                          # the app on 127.0.0.1:8567
 make serve PORT=9000 BROWSER=no     # another port, and no browser opened
@@ -22,13 +22,17 @@ make serve PORT=9000 BROWSER=no     # another port, and no browser opened
 To try things without touching your own practice history, give the app another database:
 
 ```bash
-MUSIC_TOOLS_DB=/tmp/practice.db make serve
+BEEMO_DB=/tmp/practice.db make serve
 ```
 
 | Variable | Default | What |
 |---|---|---|
-| `MUSIC_TOOLS_DB` | `~/.local/share/music-tools/practice.db` | the practice database |
-| `MUSIC_TOOLS_MEDIA_ROOTS` | your home directory and the app's data directory | the folders that sound files may be in, with `:` between them |
+| `BEEMO_DB` | `~/.local/share/beemo/practice.db` | the practice database |
+| `BEEMO_MEDIA_ROOTS` | your home directory and the app's data directory | the folders that sound files may be in, with `:` between them |
+
+Each is still read under its old name, `MUSIC_TOOLS_…`, when the new one is not set: the app
+was called music-tools. `beemo/paths.py` holds the names, and moves an old data folder on
+start.
 
 ### Old versions of uv
 
@@ -40,10 +44,10 @@ uv writes in `uv.lock` beside it means nothing.
 ## Layout
 
 ```
-music_tools/web/        the browser app: routes, templates, static files
-music_tools/domain/     the rules: session, catalogue, tempo, scheduling, markers, loops, drills
-music_tools/domain/loopscript/  the drill language: tokens, parse, score, compile
-music_tools/db/         connection, migrations, repository
+beemo/web/        the browser app: routes, templates, static files
+beemo/domain/     the rules: session, catalogue, tempo, scheduling, markers, loops, drills
+beemo/domain/loopscript/  the drill language: tokens, parse, score, compile
+beemo/db/         connection, migrations, repository
 tests/                  conftest.py, and one file for each module
 openspec/specs/         what the app does, one folder for each area
 openspec/changes/       what is planned
@@ -55,16 +59,16 @@ the rules that no single file shows, are in the
 [Architecture section of AGENTS.md](../AGENTS.md#architecture).
 
 The database is brought up to date each time it is opened, by the numbered `.sql` files in
-`music_tools/db/migrations/`.
+`beemo/db/migrations/`.
 
 ### A newer htmx
 
-`htmx.min.js` (2.0.4) is kept in `music_tools/web/static/`. To replace it, fetch the new version
+`htmx.min.js` (2.0.4) is kept in `beemo/web/static/`. To replace it, fetch the new version
 outside the repository, copy it in, and try the pages by hand:
 
 ```bash
 cd "$(mktemp -d)" && pnpm add htmx.org@2.0.4
-cp node_modules/htmx.org/dist/htmx.min.js ~/music-tools/music_tools/web/static/htmx.min.js
+cp node_modules/htmx.org/dist/htmx.min.js ~/beemo/beemo/web/static/htmx.min.js
 ```
 
 ## Checks
@@ -87,4 +91,4 @@ by [frip](https://github.com/gotofritz/fripouille).
 ## Release
 
 There is no release yet: `make release` needs Commitizen, which is not set up here
-([#126](https://github.com/gotofritz/music-tools/issues/126)).
+([#126](https://github.com/gotofritz/beemo/issues/126)).

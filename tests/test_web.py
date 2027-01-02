@@ -16,14 +16,14 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from music_tools.db import repository as repo
-from music_tools.db.connection import open_db
-from music_tools.db.migrate import migrate
-from music_tools.domain import media, session
-from music_tools.web import deps
-from music_tools.web.app import create_app
-from music_tools.web.deps import get_now, get_rng
-from music_tools.web.views import PAGE_OF_DAYS
+from beemo.db import repository as repo
+from beemo.db.connection import open_db
+from beemo.db.migrate import migrate
+from beemo.domain import media, session
+from beemo.web import deps
+from beemo.web.app import create_app
+from beemo.web.deps import get_now, get_rng
+from beemo.web.views import PAGE_OF_DAYS
 from tests.conftest import SteadyRandom, journaled_rows
 
 NOW = datetime(2026, 7, 5, 22, 47)
@@ -1486,7 +1486,7 @@ def roots(tmp_path, monkeypatch):
     """A scores directory of our own; every path in is confined to it."""
     root = tmp_path / "TUNES"
     root.mkdir()
-    monkeypatch.setenv("MUSIC_TOOLS_MEDIA_ROOTS", str(root))
+    monkeypatch.setenv("BEEMO_MEDIA_ROOTS", str(root))
     return root
 
 
@@ -1524,7 +1524,7 @@ def test_the_file_route_refuses_a_path_outside_the_roots(
     source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     elsewhere = tmp_path / "OTHER"
     elsewhere.mkdir()
-    monkeypatch.setenv("MUSIC_TOOLS_MEDIA_ROOTS", str(elsewhere))
+    monkeypatch.setenv("BEEMO_MEDIA_ROOTS", str(elsewhere))
 
     assert client.get(f"/media/{source.id}/file").status_code == 403
 
@@ -2009,7 +2009,7 @@ def test_the_stop_buttons_are_flat_colours_that_step_down_as_a_column():
 @pytest.fixture
 def cache(tmp_path, monkeypatch):
     """The render cache, kept out of the real data directory."""
-    monkeypatch.setenv("MUSIC_TOOLS_DB", str(tmp_path / "data" / "practice.db"))
+    monkeypatch.setenv("BEEMO_DB", str(tmp_path / "data" / "practice.db"))
     return tmp_path / "data" / "cache"
 
 
@@ -2073,7 +2073,7 @@ def test_peaks_refuse_a_path_outside_the_roots(
     source = media.attach(conn, exercise_id=le_freak.id, kind="file", path=str(loop_wav), now=NOW)
     elsewhere = tmp_path / "OTHER"
     elsewhere.mkdir()
-    monkeypatch.setenv("MUSIC_TOOLS_MEDIA_ROOTS", str(elsewhere))
+    monkeypatch.setenv("BEEMO_MEDIA_ROOTS", str(elsewhere))
 
     assert client.get(f"/media/{source.id}/peaks").status_code == 403
 
@@ -2866,3 +2866,7 @@ def test_static_files_are_checked_again_on_every_load(client):
     response = client.get("/static/markers.js")
 
     assert response.headers["cache-control"] == "no-cache"
+
+
+def test_the_tab_is_titled_beemo(client):
+    assert "<title>today — beemo</title>" in client.get("/").text

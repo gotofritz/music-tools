@@ -8,9 +8,9 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from music_tools.db.connection import open_db
-from music_tools.db.migrate import migrate
-from music_tools.domain import undo
+from beemo.db.connection import open_db
+from beemo.db.migrate import migrate
+from beemo.domain import undo
 from tests.conftest import journaled_rows
 
 NOW = datetime(2026, 7, 5, 22, 27)
@@ -275,7 +275,7 @@ def _writers(module) -> dict[str, bool]:
 def test_every_public_write_holds_an_undo_step(name):
     import importlib
 
-    module = importlib.import_module(f"music_tools.domain.{name}")
+    module = importlib.import_module(f"beemo.domain.{name}")
     writers = _writers(module)
 
     assert writers, "no writes found: the scan is broken"
@@ -284,7 +284,7 @@ def test_every_public_write_holds_an_undo_step(name):
 
 # @openspec undo#newest-first
 def test_a_catalogue_edit_then_a_discard_undo_newest_first(db):
-    from music_tools.domain import catalogue, session
+    from beemo.domain import catalogue, session
     from tests.conftest import SteadyRandom
 
     songs = catalogue.add_module(db, name="SONGS", log_group="REPERTOIRE", now=NOW)

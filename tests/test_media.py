@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from music_tools.db import repository as repo
-from music_tools.domain import media
+from beemo.db import repository as repo
+from beemo.domain import media
 
 NOW = datetime(2026, 8, 17, 21, 5)
 
@@ -32,7 +32,7 @@ def roots(tmp_path, monkeypatch):
     """A scores directory of our own, named the way a real one would be."""
     root = tmp_path / "TUNES"
     root.mkdir()
-    monkeypatch.setenv("MUSIC_TOOLS_MEDIA_ROOTS", str(root))
+    monkeypatch.setenv("BEEMO_MEDIA_ROOTS", str(root))
     return root
 
 
@@ -594,23 +594,27 @@ def test_detaching_one_member_leaves_the_set_behind(db, le_freak, audio_file):
 
 
 # @openspec media#default-folders
-def test_the_default_roots_are_the_home_and_app_data_directories(monkeypatch):
-    monkeypatch.delenv("MUSIC_TOOLS_MEDIA_ROOTS", raising=False)
+def test_the_default_roots_are_the_home_and_app_data_directories(home):
 
     roots = media.media_roots()
 
     # the player's own files, wherever they keep them; the roots are about
     # /etc and /var, not about how a music folder is arranged
     assert Path.home() in roots
-    assert any(root.name == "music-tools" for root in roots)
+    assert home / ".local/share/beemo" in roots
 
 
 # @openspec media#default-folders
-def test_a_path_outside_the_home_is_still_refused_by_default(monkeypatch):
-    monkeypatch.delenv("MUSIC_TOOLS_MEDIA_ROOTS", raising=False)
-
+def test_a_path_outside_the_home_is_still_refused_by_default(home):
     with pytest.raises(media.OutsideRootsError):
         media.resolve_within_roots("/etc/passwd")
+
+
+# @openspec media#old-setting
+def test_media_roots_read_the_old_setting(home, monkeypatch):
+    monkeypatch.setenv("MUSIC_TOOLS_MEDIA_ROOTS", f"{home / 'a'}:{home / 'b'}")
+
+    assert media.media_roots() == (home / "a", home / "b")
 
 
 def test_describing_nothing_leaves_the_track_as_it_was(db, le_freak, audio_file):

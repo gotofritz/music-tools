@@ -1,5 +1,5 @@
 [project]
-name = "music-tools"
+name = "beemo"
 version = "0.2.0"
 description = "Add your description here"
 readme = "README.md"
@@ -36,13 +36,13 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["music_tools"]
+packages = ["beemo"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
 [tool.coverage.run]
-source = ["music_tools"]
+source = ["beemo"]
 
 [tool.coverage.report]
 exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]

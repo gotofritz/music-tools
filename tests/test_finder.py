@@ -12,13 +12,13 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from music_tools.db import repository as repo
-from music_tools.db.connection import open_db
-from music_tools.db.migrate import migrate
-from music_tools.domain import media, session
-from music_tools.web import deps
-from music_tools.web.app import create_app
-from music_tools.web.deps import get_now, get_rng
+from beemo.db import repository as repo
+from beemo.db.connection import open_db
+from beemo.db.migrate import migrate
+from beemo.domain import media, session
+from beemo.web import deps
+from beemo.web.app import create_app
+from beemo.web.deps import get_now, get_rng
 from tests.conftest import SteadyRandom
 
 NOW = datetime(2026, 7, 5, 22, 47)
@@ -210,7 +210,7 @@ def test_start_and_the_module_buttons_are_gone(client, songs):
 def roots(tmp_path, monkeypatch):
     root = tmp_path / "TUNES"
     root.mkdir()
-    monkeypatch.setenv("MUSIC_TOOLS_MEDIA_ROOTS", str(root))
+    monkeypatch.setenv("BEEMO_MEDIA_ROOTS", str(root))
     return root
 
 

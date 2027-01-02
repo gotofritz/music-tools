@@ -2,7 +2,7 @@
 
 import pytest
 
-from music_tools.domain import loops, markers
+from beemo.domain import loops, markers
 from tests.conftest import DRILL_NOW as NOW
 
 pytestmark = pytest.mark.usefixtures("cache_home")

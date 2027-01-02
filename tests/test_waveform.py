@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from pydub import AudioSegment
 
-from music_tools.domain import render, waveform
+from beemo.domain import render, waveform
 
 
 @pytest.fixture

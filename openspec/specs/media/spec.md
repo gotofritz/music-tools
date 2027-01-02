@@ -18,7 +18,7 @@ An attachment SHALL be a sound file, carried by its path. A video file, a link, 
 - **THEN** it is refused
 
 ### Requirement: Allowed folders
-A path SHALL be absolute, exist, and be inside the allowed folders after `..` and links are resolved. They are those in `MUSIC_TOOLS_MEDIA_ROOTS`, or else the home folder and the database's. One pair of quotes around a path SHALL be dropped. The check SHALL run again when a file is served.
+A path SHALL be absolute, exist, and be inside the allowed folders after `..` and links are resolved. They are those in `BEEMO_MEDIA_ROOTS`, or else in `MUSIC_TOOLS_MEDIA_ROOTS`, or else the home folder and the database's. One pair of quotes around a path SHALL be dropped. The check SHALL run again when a file is served.
 
 #### Scenario: Outside
 - **WHEN** a path is outside the folders, or leaves them through `..`
@@ -33,7 +33,7 @@ A path SHALL be absolute, exist, and be inside the allowed folders after `..` an
 - **THEN** it is read without them
 
 #### Scenario: Default folders
-- **WHEN** `MUSIC_TOOLS_MEDIA_ROOTS` is not set
+- **WHEN** neither `BEEMO_MEDIA_ROOTS` nor `MUSIC_TOOLS_MEDIA_ROOTS` is set
 - **THEN** the home folder and the database's folder are allowed, and nothing else
 
 #### Scenario: Nothing there
@@ -43,6 +43,10 @@ A path SHALL be absolute, exist, and be inside the allowed folders after `..` an
 #### Scenario: Folders narrowed later
 - **WHEN** a stored path is no longer in an allowed folder
 - **THEN** the file is not served
+
+#### Scenario: Old setting
+- **WHEN** only `MUSIC_TOOLS_MEDIA_ROOTS` is set
+- **THEN** the folders it names are allowed, and nothing else
 
 ### Requirement: Files are never copied or deleted
 An attachment SHALL refer to its file by path. Removing it SHALL leave the file alone.
