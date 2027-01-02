@@ -274,3 +274,24 @@ document.addEventListener("keydown", (event) => {
   event.preventDefault();
   button.click();
 });
+
+// A scroll box keeps its place through a redraw. A write answers with fresh
+// markup, and a fresh list would start at the top: every element with an id
+// that is scrolled is remembered by that id, and the new element with the same
+// id is put back there after each swap. HTMX swaps call this by themselves; a
+// script that puts in markup of its own calls window.keepScrolls() after.
+(function () {
+  var scrolled = {};
+  document.addEventListener("scroll", function (event) {
+    var box = event.target;
+    if (box && box.id) scrolled[box.id] = box.scrollTop;
+  }, true);
+  function keepScrolls() {
+    Object.keys(scrolled).forEach(function (id) {
+      var box = document.getElementById(id);
+      if (box && box.scrollTop !== scrolled[id]) box.scrollTop = scrolled[id];
+    });
+  }
+  document.addEventListener("htmx:afterSwap", keepScrolls);
+  window.keepScrolls = keepScrolls;
+})();

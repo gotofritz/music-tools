@@ -1,6 +1,6 @@
 [project]
 name = "music-tools"
-version = "0.1.0"
+version = "0.2.0"
 description = "Add your description here"
 readme = "README.md"
 requires-python = "==3.14.*"
@@ -23,6 +23,7 @@ exclude-newer = "7 days"
 
 [dependency-groups]
 dev = [
+    "commitizen>=4.21.1",
     "httpx2>=2.18.1",
     "pytest>=8.3.4",
     "pytest-cov>=6.0",
@@ -45,3 +46,25 @@ source = ["music_tools"]
 
 [tool.coverage.report]
 exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
+
+[tool.ruff]
+line-length = 88
+# ruff reformats python blocks inside markdown; the plans are prose and the
+# snippets in them are sketches, not code the formatter has any say over.
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+# ruff 0.16 turned on a much wider default rule set; this is the narrower one
+# the existing code was written against, plus import sorting. Widening it is a
+# clean-up of its own.
+select = ["E", "F", "I"]
+
+[tool.commitizen]
+name = "cz_conventional_commits"
+# The version lives in [project]; uv.lock follows it on a bump.
+version_provider = "uv"
+# The same as RELEASE_PREFIX in mk/python.mk.
+tag_format = "v$version"
+update_changelog_on_bump = true
+# Stays below 1.0: a breaking change bumps the minor version.
+major_version_zero = true

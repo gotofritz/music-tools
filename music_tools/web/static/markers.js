@@ -17,6 +17,7 @@
 
   function list() { return document.getElementById("markers-list"); }
 
+
   function rows() {
     var box = list();
     return box ? Array.prototype.slice.call(box.querySelectorAll(".marker-row")) : [];
@@ -113,6 +114,7 @@
     holder.innerHTML = html;
     var fresh = holder.firstElementChild;
     old.replaceWith(fresh);
+    if (window.keepScrolls) window.keepScrolls(); // back where it was scrolled (app.js)
     failed.forEach(insert);
     if (window.htmx) htmx.process(fresh); // its boxes' hx-patch
     show();
