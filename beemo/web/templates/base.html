@@ -19,15 +19,21 @@
     {#- `screen` is set at the top of a page: today, catalogue or studio. #}
     <header class="bm-header">
       <a class="bm-brand" href="/" aria-label="beemo">
-        <svg class="bm-logo" width="28" height="28" viewBox="0 0 64 64" aria-hidden="true">
-          <rect x="2" y="2" width="60" height="60" rx="5" fill="var(--bm-line-strong)"/>
-          <rect x="9" y="9" width="46" height="28" rx="2" fill="var(--bm-fill-primary)"/>
-          <path d="M13 23 C16.3 15, 19.7 15, 23 23 S29.7 31, 33 23 S39.7 15, 43 23 S49.7 31, 53 23" fill="none" stroke="var(--bm-wave-fill)" stroke-width="3"/>
-          <rect x="10" y="45" width="16" height="5" fill="var(--bm-fill-signal)"/>
-          <rect x="33" y="46" width="6" height="5" fill="var(--bm-signal-run)"/>
-          <rect x="42" y="44" width="11" height="8" fill="var(--bm-fill-danger)"/>
+        <svg width="103" height="28" viewBox="0 0 236.0 64" class="bm-logo" aria-hidden="true">
+          <g transform="translate(0 0)">
+          <path d="M0 0 H48 V27 H40 V37 H48 V64 H0 Z" fill="var(--bm-line-strong)"/>
+          <rect x="12" y="8" width="26" height="18" fill="var(--bm-text)"/>
+          <path d="M15 17 C17.2 11.5, 19.3 11.5, 21.5 17 S25.8 22.5, 28 17 S32.2 11.5, 34.5 17" fill="none" stroke="var(--bm-wave-fill)" stroke-width="2.6"/>
+          <rect x="12" y="40" width="26" height="16" fill="var(--bm-ground-panel)"/>
+          <rect x="15" y="45" width="9" height="4" fill="var(--bm-fill-signal)"/>
+          <rect x="27" y="43" width="4" height="4" fill="var(--bm-signal-run)"/>
+          <rect x="27" y="50" width="8" height="3" fill="var(--bm-fill-danger)"/>
+          </g>
+          <path transform="translate(55 0)" d="M0 0 H38 V12 H12 V26 H32 V38 H12 V52 H38 V64 H0 Z" fill="var(--bm-text)" fill-rule="evenodd"/>
+          <path transform="translate(100 0)" d="M0 0 H38 V12 H12 V26 H32 V38 H12 V52 H38 V64 H0 Z" fill="var(--bm-text)" fill-rule="evenodd"/>
+          <path transform="translate(145 0)" d="M0 0 H44 V64 H32 V14 H27 V44 H17 V14 H12 V64 H0 Z" fill="var(--bm-text)" fill-rule="evenodd"/>
+          <path transform="translate(196 0)" d="M0 0 H40 V64 H0 Z M12 12 V52 H28 V12 Z" fill="var(--bm-text)" fill-rule="evenodd"/>
         </svg>
-        <span class="bm-wordmark">beemo</span>
       </a>
       <nav class="bm-nav">
         <a href="/"{% if screen == "today" %} aria-current="page"{% endif %}>today</a>

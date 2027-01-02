@@ -49,14 +49,6 @@ a {
   text-decoration: none;
 }
 
-.bm-wordmark {
-  font-family: var(--bm-font-label);
-  font-weight: 700;
-  font-size: var(--bm-size-l);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--bm-text);
-}
 
 .bm-nav {
   display: flex;
