@@ -604,3 +604,92 @@ def test_studio_state_answers_markers_loops_and_drills_as_data(client, stems, dr
 
 def test_studio_state_of_no_set_is_404(client):
     assert client.get("/studio/999/state").status_code == 404
+
+
+JSON = {"Accept": "application/json"}
+
+
+@pytest.fixture
+def two_loops(conn, marked, stems):
+    """A second loop, over bars 1 and 2, so there are two to merge."""
+    bars = marked["bars"]
+    second = loops.create(conn, group_id=stems, start=bars[0].id, end=bars[1].id, now=NOW)
+    return [marked["loop"].id, second.id]
+
+
+def studio_writes(group: int, bars: list[int], beat: int, loop_ids: list[int], drill: int):
+    """Every write the studio makes: (method, path, form)."""
+    return [
+        ("post", f"/studio/{group}/markers", {"kind": "cue", "at_ms": 600}),
+        ("patch", f"/markers/{bars[0]}", {"name": "intro"}),
+        ("post", f"/studio/{group}/markers/nudge", {"id": [bars[2]], "by_ms": 10}),
+        ("post", f"/studio/{group}/markers/kind", {"id": [bars[2]], "kind": "section"}),
+        ("post", f"/studio/{group}/markers/delete", {"id": [beat]}),
+        ("post", f"/studio/{group}/markers/clear", {"manual": "true"}),
+        ("post", f"/studio/{group}/loops", {"start": bars[0], "end": bars[2]}),
+        ("post", f"/studio/{group}/loops/span", {"start_ms": 1100, "end_ms": 1900}),
+        ("post", f"/studio/{group}/loops/run", {"id": [bars[0], bars[1], bars[2]]}),
+        ("post", f"/studio/{group}/loops/merge", {"id": loop_ids}),
+        ("post", f"/studio/{group}/loops/delete", {"id": [loop_ids[0]]}),
+        ("post", f"/groups/{group}/drills", {"name": "chorus"}),
+        ("post", f"/drills/{drill}/name", {"name": "bridge"}),
+        ("post", f"/drills/{drill}", {"source": "[M1..M2] * 2"}),
+        ("post", f"/drills/{drill}/note/dismiss", {}),
+        ("post", f"/drills/{drill}/delete", {}),
+        ("post", f"/groups/{group}/drills/delete", {"id": [drill]}),
+        ("post", f"/studio/{group}/console", {"script": "M2 += 10ms"}),
+    ]
+
+
+WRITE_NAMES = [
+    "marker add", "marker edit", "nudge", "retype", "marker delete", "clear",
+    "loop make", "loop span", "loop run", "loop merge", "loop delete",
+    "drill make", "drill rename", "drill save", "note dismiss", "drill delete",
+    "drills delete", "console",
+]  # fmt: skip
+
+
+@pytest.fixture
+def writes(stems, drill, marked, two_loops, conn):
+    bars = [bar.id for bar in marked["bars"]]
+    beat = next(
+        one.marker.id
+        for one in markers.for_group(conn, group_id=stems)
+        if one.marker.kind == "beat"
+    )
+    return studio_writes(stems, bars, beat, two_loops, drill.id)
+
+
+def send(client, method: str, path: str, form: dict, **headers: str):
+    return client.request(method, path, data=form, headers=headers, follow_redirects=False)
+
+
+# scenario (tag as @openspec on archive): studio#answered-in-data
+@pytest.mark.parametrize("which", range(len(WRITE_NAMES)), ids=WRITE_NAMES)
+def test_studio_write_asked_for_data_answers_the_state_as_one_step(client, stems, writes, which):
+    method, path, form = writes[which]
+    before = client.get(f"/studio/{stems}/state").json()
+
+    answer = send(client, method, path, form, **JSON)
+
+    assert answer.status_code == 200, answer.text
+    assert answer.headers["content-type"].startswith("application/json")
+    assert answer.json() == client.get(f"/studio/{stems}/state").json() != before
+    assert client.post("/undo", headers={"HX-Request": "true"}).status_code < 400
+    assert client.get(f"/studio/{stems}/state").json() == before
+
+
+@pytest.mark.parametrize("which", range(len(WRITE_NAMES)), ids=WRITE_NAMES)
+def test_studio_write_not_asked_for_data_answers_as_before(client, writes, which):
+    method, path, form = writes[which]
+
+    answer = send(client, method, path, form, **{"HX-Request": "true"})
+
+    assert not answer.headers.get("content-type", "").startswith("application/json")
+
+
+def test_studio_write_refused_asked_for_data_says_why_in_data(client, stems, two_loops):
+    answer = send(client, "post", f"/studio/{stems}/loops/merge", {"id": [two_loops[0]]}, **JSON)
+
+    assert answer.status_code == 400
+    assert answer.json()["detail"]

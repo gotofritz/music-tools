@@ -19,6 +19,8 @@ from beemo.web.deps import (
     fragment_or_redirect,
     is_htmx,
     render,
+    studio_data,
+    wants_data,
 )
 
 router = APIRouter()
@@ -75,6 +77,8 @@ def run_console(
         raise HTTPException(status_code=404, detail="no track set with that id") from None
     except ScriptError as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
+    if wants_data(request):
+        return studio_data(conn, group_id)
     response = fragment_or_redirect(request, "")
     if is_htmx(request):
         response.headers["HX-Refresh"] = "true"

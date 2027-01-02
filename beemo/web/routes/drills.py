@@ -27,7 +27,7 @@ from beemo.domain import render as renders
 from beemo.domain.loopscript import ScriptError
 from beemo.domain.models import Drill, MediaGroup
 from beemo.web import views
-from beemo.web.deps import Conn, Now, download_name, is_htmx, render
+from beemo.web.deps import Conn, Now, download_name, is_htmx, render, studio_data, wants_data
 
 router = APIRouter()
 
@@ -42,6 +42,7 @@ def group_drills(group_id: int, conn: Conn) -> RedirectResponse:
 @router.post("/groups/{group_id}/drills")
 def create_drill(
     *,
+    request: Request,
     group_id: int,
     name: Annotated[str, Form()] = "",
     conn: Conn,
@@ -51,20 +52,25 @@ def create_drill(
     _group(conn, group_id)
     with _reporting():
         drill = drills.create(conn, group_id=group_id, name=name, now=now)
+    if wants_data(request):
+        return studio_data(conn, group_id)
     return RedirectResponse(_studio(drill), status_code=303)
 
 
 @router.post("/groups/{group_id}/drills/delete")
 def delete_drills(
+    request: Request,
     group_id: int,
     id: Annotated[list[int], Form(default_factory=list)],  # noqa: A002 - the form field's name
     conn: Conn,
     now: Now,
-) -> RedirectResponse:
+) -> Response:
     """The drills picked in the studio's pulldown, then the studio with none open."""
     _group(conn, group_id)
     with _reporting():
         drills.delete_many(conn, group_id=group_id, drill_ids=id, now=now)
+    if wants_data(request):
+        return studio_data(conn, group_id)
     return RedirectResponse(f"/studio/{group_id}", status_code=303)
 
 
@@ -88,6 +94,8 @@ def save_drill(
     drill = _drill(conn, drill_id)
     with _reporting():
         drills.save(conn, drill_id=drill_id, name=name, source=source, now=now)
+    if wants_data(request):
+        return studio_data(conn, drill.group_id)
     if is_htmx(request):
         return Response(status_code=204)
     return RedirectResponse(_studio(drill), status_code=303)
@@ -111,6 +119,8 @@ def rename_drill(
     drill = _drill(conn, drill_id)
     with _reporting():
         drills.save(conn, drill_id=drill_id, name=name, now=now)
+    if wants_data(request):
+        return studio_data(conn, drill.group_id)
     if not is_htmx(request):
         return RedirectResponse(_studio(drill), status_code=303)
     try:
@@ -134,6 +144,8 @@ def dismiss_note(
     """The note goes; the pulldown comes back oob, without the drill's mark."""
     drill = _drill(conn, drill_id)
     drills.dismiss_note(conn, drill_id=drill_id, now=now)
+    if wants_data(request):
+        return studio_data(conn, drill.group_id)
     if not is_htmx(request):
         return RedirectResponse(_studio(drill), status_code=303)
     context = views.studio_context(conn, group_id=drill.group_id, drill_id=drill_id)
@@ -171,13 +183,16 @@ def drill_audio(drill_id: int, conn: Conn) -> FileResponse:
 
 @router.post("/drills/{drill_id}/delete")
 def delete_drill(
+    request: Request,
     drill_id: int,
     conn: Conn,
     now: Now,
-) -> RedirectResponse:
+) -> Response:
     """Delete a drill, and go back to its track set."""
     drill = _drill(conn, drill_id)
     drills.delete(conn, drill_id=drill_id, now=now)
+    if wants_data(request):
+        return studio_data(conn, drill.group_id)
     return RedirectResponse(f"/studio/{drill.group_id}", status_code=303)
 
 

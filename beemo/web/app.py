@@ -9,14 +9,14 @@ import logging
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
 from beemo.db.connection import open_db
 from beemo.db.migrate import migrate
 from beemo.domain import render as renders
-from beemo.web.deps import STATIC, is_htmx, render
+from beemo.web.deps import STATIC, is_htmx, render, wants_data
 from beemo.web.routes import (
     catalogue,
     drills,
@@ -114,6 +114,8 @@ def refused(request: Request, exc: Exception) -> Response:
         exc.status_code,
         exc.detail,
     )
+    if wants_data(request):
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
     if is_htmx(request):
         return HTMLResponse(
             render("_problem.html", problem=exc.detail),
