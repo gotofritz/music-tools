@@ -3,6 +3,13 @@ COV := music_tools
 COVERAGE_MIN := 95
 DUMP_TO ?= backups/practice.sql
 
+# Local settings, if any (see .env.example): made into environment variables for
+# every recipe. The shell and the command line still win.
+ifneq (,$(wildcard .env))
+include .env
+export $(shell sed -n 's/^\([A-Z_][A-Z0-9_]*\)=.*/\1/p' .env)
+endif
+
 include mk/common.mk
 include mk/python.mk
 
