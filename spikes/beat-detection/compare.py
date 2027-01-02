@@ -89,6 +89,12 @@ def parse() -> argparse.Namespace:
     parser.add_argument("--small", action="store_true", help="the small bundled model")
     parser.add_argument("--beats-per-bar", type=int, default=4)
     parser.add_argument(
+        "--listen",
+        type=Path,
+        help="a folder: write a wav per set, the tune with a click on your bars"
+        " in the left ear and on beat-this's downbeats in the right",
+    )
+    parser.add_argument(
         "--track",
         action="append",
         help="what to analyse: one track by its label (drums, any case) or place"
@@ -163,6 +169,8 @@ def analyse(conn: sqlite3.Connection, group: int, args: argparse.Namespace, trac
         onsets = librosa.onset.onset_detect(y=audio, sr=rate, units="time", backtrack=False)
         lr_seconds = time.perf_counter() - started
 
+    if args.listen:
+        listen(args.listen, title, audio, rate, bars, found["downbeats"])
     lr_bars = best_phase(lr_beats, bars, args.beats_per_bar)
     grid = lay(bars[0], bars[1], length)
     result = {
@@ -180,6 +188,33 @@ def analyse(conn: sqlite3.Connection, group: int, args: argparse.Namespace, trac
     }
     report(result)
     return result
+
+
+def listen(folder: Path, title: str, audio: np.ndarray, rate: int, left, right) -> None:
+    """The tune in both ears, quieter, with a click at each time in `left`
+    (your bars, a low tick) and in `right` (beat-this, a high one)."""
+    import soundfile
+
+    def clicks(times, pitch: float) -> np.ndarray:
+        out = np.zeros(len(audio))
+        t = np.arange(int(0.03 * rate)) / rate
+        tick = np.sin(2 * np.pi * pitch * t) * np.exp(-t / 0.006)
+        for at in times:
+            start = int(round(at * rate))
+            if 0 <= start < len(out):
+                end = min(start + len(tick), len(out))
+                out[start:end] += tick[: end - start]
+        return out
+
+    tune = 0.5 * audio / (np.max(np.abs(audio)) or 1.0)
+    stereo = np.stack(
+        [tune + 0.6 * clicks(left, 1000.0), tune + 0.6 * clicks(right, 2000.0)], axis=1
+    )
+    folder = folder.expanduser()
+    folder.mkdir(parents=True, exist_ok=True)
+    name = "".join(c if c.isalnum() else "-" for c in title).strip("-") + ".wav"
+    soundfile.write(folder / name, np.clip(stereo, -1, 1), rate)
+    print(f"Listen: {folder / name} (left your bars, right beat-this)\n")
 
 
 def mixdown(conn: sqlite3.Connection, group: int, out: Path, track: str) -> float:

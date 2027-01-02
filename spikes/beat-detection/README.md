@@ -59,6 +59,8 @@ and says so.
 
 Options:
 - `--track mix|LABEL|tN`: what to analyse, repeatable; mix by default.
+- `--listen DIR`: write a wav per set and track into DIR: the tune, a low click on
+  your bars in the left ear, a high click on beat-this's downbeats in the right.
 - `--beat-this DIR`: where beat-this-rs is, if not `~/beat-this-rs`.
 - `--small`: use the bundled small model.
 - `--beats-per-bar N`: the meter, 4 by default.
