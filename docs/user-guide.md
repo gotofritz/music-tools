@@ -66,6 +66,19 @@ the wifi off. Leave the Terminal window open while you practise, and press
 `make serve PORT=9000` moves it if something else is on that port, and
 `make serve BROWSER=no` starts it without opening a window.
 
+### Keeping your settings
+
+To keep settings such as these between sessions, put them in a file called
+`.env` in the project folder. `.env.example` lists every one, with its default:
+
+```bash
+cp .env.example .env
+```
+
+Then uncomment the lines you want and change their values. `make` reads `.env`
+every time it runs, and git leaves it out. A setting typed in the shell or
+after `make`, like `make serve PORT=9000`, still wins over the file.
+
 ## A practice session
 
 **Starting and stopping are a pair.** Starting an exercise puts it in the day
