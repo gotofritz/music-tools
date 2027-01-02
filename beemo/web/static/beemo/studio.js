@@ -1,9 +1,12 @@
 // <beemo-studio>: the root of the studio in Lit. It makes the set's one state
-// (state.js), loads it, and hands it to every part inside it by a property.
-// `ready` is true once the state is loaded and the player can play.
+// (state.js) and its one keymap (keymap.js), and hands both to every part
+// inside it by a property. `ready` is true once the state is loaded and the
+// player can play. Undo and redo are its own keys: they fetch the state again
+// in place of a reload, so the audio plays on.
 //
 // Until the lists move over, the old HTMX lists under the player still write
 // on their own; a change they make reloads the state, so the lanes follow.
+import { Keymap } from "./keymap.js";
 import { StudioState } from "./state.js";
 import "./player.js";
 
@@ -11,7 +14,15 @@ class BeemoStudio extends HTMLElement {
   connectedCallback() {
     this.ready = false;
     this.state = new StudioState(Number(this.getAttribute("group")));
-    for (const part of this.querySelectorAll("beemo-player")) part.state = this.state;
+    this.keymap = new Keymap();
+    this.keymap.bind(["Meta+z"], () => this.state.undo());
+    this.keymap.bind(["Shift+Meta+z"], () => this.state.redo());
+    // The header's undo and redo buttons say what they would do next.
+    this.state.addEventListener("written", () => document.body.dispatchEvent(new Event("undo-changed")));
+    for (const part of this.querySelectorAll("beemo-player")) {
+      part.state = this.state;
+      part.keymap = this.keymap;
+    }
     const player = this.querySelector("beemo-player");
     const loaded = this.state.load();
     const playable = player
@@ -23,6 +34,7 @@ class BeemoStudio extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this.keymap.close();
     document.removeEventListener("markers-changed", this.reload);
   }
 }

@@ -14,6 +14,7 @@
 // flight applied on top of it.
 
 const PENDING = "…";
+const TAP_HOLD = 1000; // ms after the last tap before a batch of taps is sent
 
 export class Refused extends Error {}
 
@@ -44,7 +45,6 @@ export class StudioState extends EventTarget {
 
   async load() {
     this._answered = await this._send("GET", `/studio/${this.groupId}/state`);
-    this._failed = [];
     this._derive();
   }
 
@@ -84,16 +84,52 @@ export class StudioState extends EventTarget {
   // --- markers ----------------------------------------------------------
 
   addMarkers(taps) {
-    const made = taps.map(({ kind, atMs }) => ({
-      id: this._tempId(), kind, at_ms: atMs, name: PENDING, custom: null,
-      aliases: [], laid: false, pending: true,
-    }));
+    const made = taps.map(({ kind, atMs }) => this._pendingMarker(kind, atMs));
     return this._write({
       url: `/studio/${this.groupId}/markers`,
       form: { kind: taps.map((t) => t.kind), at_ms: taps.map((t) => t.atMs) },
       change: (draft) => draft.markers.push(...made.map((m) => ({ ...m }))),
-      refused: () => this._failed.push(...made.map((m) => ({ ...m, pending: false, failed: true }))),
+      refused: (message) => this._fail(made, message),
+      retry: true,
     });
+  }
+
+  /** A marker tapped while playing: shown at once, and sent with the others
+   *  tapped in the same run, a moment after the last, as one step. */
+  tap(kind, atMs) {
+    let batch = this._writes.find((write) => write.taps && write.held);
+    if (!batch) {
+      const taps = [];
+      batch = {
+        method: "POST",
+        url: `/studio/${this.groupId}/markers`,
+        taps,
+        held: true,
+        retry: true,
+        get form() {
+          return { kind: taps.map((t) => t.kind), at_ms: taps.map((t) => t.at_ms) };
+        },
+        change: (draft) => draft.markers.push(...taps.map((m) => ({ ...m }))),
+        refused: (message) => this._fail(taps, message),
+      };
+      batch.done = new Promise((resolve) => { batch.resolve = resolve; });
+      this._writes.push(batch);
+    }
+    batch.taps.push(this._pendingMarker(kind, atMs));
+    clearTimeout(batch.timer);
+    batch.timer = setTimeout(() => this.sendTaps(), TAP_HOLD);
+    this._derive();
+    return batch.done;
+  }
+
+  /** Send the taps held back now, as when the player stops. */
+  sendTaps() {
+    for (const write of this._writes) {
+      if (!write.held) continue;
+      clearTimeout(write.timer);
+      write.held = false;
+    }
+    this._pump();
   }
 
   editMarker(id, { name, atMs }) {
@@ -320,27 +356,30 @@ export class StudioState extends EventTarget {
 
   // --- the machinery -----------------------------------------------------------
 
-  _write({ method = "POST", url, form, change, refused }) {
+  _write({ method = "POST", url, form, change, refused, retry = false }) {
     let resolve;
     const done = new Promise((r) => { resolve = r; });
-    this._writes.push({ method, url, form, change, refused, resolve });
+    this._writes.push({ method, url, form, change, refused, retry, resolve });
     this._derive();
     this._pump();
     return done;
   }
 
   async _pump() {
-    if (this._sending || this._writes.length === 0) return;
+    if (this._sending || this._writes.length === 0 || this._writes[0].held) return;
     this._sending = true;
     const write = this._writes[0];
     let outcome;
-    try {
-      this._answered = await this._send(write.method, write.url, write.form);
-      outcome = { ok: true };
-    } catch (refused) {
-      write.refused?.();
-      outcome = { ok: false, message: refused.message };
+    for (let tries = write.retry ? 2 : 1; tries > 0; tries -= 1) {
+      try {
+        this._answered = await this._send(write.method, write.url, write.form);
+        outcome = { ok: true };
+        break;
+      } catch (refused) {
+        outcome = { ok: false, message: refused.message };
+      }
     }
+    if (!outcome.ok) write.refused?.(outcome.message);
     this._writes.shift();
     this._sending = false;
     this._derive();
@@ -379,6 +418,19 @@ export class StudioState extends EventTarget {
       if (kind === "markers") this._crossed = null;
       this._emit(kind);
     }
+  }
+
+  _pendingMarker(kind, atMs) {
+    return {
+      id: this._tempId(), kind, at_ms: atMs, name: PENDING, custom: null,
+      aliases: [], laid: false, pending: true,
+    };
+  }
+
+  /** New markers the server would not keep: on show as failed, with why,
+   *  until the page is loaded again. */
+  _fail(made, message) {
+    this._failed.push(...made.map((m) => ({ ...m, pending: false, failed: true, reason: message })));
   }
 
   _pendingLoop() {

@@ -4,7 +4,7 @@
    is what shows. #}
 <beemo-studio group="{{ card.group.id }}" data-set="{{ 1 if card.is_set else 0 }}">
   {% set ratio = exercise_ratio(exercise) %}
-  <beemo-player aria-keyshortcuts="Space Enter S P M B O C"
+  <beemo-player aria-keyshortcuts="Space Enter"
                 speed-url="/exercises/{{ exercise.id }}/speed"
                 ratio="{{ "%g" | format(ratio if ratio is not none else 1) }}"
                 {%- if exercise.target_bpm %} target-bpm="{{ "%g" | format(exercise.target_bpm) }}"{% endif %}>

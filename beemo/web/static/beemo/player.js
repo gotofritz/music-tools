@@ -27,7 +27,6 @@ const STEP = Math.SQRT2;
 const LANE = 76; // px
 const AXIS = 40; // px
 const STEPS = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300];
-const KEYS = { s: "section", p: "phrase", m: "bar", b: "beat", o: "offbeat", c: "cue" };
 //: The token each colour is read from, once, when the player connects.
 const INK_TOKENS = {
   wave: "--bm-wave",
@@ -53,6 +52,18 @@ function readInk(element) {
     Object.entries(INK_TOKENS).map(([name, token]) => [name, style.getPropertyValue(token).trim()]),
   );
 }
+//: The marker tools: the tool, its label, its key, its name.
+const TOOLS = [
+  ["playhead", "", "Escape", "playhead"],
+  ["section", "S", "S", "section"],
+  ["phrase", "P", "P", "phrase"],
+  ["bar", "M", "M", "bar"],
+  ["beat", "B", "B", "beat"],
+  ["offbeat", "O", "O", "off beat"],
+  ["cue", "C", "C", "cue"],
+  ["loop", "L", "L", "loop"],
+];
+const PLAYHEAD_ICON = html`<svg viewBox="0 0 12 16" width="10" height="14" aria-hidden="true" fill="currentColor"><path d="M1 1h10v8l-5 6l-5-6z"/></svg>`;
 const SEMITONES = Array.from({ length: 25 }, (_, i) => i - 12);
 const BAR_KINDS = new Set(["section", "phrase", "bar"]);
 const READOUT_WIDTH = 480; // px
@@ -64,9 +75,6 @@ function clock(seconds) {
   return minutes + ":" + (s - minutes * 60).toFixed(2).padStart(5, "0");
 }
 
-function typing(target) {
-  return target.closest && target.closest("input, textarea, select, [contenteditable]");
-}
 
 class BeemoPlayer extends LitElement {
   static properties = {
@@ -77,6 +85,7 @@ class BeemoPlayer extends LitElement {
     names: { state: true },
     speed: { state: true },
     hasSpan: { state: true },
+    tool: { state: true },
   };
 
   static styles = css`
@@ -102,6 +111,10 @@ class BeemoPlayer extends LitElement {
     input[type="range"] { width: 90px; accent-color: var(--bm-signal-select); }
     select { font: inherit; color: var(--bm-text); background: var(--bm-ground-sunken); border: 1px solid var(--bm-line); height: 28px; }
     output { min-width: 3.5em; color: var(--bm-text); }
+    button.tool { min-width: 30px; padding: 0 8px; }
+    button.tool[aria-pressed="true"] { background: var(--bm-fill-signal); border-color: var(--bm-fill-signal); color: var(--bm-on-fill); }
+    input.tap-delay { width: 4em; font: inherit; color: var(--bm-text); background: var(--bm-ground-sunken); border: 1px solid var(--bm-line); height: 26px; }
+    .main.placing { cursor: copy; }
     .grow { flex: 1; }
     .status { color: var(--bm-text-label); font-size: var(--bm-size-s); }
     .perf { color: var(--bm-text-label); font-size: var(--bm-size-xs); }
@@ -150,6 +163,9 @@ class BeemoPlayer extends LitElement {
     this.volume = 1;
     this.wanted = 0;
     this.hasSpan = false;
+    this.tool = "playhead";
+    this.loopFrom = null; // the first marker clicked with the loop tool
+    this.tapDelay = parseInt(localStorage.getItem("tapDelay"), 10) || 0;
     this.beatAt = null; // the marker index the bar and beat were worked out at
     this.barBeat = "";
     this.els = null; // the elements drawn on every frame, kept from the first render
@@ -178,7 +194,6 @@ class BeemoPlayer extends LitElement {
     this.on = [
       ["marker-seek", (event) => this.seek(event.detail.at)],
       ["loop-play", (event) => this.loopOver(event.detail.start, event.detail.end)],
-      ["keydown", (event) => this.key(event)],
     ];
     for (const [name, fn] of this.on) document.addEventListener(name, fn);
     this.fetchPeaks();
@@ -384,6 +399,7 @@ class BeemoPlayer extends LitElement {
     if (transport.playing) {
       transport.pause();
       this.playing = false;
+      if (this._state) this._state.sendTaps();
       this.paintHead();
     } else {
       transport.play();
@@ -708,6 +724,11 @@ class BeemoPlayer extends LitElement {
     if (event.button !== 0 || !this.length()) return;
     const x = this.pointerAt(event);
     this.from = { x, t: this.tOf(x) };
+    if (this.tool !== "playhead") {
+      this.place(this.tOf(x));
+      this.from = null;
+      return;
+    }
     const grabbed = this.near(x);
     if (grabbed) this.drag = { id: grabbed.id, at: grabbed.at, moving: true, moved: false };
     const up = (e) => { window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); this.up(e); };
@@ -783,33 +804,55 @@ class BeemoPlayer extends LitElement {
     window.addEventListener("mouseup", up);
   }
 
-  key(event) {
-    if (typing(event.target) || event.altKey || event.ctrlKey) return;
-    const k = event.key.toLowerCase();
-    if (event.key === " ") {
-      event.preventDefault();
-      this.toggle();
-    } else if (event.key === "Enter" && !event.target.closest("button, a")) {
-      event.preventDefault();
-      this.seek(this.span ? this.span.start : 0);
-    } else if (event.metaKey && event.key === "ArrowRight") {
-      event.preventDefault();
-      this.zoomBy(1 / STEP);
-    } else if (event.metaKey && event.key === "ArrowLeft") {
-      event.preventDefault();
-      this.zoomBy(STEP);
-    } else if (event.metaKey) {
-      return;
-    } else if (k === "+" || k === "=") {
-      this.zoomBy(1 / STEP);
-    } else if (k === "-") {
-      this.zoomBy(STEP);
-    } else if (k === "0") {
-      this.fit();
-    } else if (KEYS[k] && !event.shiftKey && this._state) {
-      event.preventDefault();
-      this._state.addMarkers([{ kind: KEYS[k], atMs: Math.round(this.position() * 1000) }]);
+  /** The keymap, from <beemo-studio>: the player's keys are bound there. */
+  set keymap(keymap) {
+    keymap.bind(["Space"], () => this.toggle());
+    keymap.bind(["Enter"], () => this.seek(this.span ? this.span.start : 0));
+    keymap.bind(["Escape"], () => this.pick("playhead"));
+    keymap.bind(["Meta+ArrowRight", "+", "="], () => this.zoomBy(1 / STEP));
+    keymap.bind(["Meta+ArrowLeft", "-"], () => this.zoomBy(STEP));
+    keymap.bind(["0"], () => this.fit());
+    for (const [tool, , key] of TOOLS.slice(1)) keymap.bind([key.toLowerCase()], () => this.keyFor(tool));
+  }
+
+  // While playing a marker's key drops it at the playhead, less the tapping
+  // delay; stopped, it picks the tool.
+  keyFor(tool) {
+    if (tool !== "loop" && this.playing && this._state) {
+      const at = Math.max(0, Math.round(this.position() * 1000) - this.tapDelay);
+      this._state.tap(tool, at);
+    } else {
+      this.pick(tool);
     }
+  }
+
+  pick(tool) {
+    this.tool = tool;
+    this.loopFrom = null;
+  }
+
+  setTapDelay(value) {
+    this.tapDelay = Math.max(0, parseInt(value, 10) || 0);
+    localStorage.setItem("tapDelay", String(this.tapDelay));
+  }
+
+  // A click with a marker tool places that marker; with the loop tool, two
+  // clicks on markers make a loop between them.
+  place(at) {
+    if (!this._state) return;
+    if (this.tool === "loop") {
+      const mark = this.near(this.xOf(at));
+      if (!mark) return;
+      if (this.loopFrom === null) {
+        this.loopFrom = mark;
+        return;
+      }
+      const [first, second] = [this.loopFrom, mark].sort((a, b) => a.at - b.at);
+      this.loopFrom = null;
+      if (first.id !== second.id) this._state.makeLoop(first.id, second.id);
+      return;
+    }
+    this._state.addMarkers([{ kind: this.tool, atMs: Math.round(at * 1000) }]);
   }
 
   // --- Lit
@@ -871,6 +914,17 @@ class BeemoPlayer extends LitElement {
             </select>
           </label>
         </div>
+        <div class="group" role="group" aria-label="marker tools">
+          <span class="legend">mark</span>
+          ${TOOLS.map(([tool, label, key, name]) => html`
+            <button class="tool" aria-pressed=${String(this.tool === tool)} aria-keyshortcuts=${key}
+                    aria-label=${name} title="${name} (${key === "Escape" ? "Esc" : key})"
+                    @click=${() => this.pick(tool)}>${label || PLAYHEAD_ICON}</button>`)}
+          <label title="tapping delay: how late your taps land, taken off each one">delay
+            <input class="tap-delay" type="number" min="0" max="500" step="5" .value=${String(this.tapDelay)}
+                   @change=${(e) => this.setTapDelay(e.target.value)}> ms
+          </label>
+        </div>
         <span class="grow"></span>
         <div class="group" role="group" aria-label="zoom">
           <span class="legend">zoom</span>
@@ -889,7 +943,7 @@ class BeemoPlayer extends LitElement {
           <div class="view">view</div>
           ${this.names.map((one) => html`<div class="side ${one.muted ? "muted" : ""}" title=${one.name}>${one.name}</div>`)}
         </div>
-        <div class="main" id="studio-lanes" style="height:${height}px"
+        <div class="main ${this.tool === "playhead" ? "" : "placing"}" id="studio-lanes" style="height:${height}px"
              @mousedown=${(e) => this.down(e)} @mousemove=${(e) => this.hover(e)} @wheel=${(e) => this.wheel(e)}>
           <canvas class="axis" aria-hidden="true"></canvas>
           ${this.names.map(() => html`<canvas class="lane" aria-hidden="true"></canvas>`)}

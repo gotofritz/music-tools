@@ -132,3 +132,22 @@ def test_state_tells_the_player_which_marker_it_passed(state: Page):
       return seen;
     }""")
     assert passed == [["S1", "B2"], ["B2", "B3"]]
+
+
+def test_state_a_marker_the_server_refuses_twice_stays_as_failed_with_why(state: Page):
+    tries = []
+
+    def refuse(route: Route) -> None:
+        tries.append(route.request.url)
+        route.fulfill(status=400, json={"detail": "that moment is taken"})
+
+    state.route("**/markers", refuse)
+    state.evaluate("() => window.__state.addMarkers([{kind: 'cue', atMs: 1234}])")
+    state.wait_for_function("() => window.__state.idle")
+
+    assert len(tries) == 2
+    failed = state.evaluate(
+        "() => window.__state.markers.filter((m) => m.failed).map((m) => [m.at_ms, m.reason])"
+    )
+    assert failed == [[1234, "that moment is taken"]]
+    state.unroute("**/markers")
