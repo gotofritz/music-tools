@@ -1,0 +1,37 @@
+# Tasks
+
+## 1. Installing the detector
+
+- [ ] 1.1 Check the Beat This! model licence. Record in design.md whether `make beat-this` may download and keep the weights
+- [ ] 1.2 Add `make beat-this`: clone beat-this-rs at a pinned revision into `~/.local/share/music-tools/beat-this` (or `MUSIC_TOOLS_BEAT_THIS`), build it, fetch the model. Verify `make help` lists it and a run leaves the binary and model in place
+- [ ] 1.3 Document the install in `docs/user-guide.md` under Installing it, with Rust as an optional step. Check that the commands run as written
+
+## 2. Detection (`bar-detection`)
+
+- [ ] 2.1 Test first: `beat_detection.available()` and `DetectorMissing`, using a temporary folder through `MUSIC_TOOLS_BEAT_THIS`. Covers the Installed and Not installed scenarios
+- [ ] 2.2 Test first: run a fake detector script and parse both JSON shapes into beat and downbeat times in ms. Covers Beats and downbeats
+- [ ] 2.3 Test first: a failing or garbled detector raises `DetectionFailed` with its message. Covers Detector fails
+- [ ] 2.4 Move the spike's mixdown into `domain/render.py`: tracks as heard, at offset and gain, cached by content. Test it with the sine fixtures. Covers Muted track left out
+- [ ] 2.5 Cache the detector's answer beside the mix, with a test that the fake detector runs once, and again after a track is muted. Covers Again and Track changed
+
+## 3. Laying detected markers (`track-markers`)
+
+- [ ] 3.1 Test first: a pure function in `marker_grid.py` that turns beats and downbeats into laid points: bars, beats and off beats when asked, phrases every N from the first bar. Covers Bars laid and Beats and phrases asked for
+- [ ] 3.2 Test first: `markers.detect()` clears the untouched laid markers and lays by the moment rule, in one `undo.step`, inside `noting`. It drops bars within 150 ms of a hand-placed bar, phrase or section. Covers Hand bar nearby, Hand beat on a downbeat and Nothing found. Verify `test_undo.py` passes
+- [ ] 3.3 Test the modified Laying again scenarios: Detection after a grid, and Corrected detection stays. Check that the existing grid scenarios still pass
+
+## 4. The studio (`studio`)
+
+- [ ] 4.1 Test first: `POST /studio/{group}/markers/detect` answers with the markers list, refuses with 400 or 503 and a problem message, and writes nothing on refusal. Covers Detected from the list and Refused
+- [ ] 4.2 Add detect bars to `_markers_toolbar.html`: greyed out with a title naming `make beat-this` when the detector is missing, and clear grid renamed clear laid. Add tests for No detector, and update the Grid form and Grid laid scenarios' tests
+- [ ] 4.3 In `markers.js`, send the toolbar's beats, off beats and phrase boxes with detect, show it busy, take no second press, and swap in the answer. Check it by hand in Chromium with the fake detector
+- [ ] 4.4 Describe detect bars and clear laid in `docs/user-guide.md`, and add `domain/beat_detection.py` to AGENTS.md's architecture
+
+## 5. Integration
+
+- [ ] 5.1 With the real beat-this installed, detect a set with a recording and stems, then correct, detect again and undo, checking that corrected bars stay. Then run `make qa`
+
+## Workflow follow-up
+
+- Archive the change in the implementation PR, add the `@openspec` references, and mark the PR ready.
+- Close #69 with the spike's numbers.
