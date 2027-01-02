@@ -78,7 +78,7 @@ def create_from_span(
     """A loop over any span, in one step.
 
     Each end is on the marker at its moment, or START or END at the set's ends,
-    or else on an off beat made there.
+    or else on a cue made there.
     """
     if repo.get_media_group(conn, group_id) is None:
         raise UnknownLoopError(group_id)
@@ -100,16 +100,16 @@ def create_from_span(
 
 
 def _end_at(conn: sqlite3.Connection, *, group_id: int, at_ms: int, edge: int) -> int | None:
-    """The marker on the moment of `at_ms`, START or END at `edge`, or an off beat.
+    """The marker on the moment of `at_ms`, START or END at `edge`, or a cue.
 
-    Inside the caller's step: the off beat is part of the loop's.
+    Inside the caller's step: the cue is part of the loop's.
     """
     there = markers.on_moment(conn, group_id=group_id, at_ms=at_ms)
     if there is not None:
         return there.id
     if abs(at_ms - edge) <= markers.MOMENT_MS:
         return None
-    return repo.create_marker(conn, group_id=group_id, kind="offbeat", at_ms=at_ms).id
+    return repo.create_marker(conn, group_id=group_id, kind="cue", at_ms=at_ms).id
 
 
 def create_run(

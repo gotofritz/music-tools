@@ -65,7 +65,9 @@ Easy to break, and not obvious from any one file:
   player edits goes in `undo.JOURNALED`.
 - **The domain raises plain exceptions.** Routes turn them into status codes.
 - **The database is the only record of the practice history.** Never lose a row of it.
-- **Migrations are append-only.** Never change what one does; add one.
+- **Migrations are append-only.** Never change what one does; add one. One that rebuilds a table
+  others refer to starts `-- foreign keys: off`: `migrate.py` runs it with them off and
+  checks them before COMMIT, so ON DELETE CASCADE doesn't empty the tables that refer to it.
 - **A marker's counted names (M3, B9) are worked out, never stored**; only a custom name is.
   Lists and scripts both take them from `marker_names`. A drill's text is never rewritten.
   A loop stores only its two markers: its name and times are worked out from them.

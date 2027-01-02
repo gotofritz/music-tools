@@ -7,7 +7,7 @@ Builds the score a script names from a track set's markers: bars of beats, in th
 ## Requirements
 
 ### Requirement: Bars and beats from the set
-A drill's score SHALL be built from its track set's markers. Every section, phrase and bar SHALL open a bar, and every beat SHALL be a beat of the bar it falls in. A bar's own marker SHALL be its first beat. Bars and beats SHALL cover the score from the first bar to its end with no gap or overlap. Off beats SHALL not be read.
+A drill's score SHALL be built from its track set's markers. Every section, phrase and bar SHALL open a bar, and every beat SHALL be a beat of the bar it falls in. A bar's own marker SHALL be its first beat. Bars and beats SHALL cover the score from the first bar to its end with no gap or overlap. Off beats and cues SHALL not be read.
 
 #### Scenario: Four bars of four
 - **WHEN** a set has four bars and the beats between them
@@ -28,6 +28,10 @@ A drill's score SHALL be built from its track set's markers. Every section, phra
 #### Scenario: Off beats
 - **WHEN** a bar has off beats between its beats
 - **THEN** they are not beats of the score
+
+#### Scenario: Cues
+- **WHEN** a bar has a cue between its beats
+- **THEN** it is not a beat of the score, and a script can still name it
 
 ### Requirement: Tune time
 Score time SHALL be the tune's own time. The first bar SHALL begin at its marker, and the last bar SHALL end with the audio. `START` SHALL name 0 and `END` the end of the audio.

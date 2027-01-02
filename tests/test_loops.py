@@ -134,24 +134,24 @@ def test_a_loop_with_a_marker_of_another_set_is_refused(conn, stems, bars):
 
 
 # @openspec loops#a-span-with-free-ends
-def test_a_span_saved_puts_off_beats_at_its_free_ends(conn, stems, bars):
+def test_a_span_saved_puts_cues_at_its_free_ends(conn, stems, bars):
     made = loops.create_from_span(conn, group_id=stems, start_ms=1200, end_ms=1730, now=NOW)
 
-    offbeats = [
+    cues = [
         (named.name, named.marker.at_ms)
         for named in markers.for_group(conn, group_id=stems)
-        if named.marker.kind == "offbeat"
+        if named.marker.kind == "cue"
     ]
-    assert offbeats == [("O1", 1200), ("O2", 1730)]
+    assert cues == [("C1", 1200), ("C2", 1730)]
     assert made.start_marker_id is not None
-    assert shown(conn, stems) == [("O1 – O2", 1200, 1730)]
-    assert undo.undo(conn, now=NOW) == "add loop O1 – O2"
+    assert shown(conn, stems) == [("C1 – C2", 1200, 1730)]
+    assert undo.undo(conn, now=NOW) == "add loop C1 – C2"
     assert shown(conn, stems) == []
     assert len(markers.for_group(conn, group_id=stems)) == len(bars)
 
 
 # @openspec drills#renumbered
-def test_off_beats_a_span_makes_before_others_note_the_drills(conn, stems, bars):
+def test_cues_a_span_makes_before_others_note_the_drills(conn, stems, bars):
     from music_tools.domain import drills
 
     loops.create_from_span(conn, group_id=stems, start_ms=2200, end_ms=2730, now=NOW)
@@ -161,7 +161,7 @@ def test_off_beats_a_span_makes_before_others_note_the_drills(conn, stems, bars)
 
     noted = repo.get_drill(conn, drill.id)
     assert noted is not None
-    assert noted.note == "a new off beat before O1"
+    assert noted.note == "a new cue before C1"
 
 
 # @openspec loops#a-span-on-markers
@@ -170,7 +170,7 @@ def test_a_span_end_on_a_marker_uses_that_marker(conn, stems, bars):
     loops.create_from_span(conn, group_id=stems, start_ms=0, end_ms=4000, now=NOW)
 
     # 4000 ms is M8, the last bar: a marker on the moment wins over END
-    assert shown(conn, stems) == [("START – M8", 0, 4000), ("M2 – O1", 1000, 2600)]
+    assert shown(conn, stems) == [("START – M8", 0, 4000), ("M2 – C1", 1000, 2600)]
     assert len(markers.for_group(conn, group_id=stems)) == len(bars) + 1
 
 
