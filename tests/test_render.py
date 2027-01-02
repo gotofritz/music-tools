@@ -155,7 +155,7 @@ def test_a_hit_counts_as_use_so_eviction_spares_it(source, cache):
 
 # @openspec playback#same-request
 def test_the_cache_lives_beside_the_database(monkeypatch, tmp_path):
-    monkeypatch.setenv("MUSIC_TOOLS_DB", str(tmp_path / "data" / "practice.db"))
+    monkeypatch.setenv("BEEMO_DB", str(tmp_path / "data" / "practice.db"))
 
     assert render.cache_dir() == tmp_path / "data" / "cache"
 

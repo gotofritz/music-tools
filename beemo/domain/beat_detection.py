@@ -10,13 +10,13 @@ Nothing here writes a marker: `markers.detect` lays what this finds.
 """
 
 import json
-import os
 import sqlite3
 import subprocess
 from pathlib import Path
 
 from pydantic import BaseModel
 
+from beemo import paths
 from beemo.db import repository as repo
 from beemo.domain import media, render
 from beemo.domain.drill_render import Member, render_timeline
@@ -42,11 +42,11 @@ class Detection(BaseModel):
 
 
 def home() -> Path:
-    """Where beat-this is: `MUSIC_TOOLS_BEAT_THIS`, or beside the app's data."""
-    written = os.environ.get("MUSIC_TOOLS_BEAT_THIS")
+    """Where beat-this is: `BEEMO_BEAT_THIS`, or beside the app's data."""
+    written = paths.setting("BEEMO_BEAT_THIS")
     if written:
         return Path(written).expanduser()
-    return Path.home() / ".local" / "share" / "music-tools" / "beat-this"
+    return paths.data_dir() / "beat-this"
 
 
 def _files() -> tuple[Path, Path, Path]:

@@ -8,6 +8,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
+from beemo import paths
 from beemo.db.connection import default_db_path, open_db
 from beemo.db.migrate import migrate
 
@@ -23,8 +24,9 @@ def dump(conn: sqlite3.Connection, path: Path) -> None:
 
 
 def main(argv: list[str]) -> None:
-    """Dump the database in `MUSIC_TOOLS_DB`, or the default one, to `argv[0]`."""
+    """Dump the database in `BEEMO_DB`, or the default one, to `argv[0]`."""
     path = Path(argv[0]) if argv else DEFAULT_TO
+    paths.carry_over()
     conn = open_db(default_db_path())
     try:
         migrate(conn)

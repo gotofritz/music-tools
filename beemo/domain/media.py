@@ -13,7 +13,7 @@ load-bearing.
 - **Files stay on disk.** A source row holds an absolute path and nothing is
   ever copied.
 - **Every path in from the browser is confined to configured roots.** The home
-  directory and the app data directory, unless `MUSIC_TOOLS_MEDIA_ROOTS` says
+  directory and the app data directory, unless `BEEMO_MEDIA_ROOTS` says
   otherwise. The server binds `127.0.0.1` and this is one user's machine, so
   the line is drawn between the player's own files and the machine's:
   `?path=/etc/passwd` is still a mistake worth not making, and how someone
@@ -32,6 +32,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from beemo import paths
 from beemo.db import repository as repo
 from beemo.db.connection import default_db_path
 from beemo.domain import undo
@@ -54,7 +55,7 @@ ONLY_SOUND = "only sound files can be attached"
 #: the scores folder, which turned out to be a guess about how one person
 #: files their music — and being wrong about that refuses a real tune. The
 #: line worth holding is between the player's files and the machine's: `/etc`
-#: and `/var` are still refused, and `MUSIC_TOOLS_MEDIA_ROOTS` narrows this to
+#: and `/var` are still refused, and `BEEMO_MEDIA_ROOTS` narrows this to
 #: anything tighter.
 DEFAULT_ROOTS = (Path("~"),)
 
@@ -156,11 +157,11 @@ def is_sound_path(typed: str) -> bool:
 def media_roots() -> tuple[Path, ...]:
     """The directories a path may point into.
 
-    `MUSIC_TOOLS_MEDIA_ROOTS` is a `:`-separated list, the way `PATH` is. The
+    `BEEMO_MEDIA_ROOTS` is a `:`-separated list, the way `PATH` is. The
     default is the scores directory plus the app data directory, which is where
     the render cache lives.
     """
-    written = os.environ.get("MUSIC_TOOLS_MEDIA_ROOTS")
+    written = paths.setting("BEEMO_MEDIA_ROOTS")
     if written:
         return tuple(Path(part).expanduser() for part in written.split(os.pathsep) if part)
     return (*tuple(root.expanduser() for root in DEFAULT_ROOTS), default_db_path().parent)

@@ -210,7 +210,7 @@ def test_start_and_the_module_buttons_are_gone(client, songs):
 def roots(tmp_path, monkeypatch):
     root = tmp_path / "TUNES"
     root.mkdir()
-    monkeypatch.setenv("MUSIC_TOOLS_MEDIA_ROOTS", str(root))
+    monkeypatch.setenv("BEEMO_MEDIA_ROOTS", str(root))
     return root
 
 

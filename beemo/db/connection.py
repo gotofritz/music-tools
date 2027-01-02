@@ -6,20 +6,18 @@ the schema, and WAL keeps a reader (the web app, later) out of the writer's
 way.
 """
 
-import os
 import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
-#: Overridable with `MUSIC_TOOLS_DB`.
-DEFAULT_DB_PATH = Path.home() / ".local/share/music-tools/practice.db"
+from beemo import paths
 
 
 def default_db_path() -> Path:
-    """Where the database lives unless `MUSIC_TOOLS_DB` says otherwise."""
-    override = os.environ.get("MUSIC_TOOLS_DB")
-    return Path(override) if override else DEFAULT_DB_PATH
+    """Where the database lives unless `BEEMO_DB` says otherwise."""
+    override = paths.setting("BEEMO_DB")
+    return Path(override) if override else paths.data_dir() / "practice.db"
 
 
 def open_db(path: str | Path, *, check_same_thread: bool = True) -> sqlite3.Connection:

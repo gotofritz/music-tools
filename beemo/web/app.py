@@ -1,7 +1,7 @@
 """The app factory, and the launcher `make serve` calls (`web/__main__.py`).
 
 `create_app(db_path)` takes a path rather than reading the environment, so a
-test gets a database of its own without setting `MUSIC_TOOLS_DB` and two apps
+test gets a database of its own without setting `BEEMO_DB` and two apps
 in one process cannot end up sharing one.
 """
 

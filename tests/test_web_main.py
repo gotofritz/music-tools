@@ -1,4 +1,4 @@
-"""`make serve`: `python -m beemo.web`, over the database in `MUSIC_TOOLS_DB`."""
+"""`make serve`: `python -m beemo.web`, over the database in `BEEMO_DB`."""
 
 import os
 import time
@@ -27,7 +27,7 @@ def opened(monkeypatch):
 @pytest.fixture
 def db(tmp_path, monkeypatch):
     path = tmp_path / "practice.db"
-    monkeypatch.setenv("MUSIC_TOOLS_DB", str(path))
+    monkeypatch.setenv("BEEMO_DB", str(path))
     monkeypatch.delenv("PORT", raising=False)
     monkeypatch.delenv("BROWSER", raising=False)
     return path
@@ -97,3 +97,16 @@ def test_main_leaves_a_cache_under_the_limit_alone(db, uvicorn_run, opened):
 
 def test_the_cache_limit_is_one_gigabyte():
     assert render.MAX_CACHE_BYTES == 1024**3
+
+
+# @openspec practice-database#existing-install
+def test_main_carries_the_old_data_folder_over_first(home, uvicorn_run, opened, capsys):
+    old = home / ".local/share/music-tools"
+    old.mkdir(parents=True)
+
+    web_main.main({"BROWSER": "no"})
+
+    new = home / ".local/share/beemo"
+    assert old.is_symlink()
+    assert uvicorn_run[0][0].state.db_path == new / "practice.db"
+    assert str(new / "practice.db") in capsys.readouterr().out

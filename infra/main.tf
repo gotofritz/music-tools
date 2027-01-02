@@ -2,10 +2,10 @@
 # ./modules/repository has the rules every repository shares, and the default of
 # each argument left out here.
 
-module "music-tools" {
+module "beemo" {
   source = "./modules/repository"
 
-  name        = "music-tools"
+  name        = "beemo"
   description = ""
 
   has_projects = true
@@ -13,4 +13,10 @@ module "music-tools" {
   # The checks a pull request waits for, by job name, besides those of the shared
   # workflows, such as pr-title.yml and ci-python.yml, which the module adds.
   required_checks = []
+}
+
+# The repository was music-tools: the same resources, renamed in place.
+moved {
+  from = module.music-tools
+  to   = module.beemo
 }

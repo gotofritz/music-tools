@@ -8,7 +8,7 @@ once, so that markers can be laid from them.
 ## Requirements
 
 ### Requirement: The detector
-The app SHALL find beat-this in the folder named by `MUSIC_TOOLS_BEAT_THIS`, or else in `~/.local/share/music-tools/beat-this`: its binary and its model. `make beat-this` SHALL install it there, once. The app SHALL fetch nothing from the network to detect.
+The app SHALL find beat-this in the folder named by `BEEMO_BEAT_THIS`, or else by `MUSIC_TOOLS_BEAT_THIS`, or else in `~/.local/share/beemo/beat-this`: its binary and its model. `make beat-this` SHALL install it there, once. The app SHALL fetch nothing from the network to detect.
 
 #### Scenario: Installed
 - **WHEN** the folder holds the binary and the model
@@ -17,6 +17,10 @@ The app SHALL find beat-this in the folder named by `MUSIC_TOOLS_BEAT_THIS`, or 
 #### Scenario: Not installed
 - **WHEN** the folder or either file is missing
 - **THEN** detection is unavailable, and the message names `make beat-this`
+
+#### Scenario: Old setting
+- **WHEN** only `MUSIC_TOOLS_BEAT_THIS` is set
+- **THEN** beat-this is looked for in the folder it names
 
 ### Requirement: What is detected
 Detection SHALL run on the set as the player hears it: every track that is not muted, at its offset and gain, mixed to one file. It SHALL give the times of the beats and which of them are downbeats, in milliseconds from the start of the tune.

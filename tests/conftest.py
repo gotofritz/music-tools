@@ -160,7 +160,7 @@ def conn(db_path):
 @pytest.fixture
 def cache_home(tmp_path, monkeypatch):
     """The render cache lives beside the database: keep it in tmp_path."""
-    monkeypatch.setenv("MUSIC_TOOLS_DB", str(tmp_path / "practice.db"))
+    monkeypatch.setenv("BEEMO_DB", str(tmp_path / "practice.db"))
 
 
 @pytest.fixture
@@ -174,7 +174,7 @@ def client(db_path):
 def roots(tmp_path, monkeypatch):
     root = tmp_path / "TUNES"
     (root / "le freak").mkdir(parents=True)
-    monkeypatch.setenv("MUSIC_TOOLS_MEDIA_ROOTS", str(root))
+    monkeypatch.setenv("BEEMO_MEDIA_ROOTS", str(root))
     return root
 
 
@@ -269,5 +269,15 @@ def detector(tmp_path, monkeypatch):
     """beat-this installed, as far as the app can tell: a fake one."""
     home = tmp_path / "beat-this"
     home.mkdir()
-    monkeypatch.setenv("MUSIC_TOOLS_BEAT_THIS", str(home))
+    monkeypatch.setenv("BEEMO_BEAT_THIS", str(home))
     return FakeDetector(home)
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    """A home folder of the test's own, with no settings in the environment."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    for name in ("DB", "MEDIA_ROOTS", "BEAT_THIS"):
+        monkeypatch.delenv(f"BEEMO_{name}", raising=False)
+        monkeypatch.delenv(f"MUSIC_TOOLS_{name}", raising=False)
+    return tmp_path

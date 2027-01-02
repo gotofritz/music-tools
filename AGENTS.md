@@ -47,6 +47,8 @@ beemo/
                          run on the set as heard; the mix and the answer are render cache
   domain/marker_grid.py  pure: the bars, beats and phrases a detection lays between two times
   domain/loops.py        a set's loops: two of its markers, named and timed from them
+  paths.py               the app's name on disk: BEEMO_ settings (MUSIC_TOOLS_ still read),
+                         the data folder, and moving the old one on start
   db/repository.py       SQL in, models out
   db/migrations/         numbered .sql, applied in order
 ```

@@ -338,7 +338,7 @@ def test_the_detect_form_sits_in_the_toolbar_over_the_markers_list(client, conn,
 def test_without_the_detector_detect_bars_names_make_beat_this(
     client, conn, stems, monkeypatch, tmp_path
 ):
-    monkeypatch.setenv("MUSIC_TOOLS_BEAT_THIS", str(tmp_path / "nowhere"))
+    monkeypatch.setenv("BEEMO_BEAT_THIS", str(tmp_path / "nowhere"))
 
     form = toolbar(client.get(f"/studio/{stems}").text)
 
@@ -404,7 +404,7 @@ def test_detect_bars_refused_leaves_the_list_and_says_why(client, conn, stems, d
 
 
 def test_detect_bars_without_the_detector_is_503(client, conn, stems, monkeypatch, tmp_path):
-    monkeypatch.setenv("MUSIC_TOOLS_BEAT_THIS", str(tmp_path / "nowhere"))
+    monkeypatch.setenv("BEEMO_BEAT_THIS", str(tmp_path / "nowhere"))
 
     response = client.post(
         f"/studio/{stems}/markers/detect", data={"start": "true", "end": "true"}, headers=HTMX
