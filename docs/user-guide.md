@@ -109,7 +109,14 @@ A day ends at 4am, not midnight — practice past midnight belongs to the evenin
 it started in. An exercise left running from an earlier day is dropped rather
 than closed at a time nobody chose.
 
-**The first page is today.**
+**The bar at the top** of every page has the beemo mark, the screens —
+**01 today**, **02 catalogue**, and **03 studio** while one is open — with the
+one you are on outlined in yellow, and **undo** and **redo** at the right.
+
+**The first page is today.** On a wide window the log is on the left and the
+totals and the days before are in a column on the right; on a phone they stack.
+
+![Today: the running card with its readout, the log, and the totals and earlier days at the right](today.png)
 
 - **The card at the top of the log** starts with the **finder**: a box where
   you type part of an exercise's name, and under it a menu of the modules.
@@ -119,8 +126,10 @@ than closed at a time nobody chose.
   matches. Click an exercise and it starts: the clock starts then. A **♪**
   beside a name means the exercise has a sound file: click the ♪, not the
   name, to go to its studio without starting anything.
-- **Under the finder is what you are practising right now**: what it is, how
-  long you have been on it, its name, speed, target BPM and notes — editable
+- **Under the finder is what you are practising right now**. Big yellow
+  figures at the top read out how long you have been on it, counting on by the
+  second, the speed, and the BPM that works out to. Under them: what it is,
+  since when, its name, speed, target BPM and notes — editable
   where they are — and the list of its media (names, order, remove, mix, add
   to a set, and **+ add**), with a **studio** link when it has a sound file.
   Nothing plays here: the player is in the studio.
@@ -173,6 +182,11 @@ than closed at a time nobody chose.
 **The catalogue** is where the modules and their exercises are *set up*:
 adding, editing, moving, archiving and deleting. It is three columns, left to
 right, like a file browser:
+
+![The catalogue: modules, a module's exercises, and the card of one, with the path above them](catalogue.png)
+
+Each column's heading says how many rows it holds, archived ones not counted,
+and the line above the columns names the module and exercise you chose.
 
 1. **Modules**, in their order, each with how many of its exercises are due.
 2. **The module's exercises**, once you click a module: most overdue first,

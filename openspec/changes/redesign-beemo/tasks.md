@@ -13,7 +13,7 @@
 - [x] 2.2 Test first for *No stray colours* (only `tokens.css` writes a colour in full); then rewrite `app.css` on the tokens for today and the catalogue to the mockups, at desktop and phone width; verify `make test` passes and check both pages by eye at 1440 and 390 px wide
 - [x] 2.3 Tests first for the *Readout* scenario of the running card; then add the readout (server-drawn elapsed time, speed, BPM) and a few lines of `app.js` that count the time on; verify the test passes and the time counts by hand
 - [x] 2.4 Tests first for *Counts and path*; then add the counts to the column headings and the path above them, redrawn out of band with the columns; verify the tests pass
-- [ ] 2.5 `docs/user-guide.md`: new screenshots and wording for today and the catalogue; verify every screenshot in the guide is current
+- [x] 2.5 `docs/user-guide.md`: new screenshots and wording for today and the catalogue; verify every screenshot in the guide is current
 
 ## 3. The studio's data
 
@@ -38,7 +38,7 @@
 ## 6. The switch
 
 - [ ] 6.1 Make the Lit studio the default; delete `?ui=lit`, `mixer.js`, `markers.js`, `loops.js`, `drills.js`, `drill_editor.js`, the studio's HTML answers and its fragment templates; verify `make test`, `make e2e` and `make scenarios` pass
-- [ ] 6.2 `AGENTS.md` Architecture: the static tree; "No Node and no build step: Lit, vendored, for the studio"; the drawing rule of design.md decision 2; the studio's state and JSON answers, with "fragments, not JSON" and "HTMX first" kept for today and the catalogue; that the JavaScript has browser tests. `docs/user-guide.md`: the studio section and screenshots. Verify by reading both against the code
+- [ ] 6.2 `AGENTS.md` Architecture: the static tree; "No Node and no build step: Lit, vendored, for the studio"; the drawing rule of design.md decision 2; the studio's state and JSON answers, with "fragments, not JSON" and "HTMX first" kept for today and the catalogue; that the JavaScript has browser tests. `docs/user-guide.md`: the studio section and screenshots, and the README's studio screenshot (`docs/screenshot.png`). Verify by reading both against the code
 
 ## 7. Integration
 
