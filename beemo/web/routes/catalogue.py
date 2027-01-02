@@ -97,7 +97,7 @@ def catalogue_page(
     if target == EXERCISES_COLUMN:
         return HTMLResponse(_exercises_and_card(context))
     if target == CARD_COLUMN:
-        return HTMLResponse(render("_catalogue_card.html", **context))
+        return HTMLResponse(render("_catalogue_card.html", **context) + _path(context))
     return HTMLResponse(render("catalogue.html", **context, **views.search_context(conn, q=q)))
 
 
@@ -319,16 +319,25 @@ def delete_exercise(
 
 def _exercises_and_card(context: dict[str, Any]) -> str:
     """The second column, with the third out of band: a new list, a new card."""
-    return render("_catalogue_exercises.html", **context) + render(
-        "_catalogue_card.html", **context, oob=True
+    return (
+        render("_catalogue_exercises.html", **context)
+        + render("_catalogue_card.html", **context, oob=True)
+        + _path(context)
     )
 
 
 def _card_and_exercises(context: dict[str, Any]) -> str:
     """The card, with its list out of band: a name or a due date moves it."""
-    return render("_catalogue_card.html", **context) + render(
-        "_catalogue_exercises.html", **context, oob=True
+    return (
+        render("_catalogue_card.html", **context)
+        + render("_catalogue_exercises.html", **context, oob=True)
+        + _path(context)
     )
+
+
+def _path(context: dict[str, Any]) -> str:
+    """The module and exercise above the columns, out of band."""
+    return render("_catalogue_path.html", **context, oob=True)
 
 
 def _see(url: str) -> Response:

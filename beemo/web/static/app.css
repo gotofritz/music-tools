@@ -1635,3 +1635,28 @@ legend {
   font-variant-numeric: tabular-nums;
   color: var(--bm-text-signal);
 }
+
+/* The catalogue: a count beside each column's name, the path above the columns. */
+.column-head .count {
+  margin-left: var(--bm-space-2);
+  color: var(--bm-text-soft);
+  font-family: var(--bm-font-data);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.catalogue-path {
+  min-height: 1.5em;
+  margin-bottom: var(--bm-space-3);
+  font-size: var(--bm-size-s);
+  color: var(--bm-text-soft);
+}
+
+.catalogue-path a {
+  color: var(--bm-text-label);
+  text-decoration: none;
+}
+
+.catalogue-path .sep {
+  margin: 0 var(--bm-space-1);
+}

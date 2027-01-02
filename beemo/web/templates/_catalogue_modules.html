@@ -5,7 +5,7 @@
 {% set shown = "&archived=1" if archived else "" %}
 <section id="modules-column" class="column"{% if oob %} hx-swap-oob="true"{% endif %}>
   <header class="column-head">
-    <h2>Modules</h2>
+    <h2>Modules <span class="count" data-count>{{ summaries|rejectattr("module.archived_at")|list|length }}</span></h2>
     <a class="filter{% if archived %} on{% endif %}"
        href="/catalogue{% if module %}?module={{ module.id }}{% if not archived %}&archived=1{% endif %}{% elif not archived %}?archived=1{% endif %}"
        title="{{ 'hide' if archived else 'show' }} what is archived">{{ "▼" if archived else "▽" }}</a>
