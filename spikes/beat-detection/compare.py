@@ -282,9 +282,13 @@ def score(beats, downbeats, ref_beats, ref_bars) -> dict:
             nearest = downbeats[np.argmin(np.abs(downbeats - ref))]
             if abs(nearest - ref) <= MATCH:
                 offsets.append(nearest - ref)
+    # A steady lag between the detector and the markers, taken out: how many
+    # bars land once the detections are moved by the set's median offset.
+    lag = statistics.median(offsets) if offsets else 0.0
     return {
         "beat F": f_measure(beats, ref_beats, BEAT_TOLERANCE),
         "bars on": within(ref_bars, downbeats, MOMENT),
+        "bars on, lag out": within(ref_bars, np.asarray(downbeats) - lag, MOMENT),
         "median ms": 1000 * statistics.median(offsets) if offsets else None,
         "worst ms": 1000 * max(map(abs, offsets)) if offsets else None,
     }
@@ -342,12 +346,15 @@ def report(result: dict) -> None:
         f"{result['minutes']:.1f} min, {result['bars']} bars marked"
         f" ({result['laid']} laid by the grid)\n"
     )
-    print("| detector | beat F (±70 ms) | bars within 50 ms | median offset | worst |")
-    print("|---|---|---|---|---|")
+    print(
+        "| detector | beat F (±70 ms) | bars within 50 ms | same, median offset taken out"
+        " | median offset | worst |"
+    )
+    print("|---|---|---|---|---|---|")
     for name in ("beat-this", "librosa"):
         s = result[name]
         print(
-            f"| {name} | {s['beat F']:.2f} | {s['bars on']:.0%} "
+            f"| {name} | {s['beat F']:.2f} | {s['bars on']:.0%} | {s['bars on, lag out']:.0%} "
             f"| {ms(s['median ms'])} | {ms(s['worst ms'])} |"
         )
     print("\n| grid from the first two bars | bars within 50 ms | median miss | worst |")
@@ -367,11 +374,12 @@ def summary(rows: list[dict]) -> None:
     if len(done) < 2:
         return
     print("## All sets\n")
-    print("| set | beat-this bars on | librosa bars on | grid | grid snapped |")
-    print("|---|---|---|---|---|")
+    print("| set | beat-this bars on | lag out | librosa bars on | grid | grid snapped |")
+    print("|---|---|---|---|---|---|")
     for row in done:
         print(
             f"| {row['title']} | {row['beat-this']['bars on']:.0%} "
+            f"| {row['beat-this']['bars on, lag out']:.0%} "
             f"| {row['librosa']['bars on']:.0%} | {row['grid']['bars on']:.0%} "
             f"| {row['snap beat-this']['bars on']:.0%} |"
         )
