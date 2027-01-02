@@ -5,7 +5,7 @@ from datetime import datetime
 import pytest
 
 from music_tools.db import repository as repo
-from music_tools.domain import markers, undo
+from music_tools.domain import beat_detection, markers, undo
 from music_tools.domain.marker_names import changes, names
 from music_tools.domain.models import Marker
 from tests.conftest import journaled_rows
@@ -584,146 +584,231 @@ def test_changes_a_move_that_keeps_the_order_changes_nothing():
     assert changed(before, [before[0], moved]) == []
 
 
-# The grid
+# Detecting bars
 
 
-def picks(conn, stems) -> list[int]:
-    """Two bars a second apart, at 0.5 s and 1.5 s of the four second stems."""
-    return [
-        markers.add(conn, group_id=stems, kind="bar", at_ms=at, now=NOW).id for at in (500, 1500)
-    ]
+class Found:
+    """A detection, as `beat_detection.detect` would give it, without beat-this."""
+
+    def __init__(self, beats=(1000, 2000, 3000, 4000, 5100), downbeats=(1000, 3000, 5100)):
+        self.answer = beat_detection.Detection(beats_ms=list(beats), downbeats_ms=list(downbeats))
+        self.runs = 0
+
+    def __call__(self, *_: object, **__: object):
+        self.runs += 1
+        return self.answer
 
 
-def lay(conn, stems, ids, *, bars=1, beats=4, offbeats=False, phrase_every=2):
-    return markers.lay_grid(
+def detect(
+    conn,
+    group,
+    *,
+    ids=(),
+    start=True,
+    end=True,
+    found=None,
+    with_beats=False,
+    offbeats=False,
+    phrase_every=0,
+):
+    return markers.detect(
         conn,
-        group_id=stems,
-        marker_ids=ids,
-        bars=bars,
-        beats=beats,
+        group_id=group,
+        marker_ids=list(ids),
+        start=start,
+        end=end,
+        with_beats=with_beats,
         offbeats=offbeats,
         phrase_every=phrase_every,
         now=NOW,
+        find=found or Found(),
     )
 
 
-def kinds_at(conn, stems) -> dict[int, str]:
-    return {one.marker.at_ms: one.marker.kind for one in markers.for_group(conn, group_id=stems)}
+def kinds_at(conn, group) -> dict[int, str]:
+    return {one.marker.at_ms: one.marker.kind for one in markers.for_group(conn, group_id=group)}
 
 
-# @openspec track-markers#laid
-def test_a_grid_is_laid_from_two_bars_in_one_step(conn, stems):
-    ids = picks(conn, stems)
-
-    lay(conn, stems, ids, offbeats=True)
-
-    at = kinds_at(conn, stems)
-    assert [t for t, kind in at.items() if kind == "phrase"] == [500, 2500]
-    assert [t for t, kind in at.items() if kind == "bar"] == [1500, 3500]
-    assert at[750] == "beat" and at[875] == "offbeat" and at[0] == "beat"
-    assert undo.undo(conn, now=NOW) == "lay a grid of 4 bars"
-    assert kinds_at(conn, stems) == {500: "bar", 1500: "bar"}
+@pytest.fixture
+def tune(conn, stems, monkeypatch):
+    """The stems, taken as eight seconds long: END is at 8000 ms."""
+    monkeypatch.setattr(markers, "tune_ms", lambda *_, **__: 8000)
+    return stems
 
 
-# @openspec track-markers#hand-markers-kept
-def test_a_grid_keeps_the_markers_placed_by_hand(conn, stems):
-    ids = picks(conn, stems)
-    hit = markers.add(conn, group_id=stems, kind="beat", at_ms=2510, now=NOW)
+# @openspec track-markers#bars-laid
+def test_detect_lays_a_bar_on_each_downbeat_in_one_step(conn, tune):
+    detect(conn, tune)
+
+    assert kinds_at(conn, tune) == {1000: "bar", 3000: "bar", 5100: "bar"}
+    assert all(one.marker.laid for one in markers.for_group(conn, group_id=tune))
+    assert undo.undo(conn, now=NOW) == "detect 3 bars"
+    assert kinds_at(conn, tune) == {}
+
+
+# @openspec track-markers#between-two-markers
+def test_detect_between_two_markers_lays_only_between(conn, tune):
+    ids = [
+        markers.add(conn, group_id=tune, kind="beat", at_ms=at, now=NOW).id for at in (2000, 6000)
+    ]
+
+    detect(conn, tune, ids=ids, start=False, end=False)
+
+    assert kinds_at(conn, tune) == {2000: "beat", 3000: "bar", 5100: "bar", 6000: "beat"}
+
+
+# @openspec track-markers#beats-and-phrases-asked-for
+def test_detect_with_beats_off_beats_and_phrases(conn, tune):
+    detect(conn, tune, with_beats=True, offbeats=True, phrase_every=2)
+
+    at = kinds_at(conn, tune)
+    assert [t for t, kind in at.items() if kind == "phrase"] == [1000, 5100]
+    assert at[2000] == "beat" and at[1500] == "offbeat" and at[3000] == "bar"
+
+
+# @openspec track-markers#hand-bar-nearby
+def test_detect_lays_no_bar_beside_a_hand_placed_bar(conn, tune):
+    markers.add(conn, group_id=tune, kind="bar", at_ms=3120, now=NOW)
+
+    detect(conn, tune)
+
+    assert kinds_at(conn, tune) == {1000: "bar", 3120: "bar", 5100: "bar"}
+
+
+# @openspec track-markers#hand-beat-on-a-downbeat
+def test_detect_raises_a_hand_placed_beat_on_a_downbeat(conn, tune):
+    hit = markers.add(conn, group_id=tune, kind="beat", at_ms=3030, now=NOW)
     markers.rename(conn, marker_id=hit.id, name="hit", now=NOW)
-    markers.add(conn, group_id=stems, kind="bar", at_ms=1760, now=NOW)
 
-    lay(conn, stems, ids, phrase_every=0)
+    detect(conn, tune)
 
     raised = repo.get_marker(conn, hit.id)
     assert raised is not None
-    assert (raised.kind, raised.at_ms, raised.name, raised.laid) == (
-        "bar",
-        2510,
-        "hit",
-        False,
-    )
-    at = kinds_at(conn, stems)
-    assert at[1760] == "bar" and 1750 not in at
+    assert (raised.kind, raised.at_ms, raised.name, raised.laid) == ("bar", 3030, "hit", False)
+    assert 3000 not in kinds_at(conn, tune)
+
+
+# @openspec track-markers#not-two-markers
+def test_detect_needs_exactly_two_markers_of_the_set(conn, tune, le_freak):
+    group = repo.create_media_group(conn, exercise_id=le_freak.id, position=1, added_at=NOW).id
+    mine = markers.add(conn, group_id=tune, kind="bar", at_ms=500, now=NOW)
+    other = markers.add(conn, group_id=group, kind="bar", at_ms=0, now=NOW)
+    found = Found()
+
+    with pytest.raises(markers.BadMarkerError, match="two markers"):
+        detect(conn, tune, start=False, end=False, found=found)
+    with pytest.raises(markers.BadMarkerError, match="two markers"):
+        detect(conn, tune, ids=[mine.id], start=False, end=False, found=found)
+    with pytest.raises(markers.BadMarkerError, match="two markers"):
+        detect(conn, tune, ids=[mine.id], found=found)
+    with pytest.raises(markers.UnknownMarkerError):
+        detect(conn, tune, ids=[mine.id, other.id], start=False, end=False, found=found)
+    assert found.runs == 0
+    assert kinds_at(conn, tune) == {500: "bar"}
+
+
+# @openspec track-markers#nothing-found
+def test_detect_with_no_downbeats_between_lays_nothing(conn, tune):
+    markers.add(conn, group_id=tune, kind="bar", at_ms=500, now=NOW)
+
+    with pytest.raises(markers.BadMarkerError, match="no bars were found"):
+        detect(conn, tune, found=Found(beats=(), downbeats=()))
+
+    assert undo.undo(conn, now=NOW) == "add M1"
+
+
+def test_detect_passes_on_a_missing_detector(conn, tune):
+    def missing(conn, *, group_id):
+        raise beat_detection.DetectorMissingError("run make beat-this")
+
+    with pytest.raises(beat_detection.DetectorMissingError):
+        detect(conn, tune, found=missing)
+
+
+def test_detect_needs_a_track_for_end(db, group):
+    with pytest.raises(markers.BadMarkerError, match="no track"):
+        detect(db, group)
 
 
 # @openspec track-markers#laid-again
-def test_laying_again_replaces_only_the_last_grid(conn, stems):
-    ids = picks(conn, stems)
-    lay(conn, stems, ids, beats=4)
+def test_detecting_again_replaces_the_last_detection(conn, tune):
+    detect(conn, tune)
 
-    lay(conn, stems, ids, beats=2)
+    detect(conn, tune, with_beats=True)
 
-    at = kinds_at(conn, stems)
-    assert 750 not in at and at[1000] == "beat"
-    assert len(at) == len(set(at))
+    at = kinds_at(conn, tune)
+    assert at == {1000: "bar", 2000: "beat", 3000: "bar", 4000: "beat", 5100: "bar"}
 
 
-# @openspec track-markers#edited-grid-marker-stays
-def test_an_edited_grid_marker_is_the_players(conn, stems):
-    ids = picks(conn, stems)
-    lay(conn, stems, ids, phrase_every=0)
-    found = {one.marker.at_ms: one.marker for one in markers.for_group(conn, group_id=stems)}
-    markers.move(conn, marker_id=found[2500].id, at_ms=2600, now=NOW)
-    markers.rename(conn, marker_id=found[3500].id, name="out", now=NOW)
-    markers.nudge(conn, group_id=stems, marker_ids=[found[750].id], by_ms=-10, now=NOW)
+# @openspec track-markers#corrected-detection-stays
+def test_a_corrected_detected_bar_stays_alone(conn, tune):
+    detect(conn, tune)
+    found = {one.marker.at_ms: one.marker for one in markers.for_group(conn, group_id=tune)}
+    markers.move(conn, marker_id=found[3000].id, at_ms=3100, now=NOW)
 
-    lay(conn, stems, ids, phrase_every=0)
+    detect(conn, tune)
 
-    kept = {one.marker.at_ms: one.marker for one in markers.for_group(conn, group_id=stems)}
-    assert not kept[2600].laid and kept[3500].name == "out" and not kept[740].laid
-    assert kept[2500].laid
+    kept = {one.marker.at_ms: one.marker for one in markers.for_group(conn, group_id=tune)}
+    assert sorted(kept) == [1000, 3100, 5100]
+    assert not kept[3100].laid and kept[1000].laid
 
 
-# @openspec track-markers#grid-cleared
-def test_clearing_the_grid_leaves_the_players_markers(conn, stems):
-    ids = picks(conn, stems)
-    lay(conn, stems, ids)
-    laid = len(markers.for_group(conn, group_id=stems))
+# @openspec track-markers#another-stretch-kept
+def test_detecting_another_stretch_keeps_the_first(conn, tune):
+    ends = [
+        markers.add(conn, group_id=tune, kind="beat", at_ms=at, now=NOW).id for at in (2000, 4000)
+    ]
+    detect(conn, tune, ids=[ends[0]], start=True, end=False, found=Found(downbeats=(1000,)))
 
-    markers.clear_grid(conn, group_id=stems, now=NOW)
+    detect(conn, tune, ids=[ends[1]], start=False, end=True, found=Found(downbeats=(5100,)))
 
-    assert sorted(kinds_at(conn, stems)) == [500, 1500]
-    assert undo.undo(conn, now=NOW) == "clear the grid"
-    assert len(markers.for_group(conn, group_id=stems)) == laid
-
-
-def test_clearing_with_no_grid_is_refused(conn, stems):
-    with pytest.raises(markers.BadMarkerError, match="no grid"):
-        markers.clear_grid(conn, group_id=stems, now=NOW)
+    assert kinds_at(conn, tune) == {1000: "bar", 2000: "beat", 4000: "beat", 5100: "bar"}
 
 
-# @openspec track-markers#refused
-def test_a_grid_needs_two_bar_markers_of_the_set(conn, stems, le_freak):
-    ids = picks(conn, stems)
-    group = repo.create_media_group(conn, exercise_id=le_freak.id, position=1, added_at=NOW).id
-    beat = markers.add(conn, group_id=stems, kind="beat", at_ms=3000, now=NOW)
-    other = markers.add(conn, group_id=group, kind="bar", at_ms=0, now=NOW)
+# @openspec track-markers#old-grid-replaced
+def test_detecting_replaces_markers_an_old_grid_laid(conn, tune):
+    repo.create_marker(conn, group_id=tune, kind="bar", at_ms=2500, laid=True)
 
-    with pytest.raises(markers.BadMarkerError, match="two bar markers"):
-        lay(conn, stems, [ids[0]])
-    with pytest.raises(markers.BadMarkerError, match="two bar markers"):
-        lay(conn, stems, [ids[0], beat.id])
-    with pytest.raises(markers.UnknownMarkerError):
-        lay(conn, stems, [ids[0], other.id])
-    with pytest.raises(markers.BadMarkerError, match="200 ms"):
-        lay(conn, stems, ids, bars=8)
-    assert len(markers.for_group(conn, group_id=stems)) == 3
+    detect(conn, tune)
+
+    assert kinds_at(conn, tune) == {1000: "bar", 3000: "bar", 5100: "bar"}
 
 
-def test_a_grid_needs_a_track_to_lay_over(db, group):
-    ids = [markers.add(db, group_id=group, kind="bar", at_ms=at, now=NOW).id for at in (0, 1000)]
+# Clearing
 
-    with pytest.raises(markers.BadMarkerError, match="no track"):
-        markers.lay_grid(
-            db,
-            group_id=group,
-            marker_ids=ids,
-            bars=1,
-            beats=4,
-            offbeats=False,
-            phrase_every=4,
-            now=NOW,
-        )
+
+# @openspec track-markers#automatic-cleared
+def test_clearing_automatic_markers_leaves_the_manual_ones(conn, tune):
+    markers.add(conn, group_id=tune, kind="beat", at_ms=200, now=NOW)
+    detect(conn, tune)
+
+    markers.clear(conn, group_id=tune, manual=False, automatic=True, now=NOW)
+
+    assert kinds_at(conn, tune) == {200: "beat"}
+    assert undo.undo(conn, now=NOW) == "clear 3 markers"
+    assert len(kinds_at(conn, tune)) == 4
+
+
+# @openspec track-markers#both-cleared
+def test_clearing_both_leaves_no_markers_in_one_step(conn, tune):
+    markers.add(conn, group_id=tune, kind="beat", at_ms=200, now=NOW)
+    detect(conn, tune)
+
+    markers.clear(conn, group_id=tune, manual=True, automatic=True, now=NOW)
+
+    assert kinds_at(conn, tune) == {}
+    assert undo.undo(conn, now=NOW) == "clear 4 markers"
+
+
+# @openspec track-markers#none-of-that-kind
+def test_clearing_a_kind_the_set_has_none_of_is_refused(conn, tune):
+    markers.add(conn, group_id=tune, kind="beat", at_ms=200, now=NOW)
+
+    with pytest.raises(markers.BadMarkerError, match="no automatic markers"):
+        markers.clear(conn, group_id=tune, manual=True, automatic=True, now=NOW)
+    with pytest.raises(markers.BadMarkerError, match="nothing to clear"):
+        markers.clear(conn, group_id=tune, manual=False, automatic=False, now=NOW)
+    assert kinds_at(conn, tune) == {200: "beat"}
 
 
 # Kinds
@@ -777,14 +862,13 @@ def test_a_kind_change_refuses_an_unknown_kind_or_another_sets_marker(db, group)
 
 
 # @openspec track-markers#retyped-grid-marker
-def test_a_retyped_grid_marker_is_the_players(conn, stems):
-    ids = picks(conn, stems)
-    lay(conn, stems, ids, phrase_every=0)
+def test_a_retyped_detected_marker_is_the_players(conn, tune):
+    detect(conn, tune, with_beats=True)
     beat = next(
-        one.marker for one in markers.for_group(conn, group_id=stems) if one.marker.at_ms == 750
+        one.marker for one in markers.for_group(conn, group_id=tune) if one.marker.at_ms == 2000
     )
 
-    markers.retype(conn, group_id=stems, marker_ids=[beat.id], kind="offbeat", now=NOW)
-    lay(conn, stems, ids, phrase_every=0)
+    markers.retype(conn, group_id=tune, marker_ids=[beat.id], kind="offbeat", now=NOW)
+    detect(conn, tune, with_beats=True)
 
-    assert kinds_at(conn, stems)[750] == "offbeat"
+    assert kinds_at(conn, tune)[2000] == "offbeat"

@@ -117,44 +117,6 @@ Several markers SHALL be added, nudged or deleted in one step. A batch of additi
 - **WHEN** a marker of another set is named in a nudge or a delete
 - **THEN** it is refused and nothing changes
 
-### Requirement: A grid from two bars
-Two bar markers, the number of bars between them and a meter SHALL lay bars, beats, off beats halfway between beats if asked, and a phrase every N bars counted from the first, over the whole tune in both directions, as ordinary markers in one undo step. A grid point on a marker's moment SHALL follow the moment rule, so a marker placed by hand is never moved, renamed or removed.
-
-#### Scenario: Laid
-- **WHEN** a grid of four beats with off beats is laid from bars at 1.0 s and 3.0 s on an 8 s tune
-- **THEN** there are bars every 2 s from 1.0 s, beats every 0.5 s, off beats between them, and a phrase on the first bar
-
-#### Scenario: Backwards to the start
-- **WHEN** the first pick is at 5.0 s and the bar is 2 s long
-- **THEN** bars are laid at 3.0 s and 1.0 s too
-
-#### Scenario: Bars between
-- **WHEN** the picks are 32 s apart with 16 bars between
-- **THEN** each bar is 2 s long, with no drift across the tune
-
-#### Scenario: Hand markers kept
-- **WHEN** a hand-placed beat lies on a grid bar's moment
-- **THEN** it is raised to a bar, keeping its name, and a hand-placed bar on a grid beat's moment is left alone
-
-#### Scenario: Refused
-- **WHEN** the picks are not two bar markers of the set, or the bar would be shorter than 200 ms
-- **THEN** nothing is laid and the message says why
-
-### Requirement: Laying again
-Laying a grid again SHALL first remove the markers the grid laid that nobody has moved, renamed or retyped since, in the same step. A grid marker that is edited SHALL become an ordinary marker that stays. Clearing the grid SHALL remove those untouched grid markers alone, as one step.
-
-#### Scenario: Laid again
-- **WHEN** a grid is laid twice with different meters
-- **THEN** only the second grid's markers are there, beside the hand-placed ones
-
-#### Scenario: Edited grid marker stays
-- **WHEN** a grid bar is moved and the grid is laid again
-- **THEN** the moved bar stays where it was put
-
-#### Scenario: Grid cleared
-- **WHEN** the grid is cleared
-- **THEN** only the hand-placed and edited markers are left, and undo brings the grid back
-
 ### Requirement: Changing a marker's kind
 One marker or several SHALL have their kind changed in one undo step, to any of section, phrase, bar, beat or off beat, lower or higher. Each SHALL keep its time and its custom name, and the markers after it SHALL be renumbered. A marker given the kind it has SHALL not change, and a change that changes nothing SHALL record no step. Every marker named SHALL belong to the set.
 
@@ -171,5 +133,70 @@ One marker or several SHALL have their kind changed in one undo step, to any of 
 - **THEN** nothing changes and no undo step is recorded
 
 #### Scenario: Retyped grid marker
-- **WHEN** a marker the grid laid has its kind changed
-- **THEN** it stays through the next lay, as a marker placed by hand
+- **WHEN** a laid marker, detected or left by an earlier grid, has its kind changed
+- **THEN** it stays through the next detection, as a marker placed by hand
+
+### Requirement: Bars from a detection
+A detection SHALL run between two markers of the set, START and END included, and lay a bar on each downbeat from the first to the second, as ordinary markers in one undo step. If asked, it SHALL also lay the other beats, off beats halfway between them, and a phrase every N bars counted from the first bar laid. Each point SHALL follow the moment rule, and a bar SHALL not be laid within 150 ms of a hand-placed bar, phrase or section.
+
+#### Scenario: Bars laid
+- **WHEN** a detection with downbeats at 1.0 s, 3.0 s and 5.1 s is laid from START to END on a set with no markers
+- **THEN** there are bars at those times, and one undo removes them all
+
+#### Scenario: Between two markers
+- **WHEN** the same detection is laid between markers at 2.0 s and 6.0 s
+- **THEN** there are bars at 3.0 s and 5.1 s only
+
+#### Scenario: Beats and phrases asked for
+- **WHEN** the detection is laid from START to END with beats, off beats and a phrase every 2 bars
+- **THEN** every detected beat is a beat, an off beat lies halfway between each two, and the bars at 1.0 s and 5.1 s are phrases
+
+#### Scenario: Hand bar nearby
+- **WHEN** a hand-placed bar lies 120 ms from a detected downbeat
+- **THEN** the hand bar stays where it is, and no bar is laid beside it
+
+#### Scenario: Hand beat on a downbeat
+- **WHEN** a hand-placed beat lies 30 ms from a detected downbeat
+- **THEN** it is raised to a bar, keeping its time and its name
+
+#### Scenario: Not two markers
+- **WHEN** a detection names no markers, one, or a marker of another set
+- **THEN** it is refused and nothing changes
+
+#### Scenario: Nothing found
+- **WHEN** a detection has no downbeats between the two markers
+- **THEN** nothing is laid, no undo step is recorded, and the message says no bars were found
+
+### Requirement: Detecting again
+Detecting again SHALL first remove, in the same step, the laid markers between the two markers that nobody has moved, renamed or retyped since. A laid marker that is edited SHALL become an ordinary marker that stays. Laid markers outside the two SHALL stay.
+
+#### Scenario: Laid again
+- **WHEN** bars are detected twice over the same stretch, the second time with beats
+- **THEN** only the second detection's markers are there, beside the hand-placed ones
+
+#### Scenario: Corrected detection stays
+- **WHEN** a detected bar is dragged to a new time and bars are detected again
+- **THEN** the dragged bar stays where it was put, and no detected bar is laid beside it
+
+#### Scenario: Another stretch kept
+- **WHEN** bars are detected from 0 s to 30 s and then from 60 s to 90 s
+- **THEN** the bars of both stretches are there
+
+#### Scenario: Old grid replaced
+- **WHEN** bars are detected over a stretch that still has markers an earlier grid laid, untouched
+- **THEN** those markers are gone and only the detected ones are laid, beside the hand-placed ones
+
+### Requirement: Clearing markers
+A set's markers SHALL be cleared in one undo step, the manual ones, the automatic ones or both. Automatic markers are the laid ones nobody has touched. Manual markers are all the others, edited laid markers included. Clearing a kind the set has none of SHALL be refused.
+
+#### Scenario: Automatic cleared
+- **WHEN** a set's automatic markers are cleared
+- **THEN** only its manual markers are left, and undo brings the automatic ones back
+
+#### Scenario: Both cleared
+- **WHEN** both manual and automatic markers are cleared
+- **THEN** the set has no markers, in one undo step
+
+#### Scenario: None of that kind
+- **WHEN** automatic markers are cleared on a set that has none
+- **THEN** it is refused and nothing changes

@@ -14,8 +14,9 @@ from fastapi import APIRouter, Form, HTTPException
 from fastapi.responses import HTMLResponse
 
 from music_tools.db import repository as repo
-from music_tools.domain import markers
+from music_tools.domain import beat_detection, markers
 from music_tools.domain.marker_names import parse_time
+from music_tools.domain.render import RenderError
 from music_tools.web import views
 from music_tools.web.deps import Conn, Now, render
 
@@ -109,46 +110,58 @@ def delete_markers(
     return _list(conn, group_id)
 
 
-@router.post("/studio/{group_id}/markers/grid", response_class=HTMLResponse)
-def lay_grid(
+@router.post("/studio/{group_id}/markers/detect", response_class=HTMLResponse)
+def detect_bars(
     *,
     group_id: int,
     id: Annotated[list[int], Form(default_factory=list)],  # noqa: A002 - the form field's name
-    beats: Annotated[int, Form()] = 4,
-    bars: Annotated[int, Form()] = 1,
-    phrase_every: Annotated[int, Form()] = 4,
-    phrases: Annotated[bool, Form()] = False,
+    start: Annotated[bool, Form()] = False,
+    end: Annotated[bool, Form()] = False,
     with_beats: Annotated[bool, Form()] = False,
     offbeats: Annotated[bool, Form()] = False,
+    phrases: Annotated[bool, Form()] = False,
+    phrase_every: Annotated[int, Form()] = 4,
     conn: Conn,
     now: Now,
 ) -> HTMLResponse:
-    """Bars, beats and phrases laid from the two bars selected."""
+    """Bars from the audio between the two markers picked, START or END among them.
+
+    No detector is 503: the app is fine, the install is not. beat-this failing is 400.
+    """
     _group(conn, group_id)
     with _reporting():
-        markers.lay_grid(
-            conn,
-            group_id=group_id,
-            marker_ids=id,
-            bars=bars,
-            beats=beats if with_beats else 1,  # one to a bar: the bar itself
-            offbeats=offbeats and with_beats,
-            phrase_every=phrase_every if phrases else 0,
-            now=now,
-        )
+        try:
+            markers.detect(
+                conn,
+                group_id=group_id,
+                marker_ids=id,
+                start=start,
+                end=end,
+                with_beats=with_beats,
+                offbeats=offbeats,
+                phrase_every=phrase_every if phrases else 0,
+                now=now,
+            )
+        except beat_detection.DetectorMissingError as missing:
+            raise HTTPException(status_code=503, detail=str(missing)) from None
+        except (beat_detection.DetectionFailedError, RenderError) as failed:
+            raise HTTPException(status_code=400, detail=str(failed)) from None
     return _list(conn, group_id)
 
 
-@router.post("/studio/{group_id}/markers/grid/clear", response_class=HTMLResponse)
-def clear_grid(
+@router.post("/studio/{group_id}/markers/clear", response_class=HTMLResponse)
+def clear_markers(
+    *,
     group_id: int,
+    manual: Annotated[bool, Form()] = False,
+    automatic: Annotated[bool, Form()] = False,
     conn: Conn,
     now: Now,
 ) -> HTMLResponse:
-    """The markers a grid laid taken away again."""
+    """The set's manual markers, its automatic ones, or both, taken away."""
     _group(conn, group_id)
     with _reporting():
-        markers.clear_grid(conn, group_id=group_id, now=now)
+        markers.clear(conn, group_id=group_id, manual=manual, automatic=automatic, now=now)
     return _list(conn, group_id)
 
 

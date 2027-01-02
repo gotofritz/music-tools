@@ -501,7 +501,7 @@ def create_marker(
     name: str | None = None,
     laid: bool = False,
 ) -> Marker:
-    """Add a marker to a media group; `laid` says a grid put it there."""
+    """Add a marker to a media group; `laid` says a detection put it there."""
     cursor = conn.execute(
         "INSERT INTO marker (group_id, kind, at_ms, name, laid) VALUES (?, ?, ?, ?, ?)",
         (group_id, kind, at_ms, name, int(laid)),

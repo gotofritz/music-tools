@@ -48,16 +48,14 @@
     filter();
     var create = document.querySelector(".markers-toolbar .create-loops");
     if (create) create.disabled = picked().length + Object.keys(ends()).length < 2;
-    var lay = document.querySelector(".markers-toolbar .lay-grid");
-    if (lay) lay.disabled = !(picked().length === 2 && !Object.keys(ends()).length && rows().filter(function (row) {
-      return selected[row.dataset.id] && BARS.indexOf(row.dataset.kind) >= 0;
-    }).length === 2);
+    var detect = document.querySelector(".markers-toolbar .detect-bars");
+    if (detect) detect.disabled = detect.hasAttribute("data-missing") || detecting ||
+      picked().length + Object.keys(ends()).length !== 2;
     var retype = document.querySelector(".markers-toolbar .change-kind");
     if (retype) retype.hidden = picked().length < 2;
     var remove = document.querySelector(".markers-toolbar .delete-markers");
     if (remove) remove.disabled = !picked().length;
-    var wipe = document.querySelector(".markers-toolbar .clear-grid");
-    if (wipe) wipe.hidden = !document.querySelector("#markers-list .marker-row[data-laid]");
+    clearable();
     pickable().forEach(function (row) {
       row.classList.toggle("selected", !!selected[key(row)]);
       row.querySelectorAll("input").forEach(function (box) {
@@ -83,7 +81,29 @@
   }
   document.addEventListener("change", function (event) {
     if (event.target.closest && event.target.closest(".markers-filter")) show();
+    if (event.target.name === "manual" || event.target.name === "automatic") clearable();
   });
+
+  // Clear markers: a box for each kind, greyed out while the list has none of
+  // it, and the button greyed out until a box that can be used is ticked.
+  function clearBoxes() {
+    var form = document.querySelector(".markers-toolbar");
+    if (!form) return [];
+    var laid = rows().filter(function (row) { return row.hasAttribute("data-laid"); }).length;
+    return [
+      [form.querySelector('input[name="manual"]'), rows().length - laid > 0],
+      [form.querySelector('input[name="automatic"]'), laid > 0]
+    ].filter(function (pair) { return pair[0]; });
+  }
+  function clearable() {
+    var any = false;
+    clearBoxes().forEach(function (pair) {
+      pair[0].disabled = !pair[1];
+      if (pair[1] && pair[0].checked) any = true;
+    });
+    var button = document.querySelector(".markers-toolbar .clear-markers");
+    if (button) button.disabled = !any;
+  }
 
   function changed() {
     document.body.dispatchEvent(new Event("undo-changed"));
@@ -308,30 +328,49 @@
       .catch(function (failed) { if (problem) problem.textContent = failed.message; });
   });
 
-  // Lay a grid from the two bar markers picked, or clear the last one: each
-  // answered with the markers list.
-  var BARS = ["section", "phrase", "bar"];
-  function grid(url, params) {
+  // Detect bars between the two markers picked, or clear markers: each
+  // answered with the markers list. Detecting takes seconds, so the button says
+  // so and takes no second press until the answer is in.
+  var detecting = false;
+  function toolbarSend(url, params) {
     var problem = document.getElementById("problem");
     if (problem) problem.textContent = "";
-    attempt("POST", url, params, 1)
+    return attempt("POST", url, params, 1)
       .then(function (html) {
         htmx.swap("#markers-list", html, { swapStyle: "outerHTML" });
         document.body.dispatchEvent(new Event("undo-changed"));
       })
       .catch(function (failed) { if (problem) problem.textContent = failed.message; });
   }
+  var DETECT_FIELDS = ["with_beats", "offbeats", "phrases", "phrase_every"];
   document.addEventListener("submit", function (event) {
     var form = event.target.closest && event.target.closest(".markers-toolbar");
     if (!form) return;
     event.preventDefault();
-    var params = { id: picked() };
-    new FormData(form).forEach(function (value, key) { params[key] = value; });
-    grid(form.dataset.gridUrl, params);
+    var button = form.querySelector(".detect-bars");
+    if (!button || button.disabled) return;
+    var params = Object.assign({ id: picked() }, ends());
+    new FormData(form).forEach(function (value, key) {
+      if (DETECT_FIELDS.indexOf(key) >= 0) params[key] = value;
+    });
+    var label = button.textContent;
+    detecting = true;
+    button.textContent = "detecting…";
+    show();
+    toolbarSend(form.dataset.detectUrl, params).then(function () {
+      detecting = false;
+      button.textContent = label;
+      show();
+    });
   });
   document.addEventListener("click", function (event) {
-    var button = event.target.closest && event.target.closest(".markers-toolbar .clear-grid");
-    if (button) grid(button.form.dataset.clearUrl, {});
+    var button = event.target.closest && event.target.closest(".markers-toolbar .clear-markers");
+    if (!button || button.disabled) return;
+    var params = {};
+    clearBoxes().forEach(function (pair) {
+      if (pair[1] && pair[0].checked) params[pair[0].name] = "true";
+    });
+    toolbarSend(button.form.dataset.clearUrl, params);
   });
 
   // The play icon: the playhead to the row's marker, playing on if it was.

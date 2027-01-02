@@ -27,6 +27,17 @@ cd music-tools
 make setup
 ```
 
+**Detect bars** (optional) needs beat-this, a beat tracker built with Rust. Install
+Rust from [rustup.rs](https://rustup.rs), then, in the `music-tools` folder:
+
+```bash
+make beat-this
+```
+
+It builds beat-this and downloads its model (about 83 MB) into
+`~/.local/share/music-tools/beat-this`, once; set `MUSIC_TOOLS_BEAT_THIS` to keep it
+somewhere else. The app never goes online to use it.
+
 ---
 
 # Part 1 — Keeping track of what to practise
@@ -330,29 +341,36 @@ moves the playhead to the marker; if it is playing, it plays on from there.
   the bars. The waveform still draws every marker, and a marker you hide is no
   longer selected. START and END always show.
 
-#### Laying a grid
+#### Detecting bars
 
-A tune that keeps one tempo needs only two bars marked well. Select two bar
-markers in the list (sections and phrases count as bars), then fill in the
-boxes in the toolbar above it, which stays put while the list scrolls:
+The app can find the bars in the audio for you. Select two markers in the
+list: START and END count, so START and END detect the whole tune, and a marker
+after the intro and END leave the intro alone. Then tick what you want in the
+toolbar above the list, which stays put while the list scrolls:
 
-- **beats**, so many to a bar (4): tick it to lay beats too; left alone, the
-  grid lays bars only.
-- **bars between**: how many bars apart the two are (1). Two bars far apart,
-  such as M1 and M17 with 16 between, give a steadier tempo.
-- **a phrase every** so many bars (4), counted from the first of the two:
-  tick it to lay phrases too; left alone, none are laid.
+- **beats**: lay the beats between the bars too. Left alone, only bars are laid.
 - **off beats**: one halfway between every two beats, with beats ticked.
+- **a phrase every** so many bars (4), counted from the first bar detected:
+  tick it to lay phrases too.
 
-**Lay grid** fills the whole tune with them, forwards to the end and back to
-the start, in one step to undo. Markers you placed yourself stay. Where the
-grid lands on one, the usual 50 ms rule decides: a grid bar on your beat
-raises it to a bar, keeping its name.
+**Detect bars** listens to the set as you hear it: tracks you muted are left
+out, so mute the others to detect from one track. It takes a few seconds the
+first time, and no time at all after that, until you change the mix. Bars are
+laid only between the two markers, in one step to undo. Markers you placed
+yourself stay: a detected bar within 150 ms of one of your bars is not laid, and
+one on your beat raises it to a bar, keeping its name.
 
-Lay the grid again, with another meter or after fixing a bar, and it first
-takes away the markers the last grid laid. A grid marker you have moved,
-renamed or nudged is yours from then on, and stays. **Clear grid**, shown
-while there is a grid, takes away the grid's untouched markers alone.
+Fix what it got wrong the usual way: drag, nudge, change the kind, rename or
+delete. A detected marker you touch is yours from then on. Detect the same
+stretch again and it first takes away the detected markers there that nobody
+touched, and leaves yours and the rest of the tune alone.
+
+**Clear markers** takes away markers in one step to undo: tick **automatic** for
+the detected ones nobody touched, **manual** for the ones you placed or edited,
+or both. A box is greyed out while the set has none of its kind.
+
+Detect bars needs beat-this (see [Installing it](#installing-it)). Without it
+the button is greyed out, and its tip says how to install it.
 
 ### Loops
 
