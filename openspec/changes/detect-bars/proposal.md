@@ -12,7 +12,9 @@ should place bars from the audio, and the player corrects what it gets wrong.
 
 - **Detect bars** in the studio's markers toolbar. It runs beat-this on the set as the
   player hears it and lays a bar on each downbeat. It can also lay beats, off beats between
-  them, and a phrase every N bars. It needs no picks.
+  them, and a phrase every N bars. It runs between two picked markers, START and END
+  included, and lays markers only in that stretch, so an intro or a rubato ending can be left
+  out.
 - **BREAKING: the grid goes.** Laying a grid from two bars, its form in the toolbar, its
   route and its code are removed. It was never useful on real tunes, and detection replaces it.
 - Detected markers are laid markers. Detecting again, or clearing, removes the ones nobody
@@ -22,7 +24,9 @@ should place bars from the audio, and the player corrects what it gets wrong.
   the moment rule applies.
 - Corrections use the tools that are already there: drag, nudge, retype, rename, delete,
   and undo, which takes back the whole detection in one step.
-- **Clear grid** becomes **clear laid**, for detected markers and any left over from a grid.
+- **Clear grid** becomes **clear markers**, with a box for manual markers and one for
+  automatic (laid and untouched). Each box is greyed out while the set has none of its kind.
+  Automatic starts ticked. One undo brings back whatever was cleared.
 - beat-this is a separate install, like ffmpeg. `make beat-this` builds the Rust port and
   downloads its model, once. Without it, detect bars is greyed out and says how to install
   it. The app still fetches nothing from the network when it runs.
@@ -38,7 +42,7 @@ should place bars from the audio, and the player corrects what it gets wrong.
 
 - `track-markers`: detected bars are laid as markers. The grid requirements are removed,
   and detecting again and clearing take over from laying again.
-- `studio`: detect bars and clear laid in the markers toolbar. The grid form is removed.
+- `studio`: detect bars and clear markers in the markers toolbar. The grid form is removed.
 
 ## Impact
 
@@ -48,7 +52,8 @@ should place bars from the audio, and the player corrects what it gets wrong.
 - Render cache: the set's mix as heard, and the detector's answer for it, are cached by
   content. The database does not refer to them.
 - Web: `POST /studio/{group}/markers/detect` replaces `.../markers/grid`, and
-  `.../markers/grid/clear` becomes `.../markers/laid/clear`. Both answer with the markers
+  `.../markers/grid/clear` becomes `.../markers/clear`, which takes `manual` and `automatic`.
+  Both answer with the markers
   list. The grid form in `_markers_toolbar.html` and `markers.js` is replaced.
 - Install: `make beat-this` and `MUSIC_TOOLS_BEAT_THIS`. It needs Rust (`rustup`). The
   install is a binary plus about 83 MB of model, under `~/.local/share/music-tools/`.

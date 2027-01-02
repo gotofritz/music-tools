@@ -18,7 +18,7 @@ files by content.
 
 **Goals:**
 
-- One press lays bars over a whole tune, and the player corrects them with the tools that
+- One press lays bars over a picked stretch, and the player corrects them with the tools that
   already exist.
 - Markers placed by hand are never moved or removed.
 - There is no new Python dependency, and nothing is fetched at runtime.
@@ -79,6 +79,22 @@ phrase or section. The 150 ms covers most of beat-this's misses against the mark
 (a median of 23 to 46 ms, worst about 190 ms), and at 200 bpm it's still only half a beat. It keeps a corrected bar
 from getting a detected twin beside it.
 
+### Detection runs on the whole tune, and lays between the picks
+
+The detector always runs on the whole mix, and its answer is cached. The two picked markers
+only filter which points are laid, and which untouched laid markers are removed first. So
+picking another stretch costs nothing, and the beat tracking has the whole tune for context.
+Cutting the audio to the stretch first would break the cache and give the model less to work
+with at the edges.
+
+### Clear markers
+
+`markers.clear(manual=…, automatic=…)` replaces `clear_grid()`, in one `undo.step`.
+Automatic means `laid = 1`, and manual means the rest, which is what the flag already
+records. The studio view tells the toolbar whether the set has any of each, so the boxes grey
+out without JavaScript state of their own. Automatic starts ticked and manual doesn't,
+because clearing hand work is the costlier mistake, even with undo.
+
 ### The request waits
 
 `POST /studio/{group}/markers/detect` runs the detection in the request, in 4 to 8 s
@@ -112,9 +128,9 @@ existing sine-tone fixtures and ffmpeg, as renders already are.
 
 ## Migration Plan
 
-No schema change. Markers an earlier grid laid stay in the database. Clear laid or the
+No schema change. Markers an earlier grid laid stay in the database. Clear markers or the
 next detection removes the untouched ones, and edited ones are hand-placed markers already.
-Without `make beat-this`, the toolbar has only clear laid and a greyed-out detect bars. The
+Without `make beat-this`, the toolbar has clear markers and a greyed-out detect bars. The
 grid goes either way.
 
 ## Open Questions

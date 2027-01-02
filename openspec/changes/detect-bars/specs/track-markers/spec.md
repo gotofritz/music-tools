@@ -3,14 +3,18 @@
 ## ADDED Requirements
 
 ### Requirement: Bars from a detection
-A detection SHALL lay a bar on each downbeat over the whole tune, as ordinary markers in one undo step. If asked, it SHALL also lay the other beats, off beats halfway between them, and a phrase every N bars counted from the first bar laid. Each point SHALL follow the moment rule, and a bar SHALL not be laid within 150 ms of a hand-placed bar, phrase or section.
+A detection SHALL run between two markers of the set, START and END included, and lay a bar on each downbeat from the first to the second, as ordinary markers in one undo step. If asked, it SHALL also lay the other beats, off beats halfway between them, and a phrase every N bars counted from the first bar laid. Each point SHALL follow the moment rule, and a bar SHALL not be laid within 150 ms of a hand-placed bar, phrase or section.
 
 #### Scenario: Bars laid
-- **WHEN** a detection with downbeats at 1.0 s, 3.0 s and 5.1 s is laid on a set with no markers
+- **WHEN** a detection with downbeats at 1.0 s, 3.0 s and 5.1 s is laid from START to END on a set with no markers
 - **THEN** there are bars at those times, and one undo removes them all
 
+#### Scenario: Between two markers
+- **WHEN** the same detection is laid between markers at 2.0 s and 6.0 s
+- **THEN** there are bars at 3.0 s and 5.1 s only
+
 #### Scenario: Beats and phrases asked for
-- **WHEN** the same detection is laid with beats, off beats and a phrase every 2 bars
+- **WHEN** the detection is laid from START to END with beats, off beats and a phrase every 2 bars
 - **THEN** every detected beat is a beat, an off beat lies halfway between each two, and the bars at 1.0 s and 5.1 s are phrases
 
 #### Scenario: Hand bar nearby
@@ -21,28 +25,47 @@ A detection SHALL lay a bar on each downbeat over the whole tune, as ordinary ma
 - **WHEN** a hand-placed beat lies 30 ms from a detected downbeat
 - **THEN** it is raised to a bar, keeping its time and its name
 
+#### Scenario: Not two markers
+- **WHEN** a detection names no markers, one, or a marker of another set
+- **THEN** it is refused and nothing changes
+
 #### Scenario: Nothing found
-- **WHEN** a detection has no downbeats
+- **WHEN** a detection has no downbeats between the two markers
 - **THEN** nothing is laid, no undo step is recorded, and the message says no bars were found
 
 ### Requirement: Detecting again
-Detecting again SHALL first remove the laid markers that nobody has moved, renamed or retyped since, in the same step. A laid marker that is edited SHALL become an ordinary marker that stays. Clearing SHALL remove those untouched laid markers alone, as one step.
+Detecting again SHALL first remove, in the same step, the laid markers between the two markers that nobody has moved, renamed or retyped since. A laid marker that is edited SHALL become an ordinary marker that stays. Laid markers outside the two SHALL stay.
 
 #### Scenario: Laid again
-- **WHEN** bars are detected twice, the second time with beats
+- **WHEN** bars are detected twice over the same stretch, the second time with beats
 - **THEN** only the second detection's markers are there, beside the hand-placed ones
 
 #### Scenario: Corrected detection stays
 - **WHEN** a detected bar is dragged to a new time and bars are detected again
 - **THEN** the dragged bar stays where it was put, and no detected bar is laid beside it
 
-#### Scenario: Laid markers cleared
-- **WHEN** the laid markers are cleared
-- **THEN** only the hand-placed and edited markers are left, and undo brings the laid ones back
+#### Scenario: Another stretch kept
+- **WHEN** bars are detected from 0 s to 30 s and then from 60 s to 90 s
+- **THEN** the bars of both stretches are there
 
 #### Scenario: Old grid replaced
-- **WHEN** bars are detected on a set that still has markers an earlier grid laid, untouched
+- **WHEN** bars are detected over a stretch that still has markers an earlier grid laid, untouched
 - **THEN** those markers are gone and only the detected ones are laid, beside the hand-placed ones
+
+### Requirement: Clearing markers
+A set's markers SHALL be cleared in one undo step, the manual ones, the automatic ones or both. Automatic markers are the laid ones nobody has touched. Manual markers are all the others, edited laid markers included. Clearing a kind the set has none of SHALL be refused.
+
+#### Scenario: Automatic cleared
+- **WHEN** a set's automatic markers are cleared
+- **THEN** only its manual markers are left, and undo brings the automatic ones back
+
+#### Scenario: Both cleared
+- **WHEN** both manual and automatic markers are cleared
+- **THEN** the set has no markers, in one undo step
+
+#### Scenario: None of that kind
+- **WHEN** automatic markers are cleared on a set that has none
+- **THEN** it is refused and nothing changes
 
 ## MODIFIED Requirements
 
