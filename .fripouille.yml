@@ -6,7 +6,7 @@ synced:
   .:
     make/common: {version: 4, path: mk/common.mk}
     make/python: {version: 2, path: mk/python.mk}
-    github/settings: {version: 4, path: infra/modules/repository/main.tf}
+    github/settings: {version: 5, path: infra/modules/repository/main.tf}
     github/pr-title: {version: 2, path: .github/workflows/pr-title.yml}
     github/audit-python: {version: 1, path: .github/workflows/audit-python.yml}
     agents/common: {version: 6, path: .agents/rules/common.md}
