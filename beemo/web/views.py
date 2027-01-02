@@ -9,6 +9,8 @@ import sqlite3
 from datetime import date, datetime, timedelta
 from typing import Any
 
+from pydantic import BaseModel
+
 from beemo.db import repository as repo
 from beemo.domain import beat_detection, catalogue, drills, loops, markers, media
 from beemo.domain.models import DaySummary, Exercise, Module, PracticeEntry
@@ -319,3 +321,82 @@ def studio_context(
             else None
         ),
     }
+
+
+class MarkerState(BaseModel):
+    """A marker as the studio draws it: its shown name and all it answers to."""
+
+    id: int
+    kind: str
+    at_ms: int
+    name: str
+    custom: str | None
+    aliases: list[str]
+    laid: bool
+
+
+class LoopState(BaseModel):
+    """A loop, named and timed from its two markers; None is START or END."""
+
+    id: int
+    name: str
+    start_ms: int
+    end_ms: int
+    start_marker_id: int | None
+    end_marker_id: int | None
+
+
+class DrillState(BaseModel):
+    """A drill's text as typed, and the note on what changed under it."""
+
+    id: int
+    name: str
+    source: str
+    note: str | None
+
+
+class StudioState(BaseModel):
+    """Everything the studio draws from, in one answer."""
+
+    group: int
+    end_ms: int | None
+    markers: list[MarkerState]
+    loops: list[LoopState]
+    drills: list[DrillState]
+
+
+def studio_state(conn: sqlite3.Connection, *, group_id: int) -> StudioState:
+    """A track set's markers, loops and drills, as data."""
+    if repo.get_media_group(conn, group_id) is None:
+        raise NotInStudioError("no track set with that id")
+    return StudioState(
+        group=group_id,
+        end_ms=markers.tune_ms(conn, group_id=group_id),
+        markers=[
+            MarkerState(
+                id=one.marker.id,
+                kind=one.marker.kind,
+                at_ms=one.marker.at_ms,
+                name=one.name,
+                custom=one.marker.name,
+                aliases=list(one.aliases),
+                laid=one.marker.laid,
+            )
+            for one in markers.for_group(conn, group_id=group_id)
+        ],
+        loops=[
+            LoopState(
+                id=shown.loop.id,
+                name=shown.name,
+                start_ms=shown.start_ms,
+                end_ms=shown.end_ms,
+                start_marker_id=shown.loop.start_marker_id,
+                end_marker_id=shown.loop.end_marker_id,
+            )
+            for shown in loops.for_group(conn, group_id=group_id)
+        ],
+        drills=[
+            DrillState(id=drill.id, name=drill.name, source=drill.source, note=drill.note)
+            for drill in drills.for_group(conn, group_id=group_id)
+        ],
+    )

@@ -8,7 +8,7 @@ render slot above the lists out of band. The writes stay in `routes/drills.py`.
 from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from beemo.domain import console
 from beemo.domain.loopscript import ScriptError
@@ -44,6 +44,15 @@ def studio(
     if is_htmx(request) and request.headers.get("HX-Target") == EDITOR:
         return HTMLResponse(render("_studio_editor.html", oob=True, **context))
     return HTMLResponse(render("studio.html", **context, **views.chrome(conn, now=now)))
+
+
+@router.get("/studio/{group_id}/state")
+def studio_state(*, group_id: int, conn: Conn) -> JSONResponse:
+    """The set's markers, loops and drills, as data: what the studio draws from."""
+    try:
+        return JSONResponse(views.studio_state(conn, group_id=group_id).model_dump())
+    except views.NotInStudioError as missing:
+        raise HTTPException(status_code=404, detail=str(missing)) from None
 
 
 @router.post("/studio/{group_id}/console")

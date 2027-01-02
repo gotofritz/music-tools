@@ -6,7 +6,7 @@ from datetime import datetime
 import pytest
 
 from beemo.db import repository as repo
-from beemo.domain import drills, markers, media
+from beemo.domain import drills, loops, markers, media
 
 pytestmark = pytest.mark.usefixtures("cache_home")
 
@@ -551,3 +551,56 @@ def test_the_console_without_javascript_goes_back_to_the_studio(client, stems, d
 def test_the_console_of_no_set_is_a_404(client):
     answer = client.post("/studio/999/console", data={"script": "M1 += 1s"})
     assert answer.status_code == 404
+
+
+# The studio's state, as data
+
+
+@pytest.fixture
+def marked(conn, drill, stems):
+    """The drill's set, with a custom name on its second bar and a loop over bars 2 and 3."""
+    named = markers.for_group(conn, group_id=stems)
+    bars = [one.marker for one in named if one.marker.kind == "bar"]
+    markers.rename(conn, marker_id=bars[1].id, name="verse", now=NOW)
+    loop = loops.create(conn, group_id=stems, start=bars[1].id, end=bars[3].id, now=NOW)
+    return {"bars": bars, "loop": loop}
+
+
+# scenario (tag as @openspec on archive): studio#answered-in-data
+def test_studio_state_answers_markers_loops_and_drills_as_data(client, stems, drill, marked):
+    answer = client.get(f"/studio/{stems}/state")
+
+    assert answer.status_code == 200
+    assert answer.headers["content-type"].startswith("application/json")
+    state = answer.json()
+    assert state["group"] == stems
+    assert len(state["markers"]) == 16
+    first, second = state["markers"][0], state["markers"][4]
+    assert first == {
+        "id": marked["bars"][0].id,
+        "kind": "bar",
+        "at_ms": 0,
+        "name": "M1",
+        "custom": None,
+        "aliases": ["M1", "B1"],
+        "laid": False,
+    }
+    assert (second["name"], second["custom"], second["at_ms"]) == ("verse", "verse", 1000)
+    assert state["loops"] == [
+        {
+            "id": marked["loop"].id,
+            "name": "verse \u2013 M4",  # an en dash
+            "start_ms": 1000,
+            "end_ms": 3000,
+            "start_marker_id": marked["bars"][1].id,
+            "end_marker_id": marked["bars"][3].id,
+        }
+    ]
+    assert state["drills"] == [
+        {"id": drill.id, "name": "verse", "source": "", "note": "M2 is now called verse"}
+    ]
+    assert state["end_ms"] == 4000
+
+
+def test_studio_state_of_no_set_is_404(client):
+    assert client.get("/studio/999/state").status_code == 404
