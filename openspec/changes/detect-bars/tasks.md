@@ -16,16 +16,17 @@
 
 ## 3. Laying detected markers (`track-markers`)
 
-- [ ] 3.1 Test first: a pure function in `marker_grid.py` that turns beats and downbeats into laid points: bars, beats and off beats when asked, phrases every N from the first bar. Covers Bars laid and Beats and phrases asked for
-- [ ] 3.2 Test first: `markers.detect()` clears the untouched laid markers and lays by the moment rule, in one `undo.step`, inside `noting`. It drops bars within 150 ms of a hand-placed bar, phrase or section. Covers Hand bar nearby, Hand beat on a downbeat and Nothing found. Verify `test_undo.py` passes
-- [ ] 3.3 Test the modified Laying again scenarios: Detection after a grid, and Corrected detection stays. Check that the existing grid scenarios still pass
+- [ ] 3.1 Remove the grid: `marker_grid.lay()`, `markers.lay_grid()`, the grid route and their tests and `@openspec` references. Verify `make test` and `make scenarios` pass without them
+- [ ] 3.2 Test first: a pure function in `marker_grid.py` that turns beats and downbeats into laid points: bars, beats and off beats when asked, phrases every N from the first bar. Covers Bars laid and Beats and phrases asked for
+- [ ] 3.3 Test first: `markers.detect()` clears the untouched laid markers and lays by the moment rule, in one `undo.step`, inside `noting`. It drops bars within 150 ms of a hand-placed bar, phrase or section. Covers Hand bar nearby, Hand beat on a downbeat and Nothing found. Verify `test_undo.py` passes
+- [ ] 3.4 Test first: the Detecting again scenarios (Laid again, Corrected detection stays, Laid markers cleared, Old grid replaced) and Retyped grid marker, with `markers.clear_laid()` in place of `clear_grid()`
 
 ## 4. The studio (`studio`)
 
-- [ ] 4.1 Test first: `POST /studio/{group}/markers/detect` answers with the markers list, refuses with 400 or 503 and a problem message, and writes nothing on refusal. Covers Detected from the list and Refused
-- [ ] 4.2 Add detect bars to `_markers_toolbar.html`: greyed out with a title naming `make beat-this` when the detector is missing, and clear grid renamed clear laid. Add tests for No detector, and update the Grid form and Grid laid scenarios' tests
-- [ ] 4.3 In `markers.js`, send the toolbar's beats, off beats and phrase boxes with detect, show it busy, take no second press, and swap in the answer. Check it by hand in Chromium with the fake detector
-- [ ] 4.4 Describe detect bars and clear laid in `docs/user-guide.md`, and add `domain/beat_detection.py` to AGENTS.md's architecture
+- [ ] 4.1 Test first: `POST /studio/{group}/markers/detect` answers with the markers list, refuses with 400 or 503 and a problem message, and writes nothing on refusal. `POST .../markers/laid/clear` replaces the grid's clear. Covers Detected from the list, Refused and Cleared from the list
+- [ ] 4.2 Replace the grid form in `_markers_toolbar.html` with detect bars and its beats, off beats and phrase boxes: greyed out, with a title naming `make beat-this`, when the detector is missing. Add clear laid. Covers Detect form and No detector
+- [ ] 4.3 In `markers.js`, replace the grid's code: send the boxes with detect, show it busy, take no second press, swap in the answer. Check it by hand in Chromium with the fake detector
+- [ ] 4.4 In `docs/user-guide.md`, replace the grid with detect bars and clear laid. In AGENTS.md's architecture, add `domain/beat_detection.py` and describe `marker_grid.py` again
 
 ## 5. Integration
 

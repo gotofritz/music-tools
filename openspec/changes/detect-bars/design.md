@@ -9,8 +9,9 @@ tunes (results are in the
 after the markers. Listening to both, the player judged beat-this right and the markers off.
 The mix did as well as the drums stem or better in every set.
 
-The grid already lays markers with `laid = 1`, and that flag is how laying again and clearing
-know what the app placed. The app already shells out to ffmpeg, and the render cache keys
+The grid lays markers with `laid = 1`, and that flag is how laying again and clearing know
+what the app placed. The grid was never useful on real tunes, so this change removes it and
+keeps the flag for detection. The app already shells out to ffmpeg, and the render cache keys
 files by content.
 
 ## Goals / Non-Goals
@@ -63,13 +64,15 @@ nothing. The cache stays disposable: the database never refers to it.
 
 ### Detected markers are laid markers
 
-There's no new column and no migration. Detected markers are created with `laid = 1`, the
-same as the grid's. `markers.detect()` sits beside `lay_grid()` and shares its step: clear
-the untouched laid markers, then place each point by the moment rule, all inside
+There's no new column and no migration. Detected markers are created with `laid = 1`, as the
+grid's were, so markers an old grid left are cleared and replaced the same way.
+`markers.detect()` replaces `lay_grid()` and keeps its step: clear the untouched laid
+markers, then place each point by the moment rule, all inside
 `undo.step("detect N bars")` and `noting(...)`. A marker the player edits turns `laid` off,
 as every edit already does, so a corrected bar survives the next detection.
 
-Which points to lay is a pure function (in `domain/marker_grid.py`, beside `lay()`): the
+Which points to lay is a pure function, in `domain/marker_grid.py` in place of the grid's
+`lay()`: the
 downbeats as bars; if asked, the other beats as beats and off beats halfway between them; and
 a phrase every N bars from the first. It also drops a bar within 150 ms of a hand-placed bar,
 phrase or section. The 150 ms covers most of beat-this's misses against the markers
@@ -109,8 +112,10 @@ existing sine-tone fixtures and ffmpeg, as renders already are.
 
 ## Migration Plan
 
-None. No schema change. Without `make beat-this` nothing changes, except that clear grid now
-reads clear laid.
+No schema change. Markers an earlier grid laid stay in the database. Clear laid or the
+next detection removes the untouched ones, and edited ones are hand-placed markers already.
+Without `make beat-this`, the toolbar has only clear laid and a greyed-out detect bars. The
+grid goes either way.
 
 ## Open Questions
 
