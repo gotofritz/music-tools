@@ -294,6 +294,31 @@ def test_the_running_entry_counts_up_to_now(client, conn, sample_block):
     assert "00:20" in page  # 22:27 to the pinned 22:47
 
 
+def readout(page: str) -> dict[str, str]:
+    """The running card's readout, by what each figure is."""
+    block = re.search(r'<div class="readout".*?</div>', page, flags=re.S)
+    assert block is not None
+    return dict(re.findall(r'data-readout="(\w+)"[^>]*>([^<]*)<', block.group(0)))
+
+
+# scenario (tag as @openspec on archive): today-page#readout
+def test_the_running_card_reads_out_elapsed_speed_and_bpm(app, client, le_freak):
+    start(client, le_freak.id)
+    app.dependency_overrides[get_now] = lambda: NOW + timedelta(minutes=12)
+
+    page = client.get("/").text
+
+    assert readout(page) == {"elapsed": "12:00", "speed": "66%", "bpm": "87.8"}
+    assert f'data-started="{NOW.isoformat()}"' in page
+
+
+def test_the_readout_counts_hours_past_the_hour(app, client, le_freak):
+    start(client, le_freak.id)
+    app.dependency_overrides[get_now] = lambda: NOW + timedelta(hours=1, minutes=2, seconds=5)
+
+    assert readout(client.get("/").text)["elapsed"] == "1:02:05"
+
+
 # --- Step 3: a module view --------------------------------------------------
 
 

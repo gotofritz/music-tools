@@ -1613,3 +1613,33 @@ legend {
     width: 100%;
   }
 }
+
+/* The running card's readout: big figures in signal yellow, small labels over them. */
+.readout {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--bm-space-5);
+  margin-bottom: var(--bm-space-2);
+}
+
+.readout-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.readout-label {
+  font-family: var(--bm-font-label);
+  font-size: var(--bm-size-xs);
+  letter-spacing: var(--bm-tracking-label);
+  text-transform: uppercase;
+  color: var(--bm-text-label);
+}
+
+.readout-value {
+  font-size: var(--bm-size-display);
+  font-weight: 500;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--bm-text-signal);
+}

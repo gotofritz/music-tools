@@ -7,6 +7,19 @@
 <div id="now-playing" class="now-playing">
   {% include "_finder.html" %}
   {% if running %}
+  {#- Drawn by the server; app.js counts the time on from data-started. #}
+  <div class="readout" data-started="{{ running.started_at.isoformat() }}">
+    <span class="readout-cell"><span class="readout-label">elapsed</span>
+      <span class="readout-value" data-readout="elapsed">{{ elapsed_text(running, live or now) }}</span></span>
+    {%- if running.speed %}
+    <span class="readout-cell"><span class="readout-label">speed</span>
+      <span class="readout-value" data-readout="speed">{{ running.speed }}</span></span>
+    {%- endif %}
+    {%- if running.bpm %}
+    <span class="readout-cell"><span class="readout-label">bpm</span>
+      <span class="readout-value" data-readout="bpm">{{ "%.1f"|format(running.bpm) }}</span></span>
+    {%- endif %}
+  </div>
   <h3>{{ running.description or "something" }}
     <span class="muted">since {{ running.started_at.strftime("%H:%M") }}
       ({{ duration_text(running, live or now) }})</span></h3>

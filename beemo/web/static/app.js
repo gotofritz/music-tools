@@ -295,3 +295,28 @@ document.addEventListener("keydown", (event) => {
   document.addEventListener("htmx:afterSwap", keepScrolls);
   window.keepScrolls = keepScrolls;
 })();
+
+// The running card's clock: the server draws the time, this counts it on from
+// the moment it was drawn, so the page needs no clock of its own to agree with.
+(function () {
+  const seconds = (text) => text.split(":").reduce((total, n) => total * 60 + Number(n), 0);
+  const two = (n) => String(n).padStart(2, "0");
+  const format = (s) => {
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), rest = s % 60;
+    return h ? `${h}:${two(m)}:${two(rest)}` : `${two(m)}:${two(rest)}`;
+  };
+  const tick = () => {
+    document.querySelectorAll('[data-readout="elapsed"]').forEach((el) => {
+      if (!el.dataset.base) {
+        el.dataset.base = String(seconds(el.textContent.trim()));
+        el.dataset.at = String(Date.now());
+      }
+      const now = Number(el.dataset.base) + Math.floor((Date.now() - Number(el.dataset.at)) / 1000);
+      const text = format(now);
+      if (el.textContent !== text) el.textContent = text;
+    });
+  };
+  tick();
+  document.addEventListener("htmx:afterSettle", tick);
+  setInterval(tick, 1000);
+})();

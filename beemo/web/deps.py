@@ -80,6 +80,13 @@ def duration_text(entry: PracticeEntry, now: datetime | None) -> str:
     return format_duration(entry_duration(entry, now=now))
 
 
+def elapsed_text(entry: PracticeEntry, now: datetime | None) -> str:
+    """The running card's clock: 12:00, or 1:02:05 past the hour."""
+    hours, rest = divmod(entry_duration(entry, now=now), 3600)
+    minutes, seconds = divmod(rest, 60)
+    return f"{hours}:{minutes:02}:{seconds:02}" if hours else f"{minutes:02}:{seconds:02}"
+
+
 def file_name(path: str | None) -> str:
     """What to call a track when nobody labelled it: the file's own name."""
     return Path(path).name if path else ""
@@ -146,6 +153,7 @@ def _environment() -> Environment:
         "tempo_text": tempo_text,
         "exercise_ratio": exercise_ratio,
         "duration_text": duration_text,
+        "elapsed_text": elapsed_text,
         "file_name": file_name,
         "download_name": download_name,
         "group_cells": group_cells,
