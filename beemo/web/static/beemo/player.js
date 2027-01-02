@@ -53,6 +53,9 @@ function readInk(element) {
     Object.entries(INK_TOKENS).map(([name, token]) => [name, style.getPropertyValue(token).trim()]),
   );
 }
+const SEMITONES = Array.from({ length: 25 }, (_, i) => i - 12);
+const BAR_KINDS = new Set(["section", "phrase", "bar"]);
+const READOUT_WIDTH = 480; // px
 const CODE = { section: "S", phrase: "P", bar: "M", beat: "B", offbeat: "O", cue: "C" };
 
 function clock(seconds) {
@@ -72,6 +75,8 @@ class BeemoPlayer extends LitElement {
     looping: { state: true },
     status: { state: true },
     names: { state: true },
+    speed: { state: true },
+    hasSpan: { state: true },
   };
 
   static styles = css`
@@ -90,7 +95,13 @@ class BeemoPlayer extends LitElement {
     button:disabled { opacity: 0.4; cursor: default; }
     button.play { background: var(--bm-fill-primary); color: var(--bm-on-fill); border-color: var(--bm-fill-primary); min-width: 76px; }
     button[aria-pressed="true"] { border-color: var(--bm-signal-loop); color: var(--bm-text-loop); }
-    .clock { display: block; width: 120px; height: 28px; margin-left: 12px; }
+    .readout { display: block; width: ${READOUT_WIDTH}px; height: 28px; margin-left: 12px; }
+    .group { display: flex; align-items: center; gap: var(--bm-space-2); padding: 4px 10px; border: 1px solid var(--bm-line-faint); }
+    .group .legend { font: 600 var(--bm-size-xs) var(--bm-font-label); letter-spacing: var(--bm-tracking-label); text-transform: uppercase; color: var(--bm-text-label); margin-right: var(--bm-space-1); }
+    .group label { display: flex; align-items: center; gap: var(--bm-space-1); color: var(--bm-text-label); font-size: var(--bm-size-s); }
+    input[type="range"] { width: 90px; accent-color: var(--bm-signal-select); }
+    select { font: inherit; color: var(--bm-text); background: var(--bm-ground-sunken); border: 1px solid var(--bm-line); height: 28px; }
+    output { min-width: 3.5em; color: var(--bm-text); }
     .grow { flex: 1; }
     .status { color: var(--bm-text-label); font-size: var(--bm-size-s); }
     .perf { color: var(--bm-text-label); font-size: var(--bm-size-xs); }
@@ -130,16 +141,27 @@ class BeemoPlayer extends LitElement {
     this.transport = null;
     this.dirty = { waves: true, marks: true, overview: true };
     this.frame = 0;
-    this.shown = "";
     this.perf = new URLSearchParams(location.search).has("perf");
     this.cost = { frames: 0, worst: 0, total: 0 };
     this.detailAsk = 0;
     this.detailTimer = 0;
+    this.speed = 1;
+    this.semitones = 0;
+    this.volume = 1;
+    this.wanted = 0;
+    this.hasSpan = false;
+    this.beatAt = null; // the marker index the bar and beat were worked out at
+    this.barBeat = "";
+    this.els = null; // the elements drawn on every frame, kept from the first render
+    this.drawn = { centis: null, length: null, where: null, tempo: null, label: null };
   }
 
   connectedCallback() {
     super.connectedCallback();
     this.isSet = this.dataset.set === "1";
+    this.speedUrl = this.getAttribute("speed-url");
+    this.targetBpm = parseFloat(this.getAttribute("target-bpm")) || null;
+    this.speed = Math.max(0.5, Math.min(1, parseFloat(this.getAttribute("ratio")) || 1));
     this.lanes = Array.from(this.querySelectorAll("beemo-track"), (el) => ({
       name: el.getAttribute("name"),
       audio: el.getAttribute("audio"),
@@ -213,22 +235,69 @@ class BeemoPlayer extends LitElement {
     }
   }
 
+  urlFor(lane) {
+    const query = [];
+    if (this.speed !== 1) query.push("speed=" + this.speed);
+    if (this.semitones) query.push("semitones=" + this.semitones);
+    if (this.isSet) query.push("mono=1");
+    return lane.audio + (query.length ? "?" + query.join("&") : "");
+  }
+
+  // Every track at the current speed and pitch, rendered by the server: the
+  // first time a load, after that a swap at the same place in the tune. An
+  // answer for a speed since left is dropped.
   loadAudio() {
-    const urls = this.lanes.map((lane) => lane.audio + (this.isSet ? "?mono=1" : ""));
-    Transport.decode(urls, {
+    const ask = ++this.wanted;
+    const at = this.speed;
+    this.status = this.transport ? `Rendering ${Math.round(at * 100)}%…` : "Loading…";
+    Transport.decode(this.lanes.map((lane) => this.urlFor(lane)), {
       channels: this.isSet ? 1 : 2,
       rate: this.isSet ? SET_RATE : LONE_RATE,
-      onprogress: (done, total) => { this.status = "Loading " + done + " of " + total + "…"; },
+      onprogress: (done, total) => {
+        if (ask === this.wanted && !this.transport) this.status = `Loading ${done} of ${total}…`;
+      },
     }).then((buffers) => {
-      const Context = window.AudioContext || window.webkitAudioContext;
-      this.transport = new Transport(new Context());
-      this.transport.onended = () => { this.playing = false; this.paintHead(); };
-      this.transport.load(buffers, 1, this.lanes.map((lane) => ({ gain: lane.gain, muted: lane.muted, shift: lane.shift })));
-      this.duration = Math.max(this.duration, this.transport.duration());
-      this.loaded = true;
+      if (ask !== this.wanted) return;
+      if (this.transport) {
+        this.transport.swap(buffers, at);
+      } else {
+        const Context = window.AudioContext || window.webkitAudioContext;
+        this.transport = new Transport(new Context());
+        this.transport.onended = () => { this.playing = false; this.paintHead(); };
+        this.transport.load(buffers, at, this.lanes.map((lane) => ({ gain: lane.gain, muted: lane.muted, shift: lane.shift })));
+        this.transport.setVolume(this.volume);
+        this.duration = Math.max(this.duration, this.transport.duration());
+        this.loaded = true;
+        this.dispatchEvent(new Event("playable"));
+      }
       this.status = "";
-      this.dispatchEvent(new Event("playable"));
-    }).catch((failed) => { this.status = failed.message; });
+      this.paintHead();
+    }).catch((failed) => { if (ask === this.wanted) this.status = failed.message; });
+  }
+
+  // The slider is the exercise's speed: saved on it, then heard at once.
+  setSpeed(value) {
+    this.speed = Math.round(parseFloat(value) * 100) / 100;
+    this.loadAudio();
+    fetch(this.speedUrl, { method: "POST", body: new URLSearchParams({ ratio: String(this.speed) }) })
+      .then((answer) => { if (!answer.ok) throw new Error(answer.status); })
+      .catch(() => { this.status = "The speed could not be saved."; });
+  }
+
+  setPitch(value) {
+    this.semitones = parseInt(value, 10) || 0;
+    this.loadAudio();
+  }
+
+  setVolume(value) {
+    this.volume = parseFloat(value);
+    if (this.transport) this.transport.setVolume(this.volume);
+  }
+
+  saveLoop() {
+    if (this.span && this._state) {
+      this._state.loopFromSpan(Math.round(this.span.start * 1000), Math.round(this.span.end * 1000));
+    }
   }
 
   // Peaks of just the part in view, when zoomed in, a moment after the view
@@ -315,7 +384,7 @@ class BeemoPlayer extends LitElement {
     if (transport.playing) {
       transport.pause();
       this.playing = false;
-      this.renderRoot.querySelector("canvas.clock").setAttribute("aria-label", "position " + clock(this.position()));
+      this.paintHead();
     } else {
       transport.play();
       this.playing = true;
@@ -332,6 +401,7 @@ class BeemoPlayer extends LitElement {
 
   setSpan(span) {
     this.span = span;
+    this.hasSpan = !!span;
     if (this.transport) {
       this.transport.setLoop(span || (this.looping ? { start: 0, end: this.length() } : null));
     }
@@ -388,34 +458,85 @@ class BeemoPlayer extends LitElement {
 
   paintHead() {
     const at = this.position();
-    const head = this.renderRoot.querySelector(".main .head");
-    if (head && this.length()) {
+    const els = this.els;
+    if (!els) return;
+    if (this.length()) {
       const x = this.xOf(at);
-      head.style.transform = `translateX(${x < 0 || x > this.width ? -99 : x}px)`;
-    }
-    const small = this.renderRoot.querySelector(".overview .head");
-    const box = this.renderRoot.querySelector(".overview .window");
-    if (small && this.length()) {
-      small.style.transform = `translateX(${(at / this.length()) * this.width}px)`;
+      els.head.style.transform = `translateX(${x < 0 || x > this.width ? -99 : x}px)`;
+      els.small.style.transform = `translateX(${(at / this.length()) * this.width}px)`;
       // Moved and scaled, not resized: a width would be a layout every frame.
       const share = this.viewSpan() / this.length();
-      box.style.transform = `translateX(${(this.viewStart() / this.length()) * this.width}px) scaleX(${share})`;
+      els.box.style.transform = `translateX(${(this.viewStart() / this.length()) * this.width}px) scaleX(${share})`;
     }
-    // The clock is drawn, not typed: new text in the page is a layout, and a
-    // layout of the whole page, lists and all, 60 times a second.
-    const text = clock(at);
-    if (text !== this.shown) {
-      this.shown = text;
-      const canvas = this.renderRoot.querySelector("canvas.clock");
-      if (canvas) {
-        const ctx = canvas.getContext("2d");
-        ctx.clearRect(0, 0, 120, 28);
-        ctx.font = "22px 'JetBrains Mono', ui-monospace, monospace";
-        ctx.fillStyle = this.ink.clock;
-        ctx.textBaseline = "middle";
-        ctx.fillText(text, 0, 15);
+    this.paintReadout(at);
+  }
+
+  // The bar and the beat at the playhead, worked out again only when it has
+  // passed a marker: M21.B3 is the third beat of bar 21.
+  barBeatAt(at) {
+    const marks = this._state ? this._state.markers : [];
+    const index = lastAtOrBefore(marks, at * 1000);
+    if (index === this.beatAt) return this.barBeat;
+    this.beatAt = index;
+    let beat = 1;
+    let bar = null;
+    for (let i = index; i >= 0; i--) {
+      const mark = marks[i];
+      if (BAR_KINDS.has(mark.kind)) { bar = mark; break; }
+      if (mark.kind === "beat") beat++;
+    }
+    const counted = bar && bar.aliases.find((alias) => /^M\d+$/.test(alias));
+    this.barBeat = counted ? `${counted}.B${beat}` : "";
+    return this.barBeat;
+  }
+
+  tempo() {
+    return this.targetBpm ? `${(this.targetBpm * this.speed).toFixed(1)} BPM` : `${Math.round(this.speed * 100)}%`;
+  }
+
+  // Drawn, not typed: new text in the page is a layout of the whole page, lists
+  // and all, 60 times a second. Each figure is drawn again only when it
+  // changes, and the label is set only when the player is still or has passed
+  // a beat, for the same reason.
+  paintReadout(at) {
+    const canvas = this.els && this.els.readout;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const centis = Math.floor(at * 100);
+    const where = this.barBeatAt(at);
+    const tempo = this.tempo();
+    if (centis !== this.drawn.centis || this.drawn.length !== this.length()) {
+      this.drawn.centis = centis;
+      this.drawn.length = this.length();
+      ctx.clearRect(0, 0, 240, 28);
+      ctx.font = "20px 'JetBrains Mono', ui-monospace, monospace";
+      ctx.fillStyle = this.ink.clock;
+      ctx.fillText(`${clock(at)} / ${clock(this.length())}`, 0, 15);
+    }
+    const moved = where !== this.drawn.where || tempo !== this.drawn.tempo;
+    if (moved) {
+      this.drawn.where = where;
+      this.drawn.tempo = tempo;
+      ctx.clearRect(240, 0, READOUT_WIDTH - 240, 28);
+      ctx.font = "16px 'JetBrains Mono', ui-monospace, monospace";
+      ctx.fillStyle = this.ink.label;
+      ctx.fillText(where, 250, 15);
+      ctx.fillText(tempo, 350, 15);
+    }
+    if (moved || !this.playing) {
+      const label = [`position ${clock(at)} of ${clock(this.length())}`, where, tempo].filter(Boolean).join(", ");
+      if (label !== this.drawn.label) {
+        this.drawn.label = label;
+        canvas.setAttribute("aria-label", label);
       }
     }
+  }
+
+  /** Draw every figure of the readout again, as after a resize. */
+  redrawReadout() {
+    this.drawn = { centis: null, length: null, where: null, tempo: null, label: this.drawn ? this.drawn.label : null };
+    const canvas = this.els && this.els.readout;
+    if (canvas) canvas.getContext("2d").textBaseline = "middle";
   }
 
   measureCost(ms) {
@@ -440,6 +561,7 @@ class BeemoPlayer extends LitElement {
       const ctx = canvas.getContext("2d");
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     }
+    this.redrawReadout();
   }
 
   paintWaves() {
@@ -693,6 +815,13 @@ class BeemoPlayer extends LitElement {
   // --- Lit
 
   firstUpdated() {
+    const root = this.renderRoot;
+    this.els = {
+      head: root.querySelector(".main .head"),
+      small: root.querySelector(".overview .head"),
+      box: root.querySelector(".overview .window"),
+      readout: root.querySelector("canvas.readout"),
+    };
     this.resizer = new ResizeObserver(() => {
       this.measure();
       this.invalidate("waves", "marks", "overview");
@@ -711,15 +840,44 @@ class BeemoPlayer extends LitElement {
     const height = AXIS + LANE * this.names.length;
     return html`
       <div class="bar">
-        <button class="play" ?disabled=${!this.loaded} @click=${() => this.toggle()}>${this.playing ? "pause" : "play"}</button>
-        <button aria-pressed=${String(this.looping)} @click=${() => this.toggleLoop()}>loop</button>
-        <canvas class="clock" role="timer" aria-label="position"></canvas>
+        <canvas class="readout" role="timer" aria-label="position"></canvas>
         <span class="grow"></span>
         <span class="status" role="status">${this.status}</span>
         ${this.perf ? html`<span class="perf"></span>` : ""}
-        <button aria-label="zoom out" @click=${() => this.zoomBy(STEP)}>−</button>
-        <button aria-label="zoom in" @click=${() => this.zoomBy(1 / STEP)}>+</button>
-        <button @click=${() => this.fit()}>fit</button>
+      </div>
+      <div class="bar">
+        <div class="group" role="group" aria-label="transport">
+          <span class="legend">transport</span>
+          <button class="play" ?disabled=${!this.loaded} @click=${() => this.toggle()}>${this.playing ? "pause" : "play"}</button>
+          <button aria-pressed=${String(this.looping)} @click=${() => this.toggleLoop()}>loop</button>
+          <button ?disabled=${!this.hasSpan} title="keep the span looping now as a loop" @click=${() => this.saveLoop()}>save as loop</button>
+        </div>
+        <div class="group" role="group" aria-label="adjust">
+          <span class="legend">adjust</span>
+          <label>speed
+            <input class="speed" type="range" min="0.5" max="1" step="0.01" .value=${String(this.speed)}
+                   ?disabled=${!this.speedUrl || !this.targetBpm}
+                   @input=${(e) => { this.speed = parseFloat(e.target.value); }}
+                   @change=${(e) => this.setSpeed(e.target.value)}>
+            <output>${Math.round(this.speed * 100)}%</output>
+          </label>
+          <label>vol
+            <input class="volume" type="range" min="0" max="1" step="0.01" value="1" aria-label="volume"
+                   @input=${(e) => this.setVolume(e.target.value)}>
+          </label>
+          <label title="pitch, in semitones">pitch
+            <select class="pitch" @change=${(e) => this.setPitch(e.target.value)}>
+              ${SEMITONES.map((st) => html`<option value=${st} ?selected=${st === 0}>${st > 0 ? "+" + st : st}</option>`)}
+            </select>
+          </label>
+        </div>
+        <span class="grow"></span>
+        <div class="group" role="group" aria-label="zoom">
+          <span class="legend">zoom</span>
+          <button aria-label="zoom out" @click=${() => this.zoomBy(STEP)}>−</button>
+          <button aria-label="zoom in" @click=${() => this.zoomBy(1 / STEP)}>+</button>
+          <button @click=${() => this.fit()}>fit</button>
+        </div>
       </div>
       <div class="overview" @mousedown=${(e) => this.overviewDown(e)}>
         <canvas aria-label="the whole tune: click or drag to move the view"></canvas>
@@ -741,6 +899,18 @@ class BeemoPlayer extends LitElement {
       </div>
     `;
   }
+}
+
+/** The index of the last marker at or before `atMs`; -1 before the first. */
+function lastAtOrBefore(marks, atMs) {
+  let low = 0;
+  let high = marks.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (marks[middle].at_ms <= atMs) low = middle + 1;
+    else high = middle;
+  }
+  return low - 1;
 }
 
 // [[min, max], ...] as one flat Float32Array: min, max, min, max...

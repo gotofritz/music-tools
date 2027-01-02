@@ -24,7 +24,7 @@
 ## 4. The studio's player
 
 - [x] 4.1 `<beemo-player>` from the spike: waves, axis, markers, selection, playhead, overview, seek, drag to loop, marker drag, zoom and pan, behind `?ui=lit`; verify the *Smooth playback* tests pass and the existing studio tests still pass with and without `?ui=lit`
-- [ ] 4.2 Transport, adjust (speed slider bound to the exercise, pitch, volume), zoom and the readout (tests first for the studio's *Readout* scenario); verify speed and pitch re-render and swap at the same place by hand, and the budget tests still pass
+- [x] 4.2 Transport, adjust (speed slider bound to the exercise, pitch, volume), zoom and the readout (tests first for the studio's *Readout* scenario); verify speed and pitch re-render and swap at the same place by hand, and the budget tests still pass
 - [ ] 4.3 The studio's keymap (design.md decision 3a), then marker tools, keys and taps with the tapping delay, and Esc; verify the *Studio keys* scenarios (including *Space after a click on a toggle* and *Space in a text box*), *Markers tools*, *Taps* and *Shown at once* with browser tests
 - [ ] 4.4 The mixer strip (mute, solo, gain, shift, saved on the track); verify the *Mixer strip* scenarios with browser tests and the budget tests
 

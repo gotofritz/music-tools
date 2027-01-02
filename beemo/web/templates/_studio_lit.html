@@ -3,7 +3,11 @@
    Each <beemo-track> is a lane: with the JavaScript off, its <audio controls>
    is what shows. #}
 <beemo-studio group="{{ card.group.id }}" data-set="{{ 1 if card.is_set else 0 }}">
-  <beemo-player aria-keyshortcuts="Space Enter S P M B O C">
+  {% set ratio = exercise_ratio(exercise) %}
+  <beemo-player aria-keyshortcuts="Space Enter S P M B O C"
+                speed-url="/exercises/{{ exercise.id }}/speed"
+                ratio="{{ "%g" | format(ratio if ratio is not none else 1) }}"
+                {%- if exercise.target_bpm %} target-bpm="{{ "%g" | format(exercise.target_bpm) }}"{% endif %}>
     {% for track in card.sources %}
     {% set name = track.label or file_name(track.path) %}
     <beemo-track name="{{ name }}" audio="/media/{{ track.id }}/audio" peaks="/media/{{ track.id }}/peaks"

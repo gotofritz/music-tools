@@ -52,12 +52,12 @@ def browser_context_args(browser_context_args):
     return {**browser_context_args, "viewport": {"width": 1600, "height": 1000}}
 
 
-def tone(path: Path, *, freq: int, pulse: float) -> None:
-    """LENGTH seconds of a sine pulsing `pulse` times a second: a wave with a shape."""
+def tone(path: Path, *, freq: int, pulse: float, length: int = LENGTH) -> None:
+    """`length` seconds of a sine pulsing `pulse` times a second: a wave with a shape."""
     subprocess.run(
         [
             "ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi",
-            "-i", f"sine=f={freq}:d={LENGTH}:r=22050",
+            "-i", f"sine=f={freq}:d={length}:r=22050",
             "-af", f"tremolo=f={pulse}:d=0.95", "-ac", "1", str(path),
         ],
         check=True,
@@ -119,7 +119,37 @@ def studio_set(home) -> int:
 
 
 @pytest.fixture(scope="session")
-def base_url(home, studio_set) -> Iterator[str]:
+def slow_set(home) -> int:
+    """Two 50-second tracks of a tune practised at 66% of 133 BPM: 24 bars of four beats."""
+    tunes = home / "TUNES"
+    conn = open_db(home / "practice.db")
+    migrate(conn)
+    songs = repo.create_module(conn, name="SLOW", log_group="REPERTOIRE")
+    tune = repo.create_exercise(
+        conn, module_id=songs.id, name="good times", speed="66%", target_bpm=133.0
+    )
+    group = None
+    for name, (freq, pulse) in list(TRACKS.items())[:2]:
+        path = tunes / f"slow-{name}.wav"
+        tone(path, freq=freq, pulse=pulse, length=50)
+        source = media.attach(
+            conn, exercise_id=tune.id, kind="file", path=str(path), label=name,
+            group_id=group, now=NOW,
+        )  # fmt: skip
+        group = source.group_id
+    assert group is not None
+    taps: list[tuple[str, int]] = []
+    for n in range(24):
+        at = n * 2.0
+        taps.append(("bar", round(at * 1000)))
+        taps.extend(("beat", round((at + k * 0.5) * 1000)) for k in (1, 2, 3))
+    markers.add_many(conn, group_id=group, taps=taps, now=NOW)
+    conn.close()
+    return group
+
+
+@pytest.fixture(scope="session")
+def base_url(home, studio_set, slow_set) -> Iterator[str]:
     """The app, served on a free port of 127.0.0.1 for the whole run."""
     import uvicorn
 

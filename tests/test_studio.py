@@ -722,6 +722,8 @@ def test_studio_ui_lit_mounts_the_lit_studio_around_the_player(client, stems):
     assert player.count("<beemo-track ") == 2
     assert 'name="bass"' in player
     assert player.count("<audio controls") == 2  # what shows with the JavaScript off
+    assert 'ratio="0.66"' in player and 'target-bpm="133"' in player
+    assert 'speed-url="/exercises/' in player
     assert 'id="markers-list"' in page and 'id="loops-list"' in page
 
 
