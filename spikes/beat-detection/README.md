@@ -18,8 +18,8 @@ cargo build --release              # needs Rust: https://rustup.rs
 Without `download-models.sh`, add `--small` below to use the bundled small model.
 
 ```bash
-# 2. a copy of the database, with the server stopped
-cp ~/path/to/practice.db /tmp/practice-copy.db
+# 2. a copy of the database, whole, even with the server running
+sqlite3 ~/.local/share/music-tools/practice.db ".backup /tmp/practice-copy.db"
 ```
 
 librosa comes with the script: `uv run` installs it in its own environment, and
@@ -52,11 +52,13 @@ uv run spikes/beat-detection/compare.py --db /tmp/practice-copy.db \
     --group 3 --group 7 --track mix --track drums
 ```
 
+Labels ignore case. `mix` is the track labelled mix when the set has one (the
+recording beside its stems), and otherwise every track as the player mixes them.
 `--list` shows each set's track labels. A set with no track of that name is skipped
 and says so.
 
 Options:
-- `--track mix|LABEL|tN`: what to analyse, repeatable; the mix by default.
+- `--track mix|LABEL|tN`: what to analyse, repeatable; mix by default.
 - `--beat-this DIR`: where beat-this-rs is, if not `~/beat-this-rs`.
 - `--small`: use the bundled small model.
 - `--beats-per-bar N`: the meter, 4 by default.

@@ -39,10 +39,29 @@ SNAP = 0.080  # s: how far a grid bar may be pulled to a detection
 MATCH = 0.200  # s: further than this, a bar has no detection at all
 
 
+def open_copy(path: str) -> sqlite3.Connection:
+    """The copy, read only. A copy made with `cp` can still be in WAL mode
+    without its -wal and -shm files, which read-only SQLite may refuse to open:
+    `immutable` reads the file as it is, and the copy never changes."""
+    db = Path(path).expanduser().resolve()
+    if not db.is_file():
+        sys.exit(f"no database at {db}")
+    for mode in ("mode=ro", "immutable=1"):
+        conn = sqlite3.connect(f"{db.as_uri()}?{mode}", uri=True)
+        try:
+            conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
+        except sqlite3.OperationalError as refused:
+            conn.close()
+            error = refused
+            continue
+        conn.row_factory = sqlite3.Row
+        return conn
+    sys.exit(f"cannot open {db}: {error}")
+
+
 def main() -> None:
     args = parse()
-    conn = sqlite3.connect(f"file:{args.db}?mode=ro", uri=True)
-    conn.row_factory = sqlite3.Row
+    conn = open_copy(args.db)
     if args.list:
         list_sets(conn)
         return
@@ -72,8 +91,9 @@ def parse() -> argparse.Namespace:
     parser.add_argument(
         "--track",
         action="append",
-        help="what to analyse: mix (the default), or one track by its label"
-        " (drums) or place (t2); repeat to compare, as --track mix --track drums",
+        help="what to analyse: one track by its label (drums, any case) or place"
+        " (t2), or mix (the default): the track labelled mix, else all tracks"
+        " as the player mixes them; repeat to compare, as --track mix --track drums",
     )
     return parser.parse_args()
 
@@ -106,9 +126,7 @@ def list_sets(conn: sqlite3.Connection) -> None:
 # One set
 
 
-def analyse(
-    conn: sqlite3.Connection, group: int, args: argparse.Namespace, track: str
-) -> dict:
+def analyse(conn: sqlite3.Connection, group: int, args: argparse.Namespace, track: str) -> dict:
     markers = conn.execute(
         "SELECT kind, at_ms, laid FROM marker WHERE group_id = ? ORDER BY at_ms",
         (group,),
@@ -117,8 +135,7 @@ def analyse(
     beats = np.array([m["at_ms"] / 1000 for m in markers if m["kind"] in BEATS])
     laid = sum(1 for m in markers if m["kind"] in BARS and m["laid"])
     name = conn.execute(
-        "SELECT e.name FROM media_group g JOIN exercise e ON e.id = g.exercise_id"
-        " WHERE g.id = ?",
+        "SELECT e.name FROM media_group g JOIN exercise e ON e.id = g.exercise_id WHERE g.id = ?",
         (group,),
     ).fetchone()
     title = f"set {group}" + (f", {name[0]}" if name else "") + f", {track}"
@@ -143,9 +160,7 @@ def analyse(
         audio, rate = librosa.load(mix, sr=22050, mono=True)
         _, frames = librosa.beat.beat_track(y=audio, sr=rate, units="frames")
         lr_beats = librosa.frames_to_time(frames, sr=rate)
-        onsets = librosa.onset.onset_detect(
-            y=audio, sr=rate, units="time", backtrack=False
-        )
+        onsets = librosa.onset.onset_detect(y=audio, sr=rate, units="time", backtrack=False)
         lr_seconds = time.perf_counter() - started
 
     lr_bars = best_phase(lr_beats, bars, args.beats_per_bar)
@@ -168,33 +183,33 @@ def analyse(
 
 
 def mixdown(conn: sqlite3.Connection, group: int, out: Path, track: str) -> float:
-    """The set's tracks as the player mixes them, or one of them alone at its
-    offset, to one wav; its length in s."""
+    """One track alone at its offset, or the set's tracks as the player mixes
+    them, to one wav; its length in s."""
     tracks = conn.execute(
         "SELECT path, label, gain, muted, offset_ms FROM media_source"
         " WHERE group_id = ? AND kind = 'file' ORDER BY position, id",
         (group,),
     ).fetchall()
-    if track == "mix":
+    # A track named like the ask wins, so a recording labelled "mix" beside its
+    # stems is that recording alone; with no track called "mix", "mix" is
+    # what the player plays: every track that is not muted, together.
+    heard = [
+        t
+        for place, t in enumerate(tracks, start=1)
+        if track.casefold() in ((t["label"] or "").casefold(), f"t{place}")
+    ][:1]
+    if not heard and track.casefold() == "mix":
         heard = [t for t in tracks if not t["muted"]] or tracks[:1]
-    else:
-        heard = [
-            t
-            for place, t in enumerate(tracks, start=1)
-            if track.casefold() in ((t["label"] or "").casefold(), f"t{place}")
-        ][:1]
-        if not heard:
-            labels = ", ".join(t["label"] or "?" for t in tracks)
-            raise LookupError(f"no track {track!r} (the set has {labels})")
+    if not heard:
+        labels = ", ".join(t["label"] or "?" for t in tracks)
+        raise LookupError(f"no track {track!r} (the set has {labels})")
     command = ["ffmpeg", "-v", "error", "-y"]
     for track in heard:
         command += ["-i", track["path"].strip('"')]
     chains = []
     for index, track in enumerate(heard):
         delay = max(track["offset_ms"], 0)
-        chains.append(
-            f"[{index}:a]adelay={delay}:all=1,volume={track['gain']}[a{index}]"
-        )
+        chains.append(f"[{index}:a]adelay={delay}:all=1,volume={track['gain']}[a{index}]")
     inputs = "".join(f"[a{i}]" for i in range(len(heard)))
     chains.append(f"{inputs}amix=inputs={len(heard)}:normalize=0[out]")
     command += ["-filter_complex", ";".join(chains), "-map", "[out]", str(out)]
@@ -204,9 +219,7 @@ def mixdown(conn: sqlite3.Connection, group: int, out: Path, track: str) -> floa
 
 def beat_this(audio: Path, args: argparse.Namespace) -> dict:
     home = args.beat_this.expanduser()
-    model = (
-        home / "models" / ("beat_this_small.onnx" if args.small else "beat_this.onnx")
-    )
+    model = home / "models" / ("beat_this_small.onnx" if args.small else "beat_this.onnx")
     answer = subprocess.run(
         [
             str(home / "target" / "release" / "beat-this"),
@@ -337,16 +350,11 @@ def report(result: dict) -> None:
             f"| {name} | {s['beat F']:.2f} | {s['bars on']:.0%} "
             f"| {ms(s['median ms'])} | {ms(s['worst ms'])} |"
         )
-    print(
-        "\n| grid from the first two bars | bars within 50 ms | median miss | worst |"
-    )
+    print("\n| grid from the first two bars | bars within 50 ms | median miss | worst |")
     print("|---|---|---|---|")
     for name in ("grid", "snap beat-this", "snap onsets"):
         s = result[name]
-        print(
-            f"| {name} | {s['bars on']:.0%} | {ms(s['median ms'])} "
-            f"| {ms(s['worst ms'])} |"
-        )
+        print(f"| {name} | {s['bars on']:.0%} | {ms(s['median ms'])} | {ms(s['worst ms'])} |")
     t = result["seconds"]
     print(
         f"\nTime: beat-this {t['beat-this']:.1f} s, librosa {t['librosa']:.1f} s"
