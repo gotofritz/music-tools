@@ -16,10 +16,25 @@
     {%- block scripts %}{% endblock %}
   </head>
   <body hx-on::before-request="if (event.detail.requestConfig.verb !== 'get') this.querySelector('#problem').textContent = ''"{% block body_class %}{% endblock %}>
-    <header>
-      <nav>
-        <a href="/">today</a>
-        <a href="/catalogue">catalogue</a>
+    {#- `screen` is set at the top of a page: today, catalogue or studio. #}
+    <header class="bm-header">
+      <a class="bm-brand" href="/" aria-label="beemo">
+        <svg class="bm-logo" width="28" height="28" viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="2" y="2" width="60" height="60" rx="5" fill="var(--bm-line-strong)"/>
+          <rect x="9" y="9" width="46" height="28" rx="2" fill="var(--bm-fill-primary)"/>
+          <path d="M13 23 C16.3 15, 19.7 15, 23 23 S29.7 31, 33 23 S39.7 15, 43 23 S49.7 31, 53 23" fill="none" stroke="var(--bm-wave-fill)" stroke-width="3"/>
+          <rect x="10" y="45" width="16" height="5" fill="var(--bm-fill-signal)"/>
+          <rect x="33" y="46" width="6" height="5" fill="var(--bm-signal-run)"/>
+          <rect x="42" y="44" width="11" height="8" fill="var(--bm-fill-danger)"/>
+        </svg>
+        <span class="bm-wordmark">beemo</span>
+      </a>
+      <nav class="bm-nav">
+        <a href="/"{% if screen == "today" %} aria-current="page"{% endif %}>today</a>
+        <a href="/catalogue"{% if screen == "catalogue" %} aria-current="page"{% endif %}>catalogue</a>
+        {%- if screen == "studio" %}
+        <a href="/studio/{{ group.id }}" aria-current="page">studio</a>
+        {%- endif %}
       </nav>
       <div id="undo" hx-get="/undo" hx-trigger="load" hx-swap="outerHTML"></div>
     </header>

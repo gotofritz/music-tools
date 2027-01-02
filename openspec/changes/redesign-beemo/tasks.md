@@ -9,8 +9,8 @@
 
 ## 2. The header, today and the catalogue
 
-- [ ] 2.1 Tests first for *The header* scenarios; then restyle `base.html` and the header on the tokens; verify the tests pass and the undo buttons still work by hand
-- [ ] 2.2 Test first for *No stray colours* (only `tokens.css` writes a colour in full); then rewrite `app.css` on the tokens for today and the catalogue to the mockups, at desktop and phone width; verify `make test` passes and check both pages by eye at 1440 and 390 px wide
+- [x] 2.1 Tests first for *The header* scenarios; then restyle `base.html` and the header on the tokens; verify the tests pass and the undo buttons still work by hand
+- [x] 2.2 Test first for *No stray colours* (only `tokens.css` writes a colour in full); then rewrite `app.css` on the tokens for today and the catalogue to the mockups, at desktop and phone width; verify `make test` passes and check both pages by eye at 1440 and 390 px wide
 - [ ] 2.3 Tests first for the *Readout* scenario of the running card; then add the readout (server-drawn elapsed time, speed, BPM) and a few lines of `app.js` that count the time on; verify the test passes and the time counts by hand
 - [ ] 2.4 Tests first for *Counts and path*; then add the counts to the column headings and the path above them, redrawn out of band with the columns; verify the tests pass
 - [ ] 2.5 `docs/user-guide.md`: new screenshots and wording for today and the catalogue; verify every screenshot in the guide is current

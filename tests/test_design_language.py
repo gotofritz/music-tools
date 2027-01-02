@@ -45,6 +45,30 @@ def test_design_language_every_page_loads_the_tokens(client, stems):
         assert '<link rel="stylesheet" href="/static/beemo/tokens.css">' in page, name
 
 
+def styled_files() -> list[Path]:
+    """Every stylesheet of the app's own, and the studio's components."""
+    own = [f for f in STATIC.rglob("*.css") if "vendor" not in f.parts]
+    return sorted([*own, *(STATIC / "beemo").glob("*.js")])
+
+
+# scenario (tag as @openspec on archive): design-language#no-stray-colours
+def test_design_language_only_the_tokens_write_a_colour():
+    files = styled_files()
+    assert STATIC / "app.css" in files
+    for path in files:
+        if path == TOKENS:
+            continue
+        stray = COLOUR.findall(path.read_text())
+        assert not stray, (path.name, stray[:5])
+
+
+def test_design_language_every_token_used_is_defined():
+    defined = set(tokens())
+    for path in styled_files():
+        used = set(re.findall(r"var\((--bm-[\w-]+)", path.read_text()))
+        assert used <= defined, (path.name, sorted(used - defined))
+
+
 # scenario (tag as @openspec on archive): design-language#text-on-its-grounds
 def test_design_language_text_on_every_ground_passes_4_5_to_1():
     found = tokens()
@@ -85,3 +109,40 @@ def test_design_language_no_page_loads_from_another_host(client, stems):
         assert not remote.search(page), name
     for sheet in STATIC.rglob("*.css"):
         assert not re.search(r"url\(\s*[\"']?(?:https?:)?//", sheet.read_text()), sheet
+
+
+def header(page: str) -> str:
+    found = re.findall(r"<header class=\"bm-header\">.*?</header>", page, flags=re.S)
+    assert len(found) == 1
+    return found[0]
+
+
+def current(header_html: str) -> list[str]:
+    """The text of every link the header marks as the open screen."""
+    return [
+        re.sub(r"<[^>]+>|\s+", " ", text).strip()
+        for text in re.findall(
+            r'<a\b[^>]*aria-current="page"[^>]*>(.*?)</a>', header_html, flags=re.S
+        )
+    ]
+
+
+# scenario (tag as @openspec on archive): design-language#screen-marked
+def test_design_language_header_marks_the_catalogue_as_current(client):
+    top = header(client.get("/catalogue").text)
+    assert 'aria-label="beemo"' in top
+    assert 'href="/"' in top
+    assert 'href="/catalogue"' in top
+    assert current(top) == ["catalogue"]
+    assert 'id="undo"' in top
+
+
+def test_design_language_header_marks_today_as_current(client):
+    assert current(header(client.get("/").text)) == ["today"]
+
+
+# scenario (tag as @openspec on archive): design-language#studio-shown
+def test_design_language_header_shows_the_studio_as_current(client, stems):
+    top = header(client.get(f"/studio/{stems}").text)
+    assert current(top) == ["studio"]
+    assert f'href="/studio/{stems}"' in top

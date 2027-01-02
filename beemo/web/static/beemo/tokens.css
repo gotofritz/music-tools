@@ -50,6 +50,21 @@
   --bm-signal-loop: #8196f5;
   --bm-tint-select: #f4c4301f;
   --bm-tint-loop: #8196f524;
+  --bm-tint-run: #5ccb5f1f;
+  --bm-tint-danger: #e0434f24;
+  --bm-scrim: #040a0bcc;
+  --bm-shadow: 0 6px 18px #000000a6;
+  /* A log group keeps one colour on every day: the palette's hues, then tints. */
+  --bm-group-0: #62d6db;
+  --bm-group-1: #f4c430;
+  --bm-group-2: #5ccb5f;
+  --bm-group-3: #ff7a83;
+  --bm-group-4: #8196f5;
+  --bm-group-5: #a6d9a0;
+  --bm-group-6: #e89a4f;
+  --bm-group-7: #c58be0;
+  --bm-group-8: #4f8f9b;
+  --bm-group-9: #7fb8c2;
 
   /* the waveform and the markers, by kind */
   --bm-wave: #a6d9a0;

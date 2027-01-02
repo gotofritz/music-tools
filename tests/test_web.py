@@ -1993,14 +1993,14 @@ def test_a_track_shows_text_until_a_click(client, conn, le_freak, loop_wav):
     assert 'name="muted"' in drawn  # a checkbox is already a click
 
 
-def test_the_stop_buttons_are_flat_colours_that_step_down_as_a_column():
+def test_the_stop_buttons_fill_only_normal_the_usual_choice():
     css = (Path(deps.__file__).parent / "static" / "app.css").read_text()
 
-    steps = re.findall(r"\.stop-box button:nth-of-type\((\d)\) \{ background: (#\w+); \}", css)
-    assert [n for n, _ in steps] == ["1", "2", "3", "4", "5"]
-    tones = [int(colour[1:3], 16) for _, colour in steps]
-    assert tones == sorted(tones, reverse=True) and len(set(tones)) == 5
-    assert "linear-gradient" not in css[css.index(".stop-box") :]
+    filled = re.search(r"\.stop-box button:nth-of-type\(1\) \{([^}]*)\}", css)
+    assert filled is not None
+    assert "background: var(--bm-fill-primary)" in filled.group(1)
+    assert "color: var(--bm-on-fill)" in filled.group(1)
+    assert not re.search(r"\.stop-box button:nth-of-type\([2-5]\)", css)
 
 
 # --- playback: peaks, extracted audio, pitch ----
