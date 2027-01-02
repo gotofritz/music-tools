@@ -27,12 +27,14 @@
 - The mockups' look on all three pages, from one set of tokens.
 - A studio that keeps up with the screen, with the budget in the studio spec checked in CI, so
   that later features can't slowly bring the lag back.
-- Components that share the playhead and the markers, so a feature such as highlighting the
-  marker being played can be added without a new way to pass data.
+- Components that share the playhead, the markers and the loops, so a feature such as
+  highlighting the marker being played can be added without a new way to pass data.
+- No round trip before a change shows.
 
 **Non-Goals:**
 
-- No change to routes, the domain or the database. The components call the endpoints that exist.
+- No change to the domain or the database. The routes change only in what they answer
+  (decision 3).
 - No new studio features beyond the readout and the toggles in the specs. Highlighting the marker
   under the playhead is expected later, in its own ticket. This design only makes sure it is
   cheap.
@@ -41,18 +43,25 @@
 
 ## Decisions
 
-### 1. Lit for the studio, HTMX everywhere else
+### 1. The whole studio in Lit, HTMX everywhere else
 
-The player and the markers list hold most of the studio's changing state (the playhead, the
-view, the selection, a drag) and most of its JavaScript. They become Lit components. Loops, the
-drills box, the editor and the console change only on a click. They stay server-rendered
-fragments, restyled.
+Every part of the studio becomes a Lit component over one shared state: the player, the markers
+and loops lists, the drills box, the script editor and the console. Today and the catalogue stay
+HTMX, restyled.
 
+The reason is the round trip. With HTMX, a change waits for the server before anything shows,
+and one change sets off more requests. Adding a marker answers with the markers list's HTML.
+Then the loops list asks for itself again, because loops take their names from markers, and
+each list keeps its own copy of the markers, read from the other's DOM. Drawing from one state
+in the browser lets a click show at once and every part agree, with one request behind it.
+
+- *Alternative: only the player and the markers list in Lit, as first proposed.* These two parts
+  change on a frame. The others change only on a click, so they cost nothing while playing. But
+  they keep the round trip and the copies, which is what makes the studio feel slow to use, not
+  only slow to play.
 - *Alternative: plain custom elements.* The spike showed that the speed comes from the drawing
-  split, not from Lit. But the controls, the strip and the list would each need their own update
-  code, and Lit is 16 KB with no build.
-- *Alternative: the whole studio in Lit, including loops and drills.* This would mean more to
-  rewrite for no measured gain. Each of these can move later if it needs to.
+  split, not from Lit. But every list and control would need its own update code, and Lit is
+  16 KB with no build.
 - *Alternative: a compiled app (Tauri, Electron, a native toolkit).* The spike met the budget in
   the browser, so a compiled app would add packaging and a second codebase without fixing
   anything the browser can't.
@@ -76,28 +85,52 @@ The position is never Lit reactive state, so nothing renders at 60 frames a seco
 read once from the tokens when the component connects, never while drawing. Canvases are sized
 only by a `ResizeObserver`.
 
-### 3. How the components talk
+### 3. One state, and writes that show at once
 
-- One `StudioState` object (`static/beemo/state.js`) per studio holds the things several parts
-  read: the transport, the view, the selection, and the marker list parsed once. Components get
-  it from the page's `<beemo-studio>` root by Lit context, or by a property set on mount.
-- Changes go out as events on that object. Low-rate ones (`markers`, `view`, `selection`) go
-  out on each change. The playhead does not go out on every frame. The player sends `passed`
-  only when the playhead crosses a marker, with the marker before it and the one after. So the
-  list can highlight the row being played by changing a class on two rows a few times a second.
-  Its cost is fixed, whatever the length of the list.
-- The HTMX side keeps talking through the document events that exist (`markers-changed`,
-  `marker-seek`, `loop-play`). `StudioState` listens for them, so loops and drills need no
-  change.
-- Marker writes keep going through the existing routes, which answer with the list's HTML. The
-  markers list component renders from data, so the markers routes also answer JSON when asked
-  with `Accept: application/json`. This is the one route change, and it is tested. The
-  Architecture section's "fragments, not JSON" gets a third exception: the markers list.
+- One `StudioState` object (`static/beemo/state.js`) per studio holds the transport, the view,
+  the selection, and the set's markers, loops and drills. It loads from
+  `GET /studio/{group}/state` (JSON), and every component draws from it. Components get it from
+  the page's `<beemo-studio>` root by a property set on mount.
+- Changes go out as events on that object: `markers`, `loops`, `drills`, `view`, `selection`.
+  The playhead does not go out on every frame. The player sends `passed` only when it crosses a
+  marker, with the marker before it and the one after. So the list can highlight the row being
+  played by changing a class on two rows a few times a second, at a fixed cost whatever the
+  length of the list. Loops can do the same.
+- **A write changes the state first and the server second.** The component applies the change
+  (a marker at a time, a loop between two markers, a drill renamed), marks what the server still
+  has to work out as pending, and sends the write. The answer is the set's state as JSON, which
+  replaces the pending parts: counted names, loop names and times, a drill's check. On a refusal,
+  the state goes back to the copy taken before the change, and the message goes to the problem
+  slot. Counted names stay the server's (`marker_names`), so the rule that they are worked out
+  in one place holds. The browser shows a placeholder for the few milliseconds until they
+  arrive.
+- Writes to one set go out one at a time, in order, so an answer never overwrites a later
+  change. A change made while one is in flight is applied to the state at once, and sent when
+  the first answers.
+- **Undo and redo in the studio** fetch the state again, in place of the page reload they do
+  today, so the audio, the playhead and the view stay.
+- The routes: each studio write answers JSON when asked with `Accept: application/json`, and
+  keeps its HTML answer until the switch (group 6), so the old studio keeps working meanwhile.
+  At the switch the HTML answers and their fragment templates go. The domain is unchanged, and
+  every write is the same undo step it is now.
+- The document events (`markers-changed`, `marker-seek`, `loop-play`) and `window.studioMarkers`
+  go with the old scripts.
+
+### 3a. One keymap for the studio
+
+Today each script listens for keys on its own, and a focused checkbox or button takes Space
+before the player sees it, so Space sometimes ticks a box instead of playing. In the new studio,
+`<beemo-studio>` owns one keymap. It listens on the document in the capture phase, so it sees
+every key before any control does. It lets a key through only when focus is in a text box, a
+textarea, the script editor or an open menu. Otherwise it handles the key and stops it, so a
+focused toggle never sees Space or Enter. Components register their keys with the keymap (the
+player its transport, tool and zoom keys, the lists their arrows and Delete) instead of
+listening themselves. The keymap also declares each key in `aria-keyshortcuts`.
 
 ### 4. Lists that cost nothing out of view
 
-The markers list renders only the rows near its visible part (a windowed list, about 40 rows
-around the scroll position). Other long lists (loops, the log's earlier days) use
+The markers and loops lists render only the rows near their visible part (a windowed list, about
+40 rows around the scroll position). Long lists on the HTMX pages (the log's earlier days) use
 `content-visibility: auto` on their rows. The page's layout isolates the player from the lists
 (`contain: content`), so a frame of the player never walks them.
 
@@ -129,11 +162,11 @@ The rename (#146) has merged, so every piece starts from the renamed tree.
 
 1. Tokens, fonts and the header, then today and the catalogue. These are small and low-risk, and
    they set the look before the studio work.
-2. The studio, one piece a PR, each behind `?ui=lit` until the last one lands: the player
-   (waves, markers, playhead, overview), then its controls and readout, then the mixer strip,
-   then the markers list. Then `?ui=lit` becomes the default, and `mixer.js` and `markers.js`
-   are deleted.
-3. Loops, drills and the console restyled.
+2. The studio's data: the state route and JSON answers from its writes, beside the HTML ones.
+3. The studio, one piece a PR, each behind `?ui=lit` until the last one lands: the player
+   (waves, markers, playhead, overview), then its controls, readout and mixer strip, then the
+   markers and loops lists, then the drills box, the editor and the console.
+4. The switch: `?ui=lit` becomes the studio, and the old scripts, HTML answers and fragments go.
 
 ## Risks / Trade-offs
 
@@ -147,8 +180,14 @@ The rename (#146) has merged, so every piece starts from the renamed tree.
   printed every run, and a failure re-runs once with a trace saved as an artifact.
 - [Shadow DOM hides the page's CSS from the components] → The tokens are custom properties,
   which cross it. Each component keeps its own small stylesheet.
-- [Without JavaScript the studio shows less] → As today: each `<beemo-track>` holds an `<audio
-  controls>`, so the files still play. The lists' forms keep working.
+- [Without JavaScript the studio shows less] → Each `<beemo-track>` holds an `<audio controls>`,
+  so the files still play, and the page says the rest needs JavaScript. Editing markers already
+  needs it today. Today and the catalogue keep their plain-form fallbacks.
+- [A change shown before the server agrees can be wrong for a moment] → Only what the server
+  works out waits (names, times), and it's marked pending. A refusal puts the copy back. Writes
+  go out in order, so answers can't arrive out of order.
+- [More JavaScript to own] → The browser tests of `make e2e` cover each component's scenarios,
+  which the studio's JavaScript has never had.
 
 ## Migration Plan
 

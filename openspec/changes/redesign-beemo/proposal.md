@@ -22,19 +22,22 @@ together, and keeps it fast.
   time since it started (counting while the page is open), the speed and the BPM. Each catalogue
   column's heading shows how many rows it holds, and a path above the columns shows the module
   and exercise chosen.
-- **The studio's player becomes a web component built with Lit.** It covers the waves, markers,
-  playhead, overview, controls and mixer strip. Lit is vendored as one file, with no build step
-  and no Node. The markers list becomes a second component, so that a list of hundreds of markers
-  costs nothing while it is out of view. Loops, the drills box, the editor and the console stay
-  server-rendered HTMX, restyled.
+- **The whole studio becomes web components built with Lit**, over one shared state: the player
+  (waves, markers, playhead, overview, controls, mixer strip), the markers and loops lists, the
+  drills box with the script editor, and the console. A click updates the screen at once, and the
+  write goes to the server behind it. The answer settles what the server works out, such as
+  counted names, and undo. A refusal puts the screen back and shows the message. The studio's
+  routes answer JSON to the components, in place of HTML fragments. Lit is vendored as one file,
+  with no build step and no Node. HTMX stays for today and the catalogue.
 - **The studio has a speed budget, checked in CI.** While it plays, the studio does no layout,
   and its own work stays under a fixed number of milliseconds a frame, including while zooming
   and panning. Browser tests (`make e2e`) measure this on a four-track, four-minute set with 500
   markers. They are also the studio's first JavaScript tests.
 - The markers toolbar's kind filters become toggle buttons, one per kind and pressed at first,
   in place of checkboxes.
-- The Architecture section's "No Node and no JavaScript framework" becomes "No Node and no build
-  step: Lit, vendored, for the studio's components".
+- The Architecture section changes. "No Node and no JavaScript framework" becomes "No Node and no
+  build step: Lit, vendored, for the studio". "Routes answer with HTML fragments" and "HTMX first"
+  become rules for today and the catalogue.
 - Order of work: the look first, then the studio one piece a PR. See design.md.
 
 ## Capabilities
@@ -46,19 +49,21 @@ together, and keeps it fast.
 
 ### Modified Capabilities
 
-- `studio`: the player's readout and controls, the markers toolbar's kind toggles, and a new
-  speed budget requirement.
+- `studio`: the player's readout and controls, the markers toolbar's kind toggles, a screen that
+  answers a click before the server does, and a new speed budget requirement.
 - `today-page`: a readout on the running card of the elapsed time, speed and BPM.
 - `catalogue`: row counts in the column headings, and the path of the choice above them.
 
 ## Impact
 
 - `web/static/`: new `beemo/` (the tokens, the components) and `vendor/` (Lit, the fonts).
-  `mixer.js` and `markers.js` are replaced one piece at a time and then deleted. `app.css` is
+  `mixer.js`, `markers.js`, `loops.js`, `drills.js` and `drill_editor.js` are replaced one piece at a time and then deleted. `app.css` is
   rewritten on the tokens.
-- `web/templates/`: every page's markup is restyled, and the studio mounts the components. The
-  domain is unchanged. The one route change is that the markers routes also answer JSON, for the
-  markers list component, when asked for it.
+- `web/templates/`: today's and the catalogue's markup is restyled. The studio becomes one page
+  that mounts the components, and its fragment templates go.
+- `web/routes/`: the studio's routes (markers, loops, drills, console, undo on the studio)
+  answer JSON, and a new `GET /studio/{group}/state` returns the set's markers, loops and drills
+  in one answer. The domain is unchanged: every write is the same undo step as before.
 - Tests: a new `tests/e2e/` with pytest-playwright, run by `make e2e`, which the shared CI
   already runs when the Makefile has that target. `pytest-playwright` is added as a dev
   dependency.
