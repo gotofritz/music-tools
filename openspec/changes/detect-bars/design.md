@@ -48,8 +48,9 @@ The Rust build needs `rustup` once, the same kind of step as `brew install ffmpe
 
 ### The audio is the set as heard
 
-Detection mixes the tracks that are not muted, at their offsets and gains, with ffmpeg (the
-spike's `mixdown`, moved into `domain/render.py`), into the render cache. A set of a
+Detection mixes the tracks that are not muted, at their offsets and gains, into the render
+cache. It does this as a drill of one clip over the whole tune, so the drill renderer, which
+already mixes a set that way, does the work. A set of a
 recording and its stems is then detected the way it sounds. To detect from one track, the
 player mutes the others, which is what they would do to listen to it.
 
@@ -133,8 +134,8 @@ next detection removes the untouched ones, and edited ones are hand-placed marke
 Without `make beat-this`, the toolbar has clear markers and a greyed-out detect bars. The
 grid goes either way.
 
-## Open Questions
+## Licence
 
-- The licence of the Beat This! model weights. If it forbids keeping a copy, `make beat-this`
-  only prints the download command for the player to run. Checked when `make beat-this` is
-  written.
+beat-this-rs is MIT, and so are the Beat This! code and its published weights
+([CPJKU/beat_this](https://github.com/CPJKU/beat_this)). `make beat-this` may download the
+weights and keep them locally.

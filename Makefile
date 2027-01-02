@@ -2,11 +2,13 @@ PY_PATHS := .
 COV := music_tools
 COVERAGE_MIN := 95
 DUMP_TO ?= backups/practice.sql
+BEAT_THIS_DIR ?= $(or $(MUSIC_TOOLS_BEAT_THIS),$(HOME)/.local/share/music-tools/beat-this)
+BEAT_THIS_REV := v1.1.0
 
 include mk/common.mk
 include mk/python.mk
 
-.PHONY: db-dump scenarios serve
+.PHONY: beat-this db-dump scenarios serve
 
 qa: scenarios
 
@@ -18,3 +20,15 @@ serve: ## Serve the practice app on 127.0.0.1 (PORT=8567, BROWSER=no to stay clo
 
 scenarios: ## Check every scenario in openspec/specs has an @openspec test reference, and every reference resolves
 	uv run pytest --tb=short --no-header -q tests/test_scenarios.py
+
+beat-this: ## Build beat-this and fetch its model into MUSIC_TOOLS_BEAT_THIS (~/.local/share/music-tools/beat-this), for detect bars; needs Rust
+	@command -v cargo >/dev/null || { echo "beat-this needs Rust: install it from https://rustup.rs"; exit 1; }
+	@if [ -d "$(BEAT_THIS_DIR)/.git" ]; then \
+		git -C "$(BEAT_THIS_DIR)" fetch -q --depth 1 origin tag $(BEAT_THIS_REV) && \
+		git -C "$(BEAT_THIS_DIR)" checkout -q $(BEAT_THIS_REV); \
+	else \
+		git clone -q --depth 1 --branch $(BEAT_THIS_REV) https://github.com/danigb/beat-this-rs.git "$(BEAT_THIS_DIR)"; \
+	fi
+	cd "$(BEAT_THIS_DIR)" && cargo build --release
+	cd "$(BEAT_THIS_DIR)" && { [ -f models/beat_this.onnx ] || ./scripts/download-models.sh; }
+	@echo "beat-this $(BEAT_THIS_REV) is in $(BEAT_THIS_DIR)"

@@ -2,17 +2,17 @@
 
 ## 1. Installing the detector
 
-- [ ] 1.1 Check the Beat This! model licence. Record in design.md whether `make beat-this` may download and keep the weights
-- [ ] 1.2 Add `make beat-this`: clone beat-this-rs at a pinned revision into `~/.local/share/music-tools/beat-this` (or `MUSIC_TOOLS_BEAT_THIS`), build it, fetch the model. Verify `make help` lists it and a run leaves the binary and model in place
+- [x] 1.1 Check the Beat This! model licence. Record in design.md whether `make beat-this` may download and keep the weights
+- [x] 1.2 Add `make beat-this`: clone beat-this-rs at a pinned revision into `~/.local/share/music-tools/beat-this` (or `MUSIC_TOOLS_BEAT_THIS`), build it, fetch the model. Verify `make help` lists it and a run leaves the binary and model in place
 - [ ] 1.3 Document the install in `docs/user-guide.md` under Installing it, with Rust as an optional step. Check that the commands run as written
 
 ## 2. Detection (`bar-detection`)
 
-- [ ] 2.1 Test first: `beat_detection.available()` and `DetectorMissing`, using a temporary folder through `MUSIC_TOOLS_BEAT_THIS`. Covers the Installed and Not installed scenarios
-- [ ] 2.2 Test first: run a fake detector script and parse both JSON shapes into beat and downbeat times in ms. Covers Beats and downbeats
-- [ ] 2.3 Test first: a failing or garbled detector raises `DetectionFailed` with its message. Covers Detector fails
-- [ ] 2.4 Move the spike's mixdown into `domain/render.py`: tracks as heard, at offset and gain, cached by content. Test it with the sine fixtures. Covers Muted track left out
-- [ ] 2.5 Cache the detector's answer beside the mix, with a test that the fake detector runs once, and again after a track is muted. Covers Again and Track changed
+- [x] 2.1 Test first: `beat_detection.available()` and `DetectorMissing`, using a temporary folder through `MUSIC_TOOLS_BEAT_THIS`. Covers the Installed and Not installed scenarios
+- [x] 2.2 Test first: run a fake detector script and parse both JSON shapes into beat and downbeat times in ms. Covers Beats and downbeats
+- [x] 2.3 Test first: a failing or garbled detector raises `DetectionFailed` with its message. Covers Detector fails
+- [x] 2.4 Mix the set as heard (`beat_detection.heard`, a one-clip timeline through the drill renderer): tracks at offset and gain, muted ones out, cached by content. Test it with the sine fixtures. Covers Muted track left out
+- [x] 2.5 Cache the detector's answer beside the mix, with a test that the fake detector runs once, and again after a track is muted. Covers Again and Track changed
 
 ## 3. Laying detected markers (`track-markers`)
 

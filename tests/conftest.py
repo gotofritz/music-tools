@@ -5,7 +5,9 @@ The practice-app fixtures: an in-memory database, and the seeded
 `domain/` is allowed to reach for the module-level `random`.
 """
 
+import json
 import random
+import sys
 from datetime import date, datetime, time
 from typing import override
 
@@ -216,3 +218,56 @@ def drill(conn, stems, bar_markers):
     """A drill on the stems, which are marked with four one-second bars."""
     bar_markers(stems, 0.0, 1.0, 2.0, 3.0)
     return drills.create(conn, group_id=stems, name="verse", now=DRILL_NOW)
+
+
+class FakeDetector:
+    """A beat-this stand-in in a folder of its own: it prints `answer`, as JSON.
+
+    `runs` counts the times it was started, and `fail` makes it exit 1 with a
+    message on stderr, as the real one does when it cannot read a file.
+    """
+
+    def __init__(self, home):
+        self.home = home
+        binary = home / "target" / "release" / "beat-this"
+        binary.parent.mkdir(parents=True)
+        (home / "models").mkdir()
+        for model in ("beat_this.onnx", "mel_spectrogram.onnx"):
+            (home / "models" / model).write_bytes(b"model")
+        binary.write_text(
+            f"#!{sys.executable}\n"
+            "import pathlib, sys\n"
+            "home = pathlib.Path(__file__).resolve().parents[2]\n"
+            "with (home / 'runs').open('a') as runs: runs.write('x')\n"
+            "if (home / 'fail').exists():\n"
+            "    sys.stderr.write('error: cannot decode the file\\n'); sys.exit(1)\n"
+            "print('Processing...')\n"
+            "print((home / 'answer.json').read_text())\n"
+        )
+        binary.chmod(0o755)
+        self.answer = {"beats": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0], "downbeats": [1.0, 3.0]}
+
+    @property
+    def answer(self) -> dict:
+        return json.loads((self.home / "answer.json").read_text())
+
+    @answer.setter
+    def answer(self, value: dict) -> None:
+        (self.home / "answer.json").write_text(json.dumps(value))
+
+    @property
+    def runs(self) -> int:
+        path = self.home / "runs"
+        return len(path.read_text()) if path.exists() else 0
+
+    def fail(self) -> None:
+        (self.home / "fail").write_text("")
+
+
+@pytest.fixture
+def detector(tmp_path, monkeypatch):
+    """beat-this installed, as far as the app can tell: a fake one."""
+    home = tmp_path / "beat-this"
+    home.mkdir()
+    monkeypatch.setenv("MUSIC_TOOLS_BEAT_THIS", str(home))
+    return FakeDetector(home)
