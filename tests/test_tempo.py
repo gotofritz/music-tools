@@ -7,7 +7,7 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from music_tools.domain.tempo import Tempo, format_tempo, parse_tempo, write_ratio
+from beemo.domain.tempo import Tempo, format_tempo, parse_tempo, write_ratio
 
 
 # @openspec tempo#bpm-with-a-divisor

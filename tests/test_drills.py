@@ -8,10 +8,10 @@ from datetime import datetime
 import pytest
 from pydub import AudioSegment
 
-from music_tools.db import repository as repo
-from music_tools.domain import drills, markers, undo
-from music_tools.domain.loopscript import ScriptError
-from music_tools.web.deps import download_name
+from beemo.db import repository as repo
+from beemo.domain import drills, markers, undo
+from beemo.domain.loopscript import ScriptError
+from beemo.web.deps import download_name
 
 NOW = datetime(2026, 12, 27, 1, 0)
 LATER = datetime(2026, 12, 27, 1, 5)
@@ -353,7 +353,7 @@ def test_a_download_after_a_render_comes_from_the_cache(client, conn, drill, mon
     def no_mixing(*args, **kwargs):
         raise AssertionError("rendered again")
 
-    monkeypatch.setattr("music_tools.domain.drill_render._track", no_mixing)
+    monkeypatch.setattr("beemo.domain.drill_render._track", no_mixing)
     again = client.get(f"/drills/{drill.id}/audio")
 
     assert again.status_code == 200

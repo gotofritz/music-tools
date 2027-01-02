@@ -4,10 +4,10 @@ from datetime import datetime
 
 import pytest
 
-from music_tools.db import repository as repo
-from music_tools.domain import beat_detection, markers, undo
-from music_tools.domain.marker_names import changes, names
-from music_tools.domain.models import Marker
+from beemo.db import repository as repo
+from beemo.domain import beat_detection, markers, undo
+from beemo.domain.marker_names import changes, names
+from beemo.domain.models import Marker
 from tests.conftest import journaled_rows
 
 NOW = datetime(2026, 12, 29, 3, 0)
@@ -887,7 +887,7 @@ def test_several_markers_are_made_bars_in_one_step(db, group):
 
 # @openspec track-markers#off-beat-made-a-cue
 def test_an_off_beat_made_a_cue_renumbers_and_tells_the_drills(db, group):
-    from music_tools.domain import drills
+    from beemo.domain import drills
 
     offs = [add(db, group, "offbeat", at) for at in (0, 1000, 2000)]
     drill = drills.create(db, group_id=group, name="verse", now=NOW)

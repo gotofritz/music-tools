@@ -7,14 +7,14 @@ from datetime import date, timedelta
 
 import pytest
 
-from music_tools.domain.scheduling import (
+from beemo.domain.scheduling import (
     INTERVALS,
     Algorithm,
     interval_table,
     next_due,
     round_half_up,
 )
-from music_tools.domain.tempo import parse_tempo
+from beemo.domain.tempo import parse_tempo
 
 LAST = date(2026, 7, 5)
 

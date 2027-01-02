@@ -4,8 +4,8 @@ from itertools import pairwise
 
 import pytest
 
-from music_tools.domain.loopscript.score import Score
-from music_tools.domain.models import Marker
+from beemo.domain.loopscript.score import Score
+from beemo.domain.models import Marker
 
 
 def marker(kind: str, at: float, name: str | None = None) -> Marker:
@@ -75,7 +75,7 @@ def test_off_beats_are_not_beats():
 
 # @openspec markers#cues
 def test_cues_are_not_beats_but_a_script_names_them():
-    from music_tools.domain.loopscript import compile_script
+    from beemo.domain.loopscript import compile_script
 
     marks = [marker("bar", 0.0), marker("cue", 0.25), marker("beat", 0.5), marker("cue", 0.75)]
     score = Score.of(marks, duration=1.0)

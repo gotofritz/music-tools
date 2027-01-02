@@ -13,9 +13,9 @@ from datetime import date, datetime
 
 import pytest
 
-from music_tools.db import repository as repo
-from music_tools.domain import undo
-from music_tools.domain.catalogue import (
+from beemo.db import repository as repo
+from beemo.domain import undo
+from beemo.domain.catalogue import (
     InUseError,
     NotFoundError,
     add_module,
@@ -31,8 +31,8 @@ from music_tools.domain.catalogue import (
     restore_module,
     update_exercise,
 )
-from music_tools.domain.scheduling import Algorithm
-from music_tools.domain.session import finish_entry, start_exercise
+from beemo.domain.scheduling import Algorithm
+from beemo.domain.session import finish_entry, start_exercise
 from tests.conftest import SteadyRandom, journaled_rows
 
 NOW = datetime(2026, 7, 5, 22, 27)
