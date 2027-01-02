@@ -125,9 +125,9 @@ def test_a_freeform_span_is_saved_with_off_beats_at_its_ends(client, conn, stems
     )
 
     assert answer.status_code == 200
-    assert "O1 – O2" in answer.text
-    assert names(conn, stems) == ["O1 – O2"]
-    # the off beats are markers: the list comes along, out of band
+    assert "C1 – C2" in answer.text
+    assert names(conn, stems) == ["C1 – C2"]
+    # the cues are markers: the list comes along, out of band
     assert answer.text.count('id="loops-list"') == 1
     assert '<div id="markers-list" class="markers-list" data-group' in answer.text
     assert 'hx-swap-oob="true"' in section(answer.text, 'id="markers-list"', ">")

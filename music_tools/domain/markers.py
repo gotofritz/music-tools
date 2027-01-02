@@ -220,8 +220,8 @@ def clear(
 
 def _fits(there: Marker, kind: str) -> bool:
     """Whether a laid point of `kind` leaves the marker on its moment as it is."""
-    if (there.kind == "offbeat") != (kind == "offbeat"):
-        return True  # a beat and an off beat never share: the hand's one wins
+    if there.kind == "cue" or (there.kind == "offbeat") != (kind == "offbeat"):
+        return True  # a cue is the hand's, and a beat and an off beat never share
     return rank(there.kind) >= rank(kind)
 
 

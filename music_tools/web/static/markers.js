@@ -67,7 +67,7 @@
   // The show boxes: a class on the list for each kind unticked hides its rows,
   // which stay for the canvas to draw. A hidden row is not selected, so a nudge
   // or a delete never reaches a marker out of sight.
-  var KINDS = ["section", "phrase", "bar", "beat", "offbeat"];
+  var KINDS = ["section", "phrase", "bar", "beat", "offbeat", "cue"];
   function filter() {
     var box = list();
     if (!box) return;

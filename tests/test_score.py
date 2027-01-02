@@ -73,6 +73,18 @@ def test_off_beats_are_not_beats():
     assert [beat.start for beat in score.bars[0].beats] == [0.0, 0.5]
 
 
+# @openspec markers#cues
+def test_cues_are_not_beats_but_a_script_names_them():
+    from music_tools.domain.loopscript import compile_script
+
+    marks = [marker("bar", 0.0), marker("cue", 0.25), marker("beat", 0.5), marker("cue", 0.75)]
+    score = Score.of(marks, duration=1.0)
+
+    assert [beat.start for beat in score.bars[0].beats] == [0.0, 0.5]
+    timeline = compile_script("[C1:C2]", score=score, tracks=("bass",))
+    assert [(clip.start, clip.end) for clip in timeline.clips] == [(0.25, 0.75)]
+
+
 # @openspec markers#first-marker
 def test_score_time_is_the_tunes_own():
     score = Score.of([marker("bar", 12.0), marker("bar", 14.0)], duration=16.0)

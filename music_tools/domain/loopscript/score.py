@@ -7,7 +7,7 @@ audio. Bars are numbered from 1 in time order.
 
 Every marker is also a `Place` under each of the names the markers list gives
 it (`marker_names`): a marker of a nested kind runs to the next marker of its
-kind or higher, and an off beat is a point.
+kind or higher, and an off beat or a cue is a point.
 """
 
 from collections.abc import Iterable

@@ -93,6 +93,19 @@ def test_off_beats_count_on_their_own():
     assert names(score)[1].aliases == ("O1",)
 
 
+# @openspec track-markers#cues
+def test_cues_count_on_their_own():
+    score = [
+        marker("cue", 0),
+        marker("bar", 250),
+        marker("offbeat", 500),
+        marker("cue", 750),
+    ]
+
+    assert [named.name for named in names(score)] == ["C1", "M1", "O1", "C2"]
+    assert names(score)[3].aliases == ("C2",)
+
+
 def test_a_custom_name_is_shown_and_answered_to_first():
     named = names([marker("bar", 0, name="intro")])[0]
 
@@ -224,6 +237,34 @@ def test_an_off_beat_on_a_beat_changes_nothing(db, group):
 
     assert add(db, group, "offbeat", 490) == beat
     assert shown(db, group) == ["B1"]
+
+
+# @openspec track-markers#a-cue-added
+def test_a_cue_is_added(db, group):
+    add(db, group, "cue", 2300)
+
+    (named,) = markers.for_group(db, group_id=group)
+    assert (named.marker.kind, named.marker.at_ms, named.name) == ("cue", 2300, "C1")
+
+
+# @openspec track-markers#cue-and-off-beat
+def test_a_cue_and_an_off_beat_on_each_other_change_nothing(db, group):
+    off = add(db, group, "offbeat", 500)
+    cue = add(db, group, "cue", 2000)
+
+    assert add(db, group, "cue", 510) == off
+    assert add(db, group, "offbeat", 2010) == cue
+    assert shown(db, group) == ["O1", "C1"]
+
+
+# @openspec track-markers#bar-on-a-cue
+def test_a_bar_on_a_cue_raises_it_keeping_its_time_and_name(db, group):
+    cue = add(db, group, "cue", 500)
+    markers.rename(db, marker_id=cue.id, name="fill", now=NOW)
+
+    raised = add(db, group, "bar", 510)
+
+    assert (raised.id, raised.kind, raised.at_ms, raised.name) == (cue.id, "bar", 500, "fill")
 
 
 # Move and delete
@@ -842,6 +883,25 @@ def test_several_markers_are_made_bars_in_one_step(db, group):
     assert shown(db, group) == ["M1", "M2", "M3"]
     assert undo.undo(db, now=NOW) == "make 3 markers bars"
     assert shown(db, group) == ["B1", "B2", "B3"]
+
+
+# @openspec track-markers#off-beat-made-a-cue
+def test_an_off_beat_made_a_cue_renumbers_and_tells_the_drills(db, group):
+    from music_tools.domain import drills
+
+    offs = [add(db, group, "offbeat", at) for at in (0, 1000, 2000)]
+    drill = drills.create(db, group_id=group, name="verse", now=NOW)
+
+    retype(db, group, [offs[1].id], "cue")
+
+    made = repo.get_marker(db, offs[1].id)
+    assert made is not None
+    assert (made.kind, made.at_ms) == ("cue", 1000)
+    assert shown(db, group) == ["O1", "C1", "O2"]
+    noted = repo.get_drill(db, drill.id)
+    assert noted is not None
+    assert noted.note == "O2 is now a cue"
+    assert undo.undo(db, now=NOW) == "make O2 a cue"
 
 
 # @openspec track-markers#kind-kept

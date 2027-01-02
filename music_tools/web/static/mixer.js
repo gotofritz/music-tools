@@ -506,15 +506,22 @@
       });
     }
 
+    // A cue is off the meter: a thin line in its own colour, with a tick at
+    // the top and the bottom, so it never reads as an off beat.
     var WEIGHT = { section: 3, phrase: 2, bar: 1, beat: 1, offbeat: 1 };
     function drawMarks(ctx, width, height, total, style) {
       var colour = style.getPropertyValue("--marker") || "#a63";
+      var cue = style.getPropertyValue("--cue") || "#2e8b57";
       where().forEach(function (mark) {
         var x = Math.round(xOf(mark.at, width));
         if (x < -3 || x > width + 3) return;
-        ctx.fillStyle = colour;
+        ctx.fillStyle = mark.kind === "cue" ? cue : colour;
         ctx.globalAlpha = mark.kind === "beat" ? 0.45 : mark.kind === "offbeat" ? 0.3 : 0.9;
-        if (mark.kind === "offbeat") {
+        if (mark.kind === "cue") {
+          ctx.fillRect(x, 0, 1, height);
+          ctx.fillRect(x - 2, 0, 5, 4);
+          ctx.fillRect(x - 2, height - 4, 5, 4);
+        } else if (mark.kind === "offbeat") {
           for (var y = 0; y < height; y += 6) ctx.fillRect(x, y, 1, 3);
         } else {
           ctx.fillRect(x, 0, WEIGHT[mark.kind] || 1, height);
@@ -935,7 +942,7 @@
   document.addEventListener("DOMContentLoaded", scan);
 
   // The markers tools: one is picked, and the player's canvas acts by it.
-  var TOOL_KEYS = { s: "section", p: "phrase", m: "bar", b: "beat", o: "offbeat", l: "loop" };
+  var TOOL_KEYS = { s: "section", p: "phrase", m: "bar", b: "beat", o: "offbeat", c: "cue", l: "loop" };
   function pick(tool) {
     document.querySelectorAll(".marker-tools .tool").forEach(function (button) {
       button.setAttribute("aria-pressed", button.dataset.tool === tool ? "true" : "false");

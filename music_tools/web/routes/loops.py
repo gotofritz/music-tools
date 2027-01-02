@@ -58,7 +58,7 @@ def add_span(
 ) -> HTMLResponse:
     """A selection saved as a loop.
 
-    Its free ends become off beats, so the markers list rides along out of band.
+    Its free ends become cues, so the markers list rides along out of band.
     """
     with _reporting():
         loops.create_from_span(conn, group_id=group_id, start_ms=start_ms, end_ms=end_ms, now=now)

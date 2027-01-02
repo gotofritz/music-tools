@@ -300,13 +300,16 @@ Two keys work anywhere on the page except while you type in a box:
 
 ### Markers
 
-A marker is a point in the tune: a **section**, **phrase**, **bar**, **beat**
-or **off beat**. They belong to the track set, so every track shares them,
-and the set's drills play the bars and beats you mark (off beats not yet).
+A marker is a point in the tune: a **section**, **phrase**, **bar**, **beat**,
+**off beat** or **cue**. An off beat is halfway between two beats; a cue is
+any other point that is not part of the meter, such as a fill or the end of a
+loop. They belong to the track set, so every track shares them, and the set's
+drills play the bars and beats you mark. A script can name an off beat or a
+cue as a point, but neither is a beat of the score.
 
 Pick a tool in **marker tools**, in the player's controls, by its button or
 its key: **Esc** for the playhead (the button with the red pin), **S**
-section, **P** phrase, **M** bar, **B** beat, **O** off beat, and **L** for
+section, **P** phrase, **M** bar, **B** beat, **O** off beat, **C** cue, and **L** for
 loops (see Loops). Each button shows its key; hover over it for its name.
 
 - **While it plays**, a tool's key drops that marker where the playhead is.
@@ -323,13 +326,20 @@ fails twice the row turns red and says why, until you reload the page.
 
 Two markers are never within 50 ms of each other. A lower kind dropped on a
 higher one does nothing (a beat on a bar); a higher one raises the marker
-there (a bar on a beat makes it a bar). An off beat counts as the lowest.
+there (a bar on a beat makes it a bar). An off beat and a cue count as the
+lowest, level with each other. On the waveform a cue is a thin green line with
+a tick at each end, so it doesn't look like an off beat.
 
 Markers are named as a score is counted, and the names follow when you add or
 delete one: each kind counts from 1 and never starts again, and a marker
 counts for its own kind and every one below it. A section, three beats, a bar,
 three beats and a phrase are **S1, B2, B3, B4, M2, B6, B7, B8, P2**. The list
 shows one name, and hovering over a row shows the rest: P2 is also M3 and B9.
+Off beats (**O1**, **O2**) and cues (**C1**, **C2**) each count on their own.
+
+Off beats you had placed by hand before cues existed became cues when the app
+was upgraded, so their names went from O to C. Each drill of a set that had
+one has a note saying so: fix its script where it names them.
 
 The **markers** list has a row for each, with its name, its time in seconds
 and its kind. The **▶** that starts each row (or a double-click on the row)
@@ -406,7 +416,7 @@ There are three ways to make one, and each is one step to undo:
 - **From a stretch you drag.** A drag across the waveform loops the player over
   it, as before; **save as loop**, in **controls**, keeps it. Hold **Option**
   (Alt) while you drag and each end snaps to the nearest marker. An end that is
-  on no marker gets an **off beat** made there, so the loop has two markers to
+  on no marker gets a **cue** made there, so the loop has two markers to
   hang on; START and END count at the very ends of the tune.
 
 The **loops** list has a row for each, with its name and the times of its two
@@ -712,7 +722,7 @@ range of the tune in square brackets:
 
 A script calls a marker what the markers list calls it, and answers to all
 of its names: **S** for sections, **P** phrases, **M** bars, **B** beats and
-**O** off beats, each counted across the whole tune. A phrase that is the
+**O** off beats and **C** cues, each counted across the whole tune. A phrase that is the
 third bar is `P2`, and also `M3` and `B9`. `M7.B3` is beat 3 of bar 7, while
 `B27` is the 27th beat of the tune. Each one lasts until the next marker of
 its kind or higher: `[P2]` runs to the next phrase or section, `[M3]` to the
@@ -722,8 +732,8 @@ the names the set has.
 
 `[a:b]` runs from the start of `a` to the end of `b`. `[a..b]` stops where `b`
 starts, so `[M2..CHORUS]` plays everything up to the chorus. `START`, `END`
-and off beats are points: `[O1:O2]` plays from one off beat to the next, and
-`[O1]` alone is an error. Inside an `each bar` line, `B3` means each bar's own
+and off beats and cues are points: `[O1:O2]` plays from one off beat to the
+next, `[C1:C2]` from one cue to the next, and `[O1]` alone is an error. Inside an `each bar` line, `B3` means each bar's own
 third beat. The old `BAR7` and `BAR7.B3` are gone: write `M7` and `M7.B3`.
 
 With a set of stems, a passage can change how loud each track is, from 0 to

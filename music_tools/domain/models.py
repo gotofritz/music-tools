@@ -92,7 +92,7 @@ class Marker(BaseModel):
 
     id: int
     group_id: int
-    kind: str  # section, phrase, bar, beat or offbeat
+    kind: str  # section, phrase, bar, beat, offbeat or cue
     at_ms: int
     name: str | None = None  # a custom name, which sticks through renumbering
     laid: bool = False  # laid by a detection (or an old grid) and touched by nobody since

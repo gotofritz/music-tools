@@ -4,7 +4,7 @@ Addresses are resolved here, with the new language's own rule: a range runs
 from the start of its first unit to the *end* of its last, so `[M2:M6]`
 includes bar 6; `[M2..M6]` stops where bar 6 starts. A name is any the markers
 list gives a marker (`P2`, `M3`, `B9`, a custom name). `START`, `END` and off
-beats are points.
+beats and cues are points.
 
 A passage with level lanes under it is split into contiguous clips wherever a
 lane's level changes; only the first of them `opens_pass`. Loop variables
@@ -52,13 +52,14 @@ MAX_PITCH = 12
 
 _OLD_BAR = re.compile(r"^bar(\d+)(?:\.b(\d+))?$", re.IGNORECASE)
 _BAR_BEAT = re.compile(r"^(.+)\.b(\d+)$", re.IGNORECASE)
-_COUNTED = re.compile(r"^([spmbo])(\d+)$", re.IGNORECASE)
+_COUNTED = re.compile(r"^([spmboc])(\d+)$", re.IGNORECASE)
 _KIND_WORDS = {
     "S": ("section", "sections"),
     "P": ("phrase", "phrases"),
     "M": ("bar", "bars"),
     "B": ("beat", "beats"),
     "O": ("off beat", "off beats"),
+    "C": ("cue", "cues"),
 }
 _PLACE = re.compile(r"^t(\d+)$", re.IGNORECASE)
 _RELATIVE_BEAT = re.compile(r"^b(\d+)$", re.IGNORECASE)
@@ -426,7 +427,7 @@ class _Compiler:
     def address(self, address: Address, env: Env) -> _Span | _Point:
         """One name: a marker by any of its names, a bar's beat, START or END.
 
-        Spans for sections, phrases, bars and beats; points for off beats and
+        Spans for sections, phrases, bars and beats; points for off beats, cues and
         the two ends. A custom name wins over a counted one that clashes.
         """
         name = self.substitute(address, env)

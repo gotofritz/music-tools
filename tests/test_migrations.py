@@ -387,7 +387,7 @@ def test_migrate_012_keeps_the_drills_and_drops_their_marker_files(memory_db):
         " json_object('id', 3, 'name', 'v', 'marker_path', '/t/m.txt'));"
     )
 
-    migrate(memory_db)
+    migrate_to(memory_db, 14)  # 016 clears the undo history
 
     row = memory_db.execute("SELECT * FROM drill").fetchone()
     assert dict(row) == {
@@ -401,3 +401,130 @@ def test_migrate_012_keeps_the_drills_and_drops_their_marker_files(memory_db):
     }
     before = memory_db.execute("SELECT before FROM undo_row").fetchone()[0]
     assert "marker_path" not in before
+
+
+@pytest.fixture
+def off_beats_before_016(memory_db):
+    """Two sets at version 15: one with off beats placed by hand, one with laid ones only."""
+    _at_version(memory_db, 15)
+    at = "'2027-01-02T10:00'"
+    memory_db.executescript(
+        "INSERT INTO module (name, slug, log_group, position)"
+        " VALUES ('SONGS', 'songs', 'REPERTOIRE', 0);"
+        "INSERT INTO exercise (module_id, name) VALUES (1, 'x');"
+        "INSERT INTO media_group (id, exercise_id, position, added_at)"
+        f" VALUES (1, 1, 0, {at}), (2, 1, 1, {at});"
+        "INSERT INTO marker (id, group_id, kind, at_ms, name, laid) VALUES"
+        " (1, 1, 'section', 0, NULL, 0),"
+        " (2, 1, 'phrase', 1000, NULL, 0),"
+        " (3, 1, 'bar', 2000, NULL, 1),"
+        " (4, 1, 'beat', 2500, NULL, 1),"
+        " (5, 1, 'offbeat', 2750, NULL, 1),"
+        " (6, 1, 'offbeat', 3100, 'fill', 0),"
+        " (7, 1, 'offbeat', 3900, NULL, 0),"
+        " (8, 2, 'bar', 0, NULL, 0),"
+        " (9, 2, 'offbeat', 250, NULL, 1);"
+        "INSERT INTO loop (id, group_id, start_marker_id, end_marker_id, created_at)"
+        f" VALUES (1, 1, 6, 7, {at});"
+        "INSERT INTO drill (id, group_id, name, source, note, created_at, updated_at) VALUES"
+        f" (1, 1, 'verse', '[O2:O3]', NULL, {at}, {at}),"
+        f" (2, 1, 'chorus', '[M1]', 'M2 is now M3', {at}, {at}),"
+        f" (3, 2, 'intro', '[M1]', NULL, {at}, {at});"
+        "INSERT INTO undo_step (id, label, day, kind, created_at)"
+        f" VALUES (1, 'add O3', '2027-01-02', 'undo', {at});"
+        "INSERT INTO undo_row (step_id, tbl, row_id, before) VALUES (1, 'marker', 7, NULL);"
+    )
+
+
+NOTE_016 = "off beats placed by hand are now cues: O names are now C names"
+
+
+# @openspec track-markers#off-beats-sorted
+def test_migrate_016_makes_hand_placed_off_beats_cues(memory_db, off_beats_before_016):
+    migrate(memory_db)
+
+    rows = memory_db.execute("SELECT id, group_id, kind, at_ms, name, laid FROM marker ORDER BY id")
+    assert [tuple(row) for row in rows] == [
+        (1, 1, "section", 0, None, 0),
+        (2, 1, "phrase", 1000, None, 0),
+        (3, 1, "bar", 2000, None, 1),
+        (4, 1, "beat", 2500, None, 1),
+        (5, 1, "offbeat", 2750, None, 1),
+        (6, 1, "cue", 3100, "fill", 0),
+        (7, 1, "cue", 3900, None, 0),
+        (8, 2, "bar", 0, None, 0),
+        (9, 2, "offbeat", 250, None, 1),
+    ]
+    loop = memory_db.execute("SELECT group_id, start_marker_id, end_marker_id FROM loop")
+    assert [tuple(row) for row in loop] == [(1, 6, 7)]
+    assert "marker_group" in names(memory_db, "index")
+
+
+# @openspec track-markers#drills-told
+def test_migrate_016_notes_the_drills_of_a_set_with_hand_placed_off_beats(
+    memory_db, off_beats_before_016
+):
+    migrate(memory_db)
+
+    rows = memory_db.execute("SELECT id, source, note FROM drill ORDER BY id")
+    assert [tuple(row) for row in rows] == [
+        (1, "[O2:O3]", NOTE_016),
+        (2, "[M1]", f"M2 is now M3\n{NOTE_016}"),
+        (3, "[M1]", None),
+    ]
+
+
+# @openspec track-markers#nothing-to-sort
+def test_migrate_016_notes_no_drill_without_hand_placed_off_beats(memory_db):
+    _at_version(memory_db, 15)
+    at = "'2027-01-02T10:00'"
+    memory_db.executescript(
+        "INSERT INTO module (name, slug, log_group, position)"
+        " VALUES ('SONGS', 'songs', 'REPERTOIRE', 0);"
+        "INSERT INTO exercise (module_id, name) VALUES (1, 'x');"
+        f"INSERT INTO media_group (id, exercise_id, position, added_at) VALUES (1, 1, 0, {at});"
+        "INSERT INTO marker (group_id, kind, at_ms, laid) VALUES (1, 'offbeat', 250, 1);"
+        "INSERT INTO drill (group_id, name, source, created_at, updated_at)"
+        f" VALUES (1, 'intro', '[O1]', {at}, {at});"
+    )
+
+    migrate(memory_db)
+
+    assert memory_db.execute("SELECT note FROM drill").fetchone()[0] is None
+
+
+def test_migrate_016_clears_the_undo_history(memory_db, off_beats_before_016):
+    migrate(memory_db)
+
+    assert memory_db.execute("SELECT count(*) FROM undo_step").fetchone()[0] == 0
+    assert memory_db.execute("SELECT count(*) FROM undo_row").fetchone()[0] == 0
+
+
+def test_migrate_016_keeps_foreign_keys_on_afterwards(memory_db, off_beats_before_016):
+    migrate(memory_db)
+
+    assert memory_db.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+    assert memory_db.execute("PRAGMA foreign_key_check").fetchall() == []
+    memory_db.execute("DELETE FROM marker WHERE id = 6")  # the loop still follows its ends
+    assert memory_db.execute("SELECT count(*) FROM loop").fetchone()[0] == 0
+
+
+def test_a_migration_with_foreign_keys_off_fails_on_a_broken_reference(
+    memory_db, tmp_path, monkeypatch
+):
+    from music_tools.db import migrate as migrate_module
+
+    newest = latest_version()
+    for _, path in available_migrations():
+        (tmp_path / path.name).write_text(path.read_text())
+    (tmp_path / "999_broken.sql").write_text(
+        "-- foreign keys: off\nINSERT INTO exercise (module_id, name) VALUES (404, 'orphan');\n"
+    )
+    monkeypatch.setattr(migrate_module, "MIGRATIONS_DIR", tmp_path)
+
+    with pytest.raises(MigrationError, match=r"999_broken\.sql"):
+        migrate(memory_db)
+
+    assert user_version(memory_db) == newest
+    assert memory_db.execute("SELECT count(*) FROM exercise").fetchone()[0] == 0
+    assert memory_db.execute("PRAGMA foreign_keys").fetchone()[0] == 1

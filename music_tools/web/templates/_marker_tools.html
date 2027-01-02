@@ -8,7 +8,7 @@
   {% for tool, key, name, label in [("playhead", "Escape", "playhead", "ESC"), ("section", "s", "section", "S"),
                                    ("phrase", "p", "phrase", "P"), ("bar", "m", "bar", "M"),
                                    ("beat", "b", "beat", "B"), ("offbeat", "o", "off beat", "O"),
-                                   ("loop", "l", "loop", "L")] %}
+                                   ("cue", "c", "cue", "C"), ("loop", "l", "loop", "L")] %}
   <button type="button" class="tool" data-tool="{{ tool }}" aria-keyshortcuts="{{ key }}"
           aria-label="{{ name }}" title="{{ name }} ({{ label }})"
           aria-pressed="{{ "true" if tool == "playhead" else "false" }}">

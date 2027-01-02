@@ -48,6 +48,7 @@ def test_the_tools_are_offered_with_their_keys(client, stems):
         ("bar", "m", "bar (M)"),
         ("beat", "b", "beat (B)"),
         ("offbeat", "o", "off beat (O)"),
+        ("cue", "c", "cue (C)"),
         ("loop", "l", "loop (L)"),
     ]:
         button = section(tools, f'data-tool="{tool}"', "</button>")
@@ -66,6 +67,7 @@ def test_the_studio_declares_its_keys(client, stems):
 
     assert 'aria-keyshortcuts="Space Enter"' in page
     assert 'aria-keyshortcuts="m"' in page
+    assert 'aria-keyshortcuts="c"' in page
 
 
 # @openspec studio#listed
@@ -484,7 +486,7 @@ def test_each_row_starts_with_a_play_icon_and_shows_its_kind_in_a_pulldown(clien
     kind = section(found, "<select", "</select>")
     assert f'hx-post="/studio/{stems}/markers/kind"' in kind
     assert f'"id": {bar.id}' in kind
-    for value in ("section", "phrase", "bar", "beat", "offbeat"):
+    for value in ("section", "phrase", "bar", "beat", "offbeat", "cue"):
         assert f'value="{value}"' in kind
     assert '<option value="bar" selected>' in kind
 
@@ -527,5 +529,25 @@ def test_the_toolbar_has_change_type_delete_and_a_filter(client, conn, stems):
     assert 'class="change-kind" hidden' in tools
     assert f'data-kind-url="/studio/{stems}/markers/kind"' in tools
     assert 'class="delete-markers" disabled' in tools
-    for kind in ("section", "phrase", "bar", "beat", "offbeat"):
+    for kind in ("section", "phrase", "bar", "beat", "offbeat", "cue"):
         assert f'name="show" value="{kind}" checked' in tools
+        assert f'<option value="{kind}"' in tools
+
+
+# @openspec studio#hiding-cues
+def test_a_cue_row_is_marked_as_a_cue_so_its_box_hides_it(client, conn, stems):
+    from pathlib import Path
+
+    from music_tools.web import deps
+
+    cue = add(conn, stems, "cue", 1000)
+    off = add(conn, stems, "offbeat", 2000)
+
+    page = client.get(f"/studio/{stems}").text
+
+    assert f'class="marker-row marker-cue" data-id="{cue.id}"' in page
+    assert f'class="marker-row marker-offbeat" data-id="{off.id}"' in page
+    tools = section(page, 'class="markers-toolbar"', "</form>")
+    assert 'name="show" value="cue" checked> cue' in tools
+    css = (Path(deps.__file__).parent / "static" / "app.css").read_text()
+    assert ".markers-list.hide-cue .marker-cue" in css

@@ -141,6 +141,7 @@ tr.active {
   --playhead: #d33;
   --loop: rgba(91, 122, 153, 0.18);
   --marker: #a0522d;
+  --cue: #2e8b57;
   --side: 4.6rem;
 }
 
@@ -1383,7 +1384,8 @@ fieldset {
 .markers-list.hide-phrase .marker-phrase,
 .markers-list.hide-bar .marker-bar,
 .markers-list.hide-beat .marker-beat,
-.markers-list.hide-offbeat .marker-offbeat { display: none; }
+.markers-list.hide-offbeat .marker-offbeat,
+.markers-list.hide-cue .marker-cue { display: none; }
 .markers-filter label { white-space: nowrap; }
 
 /* The catalogue's search, above the columns: the finder's look, any module. */
