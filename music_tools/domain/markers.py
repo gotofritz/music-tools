@@ -9,12 +9,12 @@ Either way the caller gets the marker that is there. Names are worked out in
 
 import re
 import sqlite3
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import datetime
 
 from music_tools.db import repository as repo
-from music_tools.domain import drills, marker_grid, media, undo
+from music_tools.domain import beat_detection, drills, marker_grid, media, undo
 from music_tools.domain import render as renders
 from music_tools.domain.marker_names import KINDS, Named, changes, names, rank
 from music_tools.domain.models import Marker
@@ -118,51 +118,77 @@ def delete_many(
             repo.delete_marker(conn, marker.id)
 
 
-def lay_grid(
+#: A detected bar this close to a bar placed by hand is not laid: the hand's wins.
+NEAR_HAND_MS = 150
+
+
+def detect(
     conn: sqlite3.Connection,
     *,
     group_id: int,
     marker_ids: list[int],
-    bars: int,
-    beats: int,
+    start: bool,
+    end: bool,
+    with_beats: bool,
     offbeats: bool,
     phrase_every: int,
     now: datetime,
+    find: Callable[..., beat_detection.Detection] = beat_detection.detect,
 ) -> list[Marker]:
-    """A grid over the tune from two bar markers, in place of the last one: one step.
+    """Bars from the audio between two markers, START or END among them: one step.
 
-    The last grid's markers that nobody touched go first. Each grid point then
+    The laid markers between them that nobody touched go first. Each point then
     follows the moment rule, so a marker placed by hand stays as it is, or is
-    raised in place.
+    raised in place; and no bar is laid within `NEAR_HAND_MS` of a hand's bar.
+    `find` is what detects, `beat_detection.detect` unless a test says otherwise.
     """
-    if len(set(marker_ids)) != 2:
-        raise BadMarkerError("pick two bar markers to lay a grid from")
-    picked = _of_group(conn, group_id=group_id, marker_ids=marker_ids)
-    if any(rank(m.kind) < rank("bar") for m in picked):
-        raise BadMarkerError("pick two bar markers to lay a grid from")
-    length = tune_ms(conn, group_id=group_id)
-    if length is None:
-        raise BadMarkerError("this set has no track to lay a grid over")
-    try:
-        grid = marker_grid.lay(
-            first_ms=picked[0].at_ms,
-            second_ms=picked[1].at_ms,
-            bars=bars,
-            beats=beats,
-            offbeats=offbeats,
-            phrase_every=phrase_every,
-            length_ms=length,
-        )
-    except marker_grid.BadGridError as wrong:
-        raise BadMarkerError(str(wrong)) from None
-    counted = sum(rank(kind) >= rank("bar") for kind, _ in grid)
+    picked = (
+        [m.at_ms for m in _of_group(conn, group_id=group_id, marker_ids=marker_ids)]
+        if marker_ids
+        else []
+    )
+    if start:
+        picked.append(0)
+    if end:
+        length = tune_ms(conn, group_id=group_id)
+        if length is None:
+            raise BadMarkerError("this set has no track to detect bars in")
+        picked.append(length)
+    if len(picked) != 2:
+        raise BadMarkerError("pick two markers, START and END among them, to detect between")
+    low, high = sorted(picked)
+    found = find(conn, group_id=group_id)
+    points = marker_grid.detected(
+        beats_ms=found.beats_ms,
+        downbeats_ms=found.downbeats_ms,
+        from_ms=low,
+        to_ms=high,
+        beats=with_beats,
+        offbeats=offbeats and with_beats,
+        phrase_every=phrase_every,
+    )
+    hands = [
+        m.at_ms
+        for m in repo.markers_for_group(conn, group_id=group_id)
+        if not m.laid and rank(m.kind) >= rank("bar")
+    ]
+    points = [
+        (kind, at_ms)
+        for kind, at_ms in points
+        if rank(kind) < rank("bar") or all(abs(at_ms - hand) > NEAR_HAND_MS for hand in hands)
+    ]
+    counted = sum(rank(kind) >= rank("bar") for kind, _ in points)
+    if not counted:
+        raise BadMarkerError("no bars were found between those two markers")
     with (
-        undo.step(conn, label=f"lay a grid of {counted} bars", now=now),
+        undo.step(conn, label=f"detect {counted} bars", now=now),
         noting(conn, group_id=group_id, now=now),
     ):
-        _clear(conn, group_id=group_id)
+        for marker in repo.markers_for_group(conn, group_id=group_id):
+            if marker.laid and low <= marker.at_ms <= high:
+                repo.delete_marker(conn, marker.id)
         laid = []
-        for kind, at_ms in grid:
+        for kind, at_ms in points:
             there = _on_moment(conn, group_id=group_id, at_ms=at_ms)
             if there is None:
                 laid.append(
@@ -173,25 +199,27 @@ def lay_grid(
         return laid
 
 
-def clear_grid(conn: sqlite3.Connection, *, group_id: int, now: datetime) -> None:
-    """The grid's markers that nobody touched, gone in one step."""
-    if not any(m.laid for m in repo.markers_for_group(conn, group_id=group_id)):
-        raise BadMarkerError("there is no grid to clear")
+def clear(
+    conn: sqlite3.Connection, *, group_id: int, manual: bool, automatic: bool, now: datetime
+) -> None:
+    """The set's manual markers, its automatic ones (laid, untouched), or both: one step."""
+    if not manual and not automatic:
+        raise BadMarkerError("nothing to clear: tick manual, automatic or both")
+    present = repo.markers_for_group(conn, group_id=group_id)
+    for wanted, laid, word in ((manual, False, "manual"), (automatic, True, "automatic")):
+        if wanted and not any(m.laid == laid for m in present):
+            raise BadMarkerError(f"there are no {word} markers to clear")
+    gone = [m for m in present if (automatic if m.laid else manual)]
     with (
-        undo.step(conn, label="clear the grid", now=now),
+        undo.step(conn, label=f"delete {len(gone)} markers", now=now),
         noting(conn, group_id=group_id, now=now),
     ):
-        _clear(conn, group_id=group_id)
-
-
-def _clear(conn: sqlite3.Connection, *, group_id: int) -> None:
-    for marker in repo.markers_for_group(conn, group_id=group_id):
-        if marker.laid:
+        for marker in gone:
             repo.delete_marker(conn, marker.id)
 
 
 def _fits(there: Marker, kind: str) -> bool:
-    """Whether a grid point of `kind` leaves the marker on its moment as it is."""
+    """Whether a laid point of `kind` leaves the marker on its moment as it is."""
     if (there.kind == "offbeat") != (kind == "offbeat"):
         return True  # a beat and an off beat never share: the hand's one wins
     return rank(there.kind) >= rank(kind)

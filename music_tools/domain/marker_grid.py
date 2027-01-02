@@ -1,53 +1,38 @@
-"""A grid of markers worked out from two bar times and a meter.
+"""Which markers a detection lays between two times.
 
-Pure: no I/O. Beats lie at equal steps from the first bar, both ways, over the
-tune `[0, length)`; every `beats`-th is a bar, and every `phrase_every`-th bar
-a phrase, counted from the first pick. Off beats lie halfway between beats.
-Times are worked out from the first pick each time and rounded only at the
-end, so a long tune does not drift.
+Pure: no I/O. A bar on each downbeat; if asked, a beat on each other beat and
+an off beat halfway between each two beats; and, if asked, every
+`phrase_every`-th bar a phrase, counted from the first bar laid. Only what lies
+from `from_ms` to `to_ms`, both included, is laid.
 """
 
-import math
-
-#: The shortest bar a grid lays, in milliseconds.
-SHORTEST_BAR_MS = 200
+from itertools import pairwise
 
 
-class BadGridError(ValueError):
-    """A grid that cannot be laid as asked."""
-
-
-def lay(
+def detected(
     *,
-    first_ms: int,
-    second_ms: int,
-    bars: int,
-    beats: int,
+    beats_ms: list[int],
+    downbeats_ms: list[int],
+    from_ms: int,
+    to_ms: int,
+    beats: bool,
     offbeats: bool,
     phrase_every: int,
-    length_ms: int,
 ) -> list[tuple[str, int]]:
-    """Each `(kind, at_ms)` of the grid, in time order."""
-    if bars < 1:
-        raise BadGridError("bars between the two picks is a whole number from 1")
-    if beats < 1:
-        raise BadGridError("beats in a bar is a whole number from 1")
-    first, second = sorted((first_ms, second_ms))
-    bar = (second - first) / bars
-    if bar < SHORTEST_BAR_MS:
-        raise BadGridError(f"a bar that short is not a bar: keep it {SHORTEST_BAR_MS} ms or more")
-    beat = bar / beats
-    grid: list[tuple[str, float]] = []
-    for i in range(math.ceil(-first / beat), math.ceil((length_ms - first) / beat)):
-        at = first + i * beat
-        if i % beats:
-            grid.append(("beat", at))
-        elif phrase_every and (i // beats) % phrase_every == 0:
-            grid.append(("phrase", at))
-        else:
-            grid.append(("bar", at))
-        if offbeats and 0 <= at + beat / 2 < length_ms:
-            grid.append(("offbeat", at + beat / 2))
-    if offbeats and grid and grid[0][1] - beat / 2 >= 0:
-        grid.insert(0, ("offbeat", grid[0][1] - beat / 2))  # before the first beat
-    return [(kind, round(at)) for kind, at in grid]
+    """Each `(kind, at_ms)` to lay, in time order."""
+
+    def inside(at: int) -> bool:
+        return from_ms <= at <= to_ms
+
+    downs = sorted(at for at in set(downbeats_ms) if inside(at))
+    points: list[tuple[str, int]] = [
+        ("phrase" if phrase_every and index % phrase_every == 0 else "bar", at)
+        for index, at in enumerate(downs)
+    ]
+    if beats:
+        every = sorted(set(beats_ms) | set(downbeats_ms))
+        points += [("beat", at) for at in every if inside(at) and at not in downs]
+        if offbeats:
+            halves = (round((one + two) / 2) for one, two in pairwise(every))
+            points += [("offbeat", at) for at in halves if inside(at)]
+    return sorted(points, key=lambda point: point[1])

@@ -306,96 +306,150 @@ def test_another_sets_markers_are_refused(client, conn, stems, phrase):
     assert len(listed(conn, stems)) == 5
 
 
-# The grid
+# Detecting and clearing
 
 
-# @openspec studio#grid-form
-def test_the_grid_form_sits_in_the_toolbar_over_the_markers_list(client, conn, stems):
+def toolbar(page: str) -> str:
+    form = page[page.index('class="markers-toolbar"') :]
+    return form[: form.index("</form>")]
+
+
+# @openspec studio#detect-form
+def test_the_detect_form_sits_in_the_toolbar_over_the_markers_list(client, conn, stems, detector):
     page = client.get(f"/studio/{stems}").text
 
-    form = page[page.index('class="markers-toolbar"') :]
-    form = form[: form.index("</form>")]
+    form = toolbar(page)
     assert page.index('class="markers-toolbar"') < page.index('id="markers-list"')
-    assert f'data-grid-url="/studio/{stems}/markers/grid"' in form
+    assert f'data-detect-url="/studio/{stems}/markers/detect"' in form
     for box in (
-        'name="beats" value="4"',
-        'name="bars" value="1"',
-        'name="phrase_every" value="4"',
-        'name="offbeats"',
-        'name="phrases" value="true">',
         'name="with_beats" value="true">',
+        'name="offbeats" value="true">',
+        'name="phrases" value="true">',
+        'name="phrase_every" value="4"',
     ):
         assert box in form
-    assert 'class="lay-grid" disabled' in form
-    assert f'data-clear-url="/studio/{stems}/markers/grid/clear"' in form
+    assert 'class="detect-bars" disabled' in form
+    assert 'name="bars"' not in form and "lay-grid" not in form
 
 
-# @openspec studio#grid-laid-from-the-list
-def test_a_grid_laid_answers_with_the_markers_list(client, conn, stems):
-    ids = [str(add(conn, stems, "bar", at).id) for at in (500, 1500)]
+# @openspec studio#no-detector
+def test_without_the_detector_detect_bars_names_make_beat_this(
+    client, conn, stems, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("MUSIC_TOOLS_BEAT_THIS", str(tmp_path / "nowhere"))
 
+    form = toolbar(client.get(f"/studio/{stems}").text)
+
+    button = section(form, 'class="detect-bars"', "</button>")
+    assert "data-missing" in button and "make beat-this" in button
+
+
+# @openspec studio#detected-from-the-list
+def test_detect_bars_answers_with_the_markers_list(client, conn, stems, detector):
     response = client.post(
-        f"/studio/{stems}/markers/grid",
-        data={
-            "id": ids,
-            "with_beats": "true",
-            "beats": "4",
-            "bars": "1",
-            "phrase_every": "0",
-        },
+        f"/studio/{stems}/markers/detect",
+        data={"start": "true", "end": "true"},
         headers=HTMX,
     )
 
     assert response.status_code == 200
-    assert 'id="markers-list"' in response.text
-    assert response.text.count('data-laid="true"') == 14  # 16 beats, less the picks
-    assert [kind for _, kind, _ in listed(conn, stems)].count("bar") == 4
+    assert response.text.lstrip().startswith('<div id="markers-list"')
+    assert response.text.count('data-laid="true"') == 2
+    assert [at for _, _, at in listed(conn, stems)] == [1000, 3000]
 
 
-def test_a_grid_refused_says_why(client, conn, stems):
-    one = str(add(conn, stems, "bar", 500).id)
+def test_detect_bars_lays_beats_off_beats_and_phrases_when_ticked(client, conn, stems, detector):
+    data = {"start": "true", "end": "true", "offbeats": "true", "phrase_every": "2"}
+
+    client.post(f"/studio/{stems}/markers/detect", data=data, headers=HTMX)
+    alone = {kind for _, kind, _ in listed(conn, stems)}
+    client.post(
+        f"/studio/{stems}/markers/detect",
+        data=data | {"with_beats": "true", "phrases": "true"},
+        headers=HTMX,
+    )
+
+    assert alone == {"bar"}
+    kinds = [kind for _, kind, _ in listed(conn, stems)]
+    assert kinds.count("phrase") == 1 and kinds.count("beat") == 4 and "offbeat" in kinds
+
+
+def test_detect_bars_between_a_marker_and_end(client, conn, stems, detector):
+    mark = add(conn, stems, "beat", 2000)
+
+    client.post(
+        f"/studio/{stems}/markers/detect",
+        data={"id": [str(mark.id)], "end": "true"},
+        headers=HTMX,
+    )
+
+    assert [at for _, _, at in listed(conn, stems)] == [2000, 3000]
+
+
+# @openspec studio#refused
+def test_detect_bars_refused_leaves_the_list_and_says_why(client, conn, stems, detector):
+    add(conn, stems, "bar", 500)
+    detector.fail()
+
+    failed = client.post(
+        f"/studio/{stems}/markers/detect", data={"start": "true", "end": "true"}, headers=HTMX
+    )
+    one = client.post(f"/studio/{stems}/markers/detect", data={"start": "true"}, headers=HTMX)
+
+    assert failed.status_code == 400 and "cannot decode the file" in failed.text
+    assert one.status_code == 400 and "two markers" in one.text
+    assert listed(conn, stems) == [("M1", "bar", 500)]
+
+
+def test_detect_bars_without_the_detector_is_503(client, conn, stems, monkeypatch, tmp_path):
+    monkeypatch.setenv("MUSIC_TOOLS_BEAT_THIS", str(tmp_path / "nowhere"))
 
     response = client.post(
-        f"/studio/{stems}/markers/grid",
-        data={"id": [one], "beats": "4", "bars": "1", "phrase_every": "4"},
-        headers=HTMX,
+        f"/studio/{stems}/markers/detect", data={"start": "true", "end": "true"}, headers=HTMX
+    )
+
+    assert response.status_code == 503
+    assert "make beat-this" in response.text
+
+
+# @openspec studio#boxes-follow-the-set
+def test_the_clear_boxes_follow_what_the_set_has(client, conn, stems):
+    add(conn, stems, "bar", 500)
+
+    page = client.get(f"/studio/{stems}").text
+    form = toolbar(page)
+    listing = section(page, 'id="markers-list"', "</table>")
+
+    assert f'data-clear-url="/studio/{stems}/markers/clear"' in form
+    assert 'name="manual" value="true">' in form
+    assert 'name="automatic" value="true" checked>' in form
+    assert 'class="clear-markers" disabled' in form
+    assert "data-laid" not in listing  # so markers.js greys out the automatic box
+
+
+# @openspec studio#cleared-from-the-list
+def test_clear_markers_answers_with_the_markers_list(client, conn, stems, detector):
+    add(conn, stems, "bar", 500)
+    client.post(
+        f"/studio/{stems}/markers/detect", data={"start": "true", "end": "true"}, headers=HTMX
+    )
+
+    response = client.post(
+        f"/studio/{stems}/markers/clear", data={"automatic": "true"}, headers=HTMX
+    )
+
+    assert response.status_code == 200
+    assert "data-laid" not in response.text
+    assert listed(conn, stems) == [("M1", "bar", 500)]
+
+
+def test_clear_markers_with_nothing_of_that_kind_says_why(client, conn, stems):
+    response = client.post(
+        f"/studio/{stems}/markers/clear", data={"automatic": "true"}, headers=HTMX
     )
 
     assert response.status_code == 400
-    assert "two bar markers" in response.text
-
-
-def test_the_grid_is_cleared_from_the_list(client, conn, stems):
-    ids = [add(conn, stems, "bar", at).id for at in (500, 1500)]
-    markers.lay_grid(
-        conn,
-        group_id=stems,
-        marker_ids=ids,
-        bars=1,
-        beats=4,
-        offbeats=True,
-        phrase_every=0,
-        now=NOW,
-    )
-
-    response = client.post(f"/studio/{stems}/markers/grid/clear", headers=HTMX)
-
-    assert response.status_code == 200
-    assert 'data-laid="true"' not in response.text
-    assert len(listed(conn, stems)) == 2
-
-
-# @openspec studio#grid-laid-from-the-list
-def test_phrases_are_laid_only_when_asked_for(client, conn, stems):
-    ids = [str(add(conn, stems, "bar", at).id) for at in (500, 1500)]
-    grid = {"id": ids, "beats": "4", "bars": "1", "phrase_every": "2"}
-
-    client.post(f"/studio/{stems}/markers/grid", data=grid, headers=HTMX)
-    without = [kind for _, kind, _ in listed(conn, stems)].count("phrase")
-    client.post(f"/studio/{stems}/markers/grid", data=grid | {"phrases": "true"}, headers=HTMX)
-
-    assert without == 0
-    assert [kind for _, kind, _ in listed(conn, stems)].count("phrase") == 2
+    assert "no automatic markers" in response.text
 
 
 # @openspec studio#start-and-end-listed
@@ -414,17 +468,6 @@ def test_the_list_starts_with_start_and_ends_with_end(client, conn, stems):
         f"/studio/{stems}/markers", data={"kind": "beat", "at_ms": "900"}, headers=HTMX
     )
     assert answer.text.count('class="marker-end"') == 2
-
-
-# @openspec studio#grid-laid-from-the-list
-def test_beats_and_off_beats_are_laid_only_when_asked_for(client, conn, stems):
-    ids = [str(add(conn, stems, "bar", at).id) for at in (500, 1500)]
-    grid = {"id": ids, "beats": "4", "bars": "1", "offbeats": "true"}
-
-    client.post(f"/studio/{stems}/markers/grid", data=grid, headers=HTMX)
-
-    assert {kind for _, kind, _ in listed(conn, stems)} == {"bar"}
-    assert [at for _, _, at in listed(conn, stems)] == [500, 1500, 2500, 3500]
 
 
 # Row tools, toolbar tools

@@ -1330,10 +1330,24 @@ fieldset {
   padding-bottom: 0.5rem;
   border-bottom: 1px solid #ddd;
   display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+/* One row for each job, its name first: selected, show, detect, clear. The
+   options come before the button they go with. */
+.markers-toolbar .tool-row {
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1fr);
+  align-items: baseline;
+}
+.markers-toolbar .tool-label { color: GrayText; }
+.markers-toolbar .tools {
+  display: flex;
   flex-wrap: wrap;
   gap: 0.3rem 0.6rem;
   align-items: center;
 }
+.markers-toolbar .together { white-space: nowrap; }
 .markers-toolbar input[type="number"] { width: 3.5em; }
 
 /* START and END: plain text, lined up with the boxes of the rows between. */
