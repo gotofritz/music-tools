@@ -11,33 +11,51 @@
 {% set KIND_WORDS = [("section", "section"), ("phrase", "phrase"), ("bar", "bar"), ("beat", "beat"), ("offbeat", "off beat")] %}
 <form class="markers-toolbar" data-detect-url="/studio/{{ group.id }}/markers/detect"
       data-clear-url="/studio/{{ group.id }}/markers/clear">
-  <button type="button" class="create-loops" data-loops-url="/studio/{{ group.id }}/loops/run"
-          title="a loop between each two selected markers next to each other" disabled>create loops</button>
-  <span class="change-kind" hidden data-kind-url="/studio/{{ group.id }}/markers/kind">
-    <select name="to_kind" aria-label="the kind to give the selected markers">
-      {% for kind, word in KIND_WORDS %}<option value="{{ kind }}"{% if kind == "bar" %} selected{% endif %}>{{ word }}</option>{% endfor %}
-    </select>
-    <button type="button" class="retype" title="give every selected marker this kind">change type</button>
-  </span>
-  <button type="button" class="delete-markers" disabled title="delete the selected markers (Delete)">delete</button>
-  <span class="markers-filter" title="show these kinds in the list">show
-    {% for kind, word in KIND_WORDS %}<label><input type="checkbox" name="show" value="{{ kind }}" checked> {{ word }}</label>
-    {% endfor %}
-  </span>
-  <label><input type="checkbox" name="with_beats" value="true"> beats,</label>
-  <label title="halfway between beats: only with beats"><input type="checkbox" name="offbeats" value="true"> off beats,</label>
-  <label><input type="checkbox" name="phrases" value="true"> a phrase every</label>
-  <label><input type="number" name="phrase_every" value="4" min="1" size="2" aria-label="bars to a phrase"
-         title="bars to a phrase, counted from the first bar detected"> bars</label>
-  {% if detector %}
-  <button type="submit" class="detect-bars" disabled
-          title="pick two markers in the list, START and END among them, then lay bars from the audio between them">detect bars</button>
-  {% else %}
-  <button type="submit" class="detect-bars" disabled data-missing
-          title="beat-this is not installed: run make beat-this (it needs Rust), then reload">detect bars</button>
-  {% endif %}
-  <button type="button" class="clear-markers" disabled
-          title="remove the markers of the kinds ticked: one undo brings them back">clear markers</button>
-  <label title="markers you placed or edited"><input type="checkbox" name="manual" value="true"> manual</label>
-  <label title="markers detected and not touched since"><input type="checkbox" name="automatic" value="true" checked> automatic</label>
+  <div class="tool-row" title="what to do with the markers selected in the list">
+    <span class="tool-label">selected</span>
+    <span class="tools">
+      <button type="button" class="create-loops" data-loops-url="/studio/{{ group.id }}/loops/run"
+              title="a loop between each two selected markers next to each other" disabled>create loops</button>
+      <span class="change-kind" hidden data-kind-url="/studio/{{ group.id }}/markers/kind">
+        <select name="to_kind" aria-label="the kind to give the selected markers">
+          {% for kind, word in KIND_WORDS %}<option value="{{ kind }}"{% if kind == "bar" %} selected{% endif %}>{{ word }}</option>{% endfor %}
+        </select>
+        <button type="button" class="retype" title="give every selected marker this kind">change type</button>
+      </span>
+      <button type="button" class="delete-markers" disabled title="delete the selected markers (Delete)">delete</button>
+    </span>
+  </div>
+  <div class="tool-row markers-filter" title="show these kinds in the list">
+    <span class="tool-label">show</span>
+    <span class="tools">
+      {% for kind, word in KIND_WORDS %}<label><input type="checkbox" name="show" value="{{ kind }}" checked> {{ word }}</label>
+      {% endfor %}
+    </span>
+  </div>
+  <div class="tool-row" title="lay bars from the audio between two selected markers; START and END count">
+    <span class="tool-label">detect</span>
+    <span class="tools">
+      <label><input type="checkbox" name="with_beats" value="true"> beats</label>
+      <label title="halfway between beats: only with beats"><input type="checkbox" name="offbeats" value="true"> off beats</label>
+      <span class="together"><label><input type="checkbox" name="phrases" value="true"> a phrase every</label>
+      <label><input type="number" name="phrase_every" value="4" min="1" size="2" aria-label="bars to a phrase"
+             title="bars to a phrase, counted from the first bar detected"> bars</label></span>
+      {% if detector %}
+      <button type="submit" class="detect-bars" disabled
+              title="select two markers in the list, START and END among them, then lay bars from the audio between them">detect bars</button>
+      {% else %}
+      <button type="submit" class="detect-bars" disabled data-missing
+              title="beat-this is not installed: run make beat-this (it needs Rust), then reload">detect bars</button>
+      {% endif %}
+    </span>
+  </div>
+  <div class="tool-row" title="remove markers of the kinds ticked: one undo brings them back">
+    <span class="tool-label">clear</span>
+    <span class="tools">
+      <label title="markers you placed or edited"><input type="checkbox" name="manual" value="true"> manual</label>
+      <label title="markers detected and not touched since"><input type="checkbox" name="automatic" value="true" checked> automatic</label>
+      <button type="button" class="clear-markers" disabled
+              title="remove the markers of the kinds ticked: one undo brings them back">clear markers</button>
+    </span>
+  </div>
 </form>

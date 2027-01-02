@@ -81,7 +81,10 @@
   }
   document.addEventListener("change", function (event) {
     if (event.target.closest && event.target.closest(".markers-filter")) show();
-    if (event.target.name === "manual" || event.target.name === "automatic") clearable();
+    if (event.target.name === "manual" || event.target.name === "automatic") {
+      delete event.target.dataset.wanted;
+      clearable();
+    }
   });
 
   // Clear markers: a box for each kind, greyed out while the list has none of
@@ -98,8 +101,13 @@
   function clearable() {
     var any = false;
     clearBoxes().forEach(function (pair) {
-      pair[0].disabled = !pair[1];
-      if (pair[1] && pair[0].checked) any = true;
+      var box = pair[0];
+      // A box greyed out shows unticked, so it never reads as on; it is ticked
+      // again when there is something of its kind to clear.
+      if (!pair[1] && box.checked) { box.dataset.wanted = "true"; box.checked = false; }
+      if (pair[1] && box.dataset.wanted) { box.checked = true; delete box.dataset.wanted; }
+      box.disabled = !pair[1];
+      if (pair[1] && box.checked) any = true;
     });
     var button = document.querySelector(".markers-toolbar .clear-markers");
     if (button) button.disabled = !any;
