@@ -1,0 +1,15 @@
+{# A spike (`?ui=lit`): the player as one Lit component, `static/beemo/studio-wave.js`.
+   Each <beemo-track> is a lane; with the JavaScript off, its <audio controls>
+   is what shows. The component reads the markers from `#markers-list`, as the
+   canvas does, and listens for the same events the list and the loops send. #}
+<beemo-studio-wave group="{{ card.group.id }}" data-set="{{ 1 if card.is_set else 0 }}"
+                   aria-keyshortcuts="Space Enter S P M B O C">
+  {% for track in card.sources %}
+  {% set name = track.label or file_name(track.path) %}
+  <beemo-track name="{{ name }}" audio="/media/{{ track.id }}/audio" peaks="/media/{{ track.id }}/peaks"
+               gain="{{ "%g" | format(track.gain) }}" muted="{{ 1 if track.muted else 0 }}"
+               offset-ms="{{ track.offset_ms }}">
+    <audio controls preload="metadata" src="/media/{{ track.id }}/audio"></audio>
+  </beemo-track>
+  {% endfor %}
+</beemo-studio-wave>

@@ -84,6 +84,25 @@ def test_only_the_studio_is_as_wide_as_the_window(client, stems):
     assert 'class="wide"' not in body(client.get("/").text)
 
 
+# A spike, not yet specified: the waveform as a Lit component, on request only.
+def test_the_studio_ui_lit_swaps_the_player_for_the_lit_waveform(client, stems):
+    page = client.get(f"/studio/{stems}?ui=lit").text
+
+    assert "<beemo-studio-wave" in page
+    assert '<script type="module" src="/static/beemo/studio-wave.js"></script>' in page
+    assert 'class="player set"' not in page and "/static/mixer.js" not in page
+    assert 'id="markers-list"' in page and 'id="loops-list"' in page
+    wave = section(page, "<beemo-studio-wave", "</beemo-studio-wave>")
+    assert wave.count("<beemo-track ") == 2
+    assert 'name="bass"' in wave
+
+
+def test_the_studio_keeps_its_player_without_ui_lit(client, stems):
+    page = client.get(f"/studio/{stems}").text
+
+    assert "<beemo-studio-wave" not in page and 'class="player set"' in page
+
+
 # @openspec studio#no-such-set
 def test_the_studio_of_no_set_is_a_404(client, conn):
     assert client.get("/studio/404").status_code == 404

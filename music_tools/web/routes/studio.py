@@ -33,17 +33,23 @@ def studio(
     request: Request,
     group_id: int,
     drill: int | None = None,
+    ui: str | None = None,
     conn: Conn,
     now: Now,
 ) -> HTMLResponse:
-    """A track set's page, or only its drill editor when HTMX asks for that."""
+    """A track set's page, or only its drill editor when HTMX asks for that.
+
+    `?ui=lit` is a spike: the player swapped for the Lit waveform component.
+    """
     try:
         context = views.studio_context(conn, group_id=group_id, drill_id=drill)
     except views.NotInStudioError as missing:
         raise HTTPException(status_code=404, detail=str(missing)) from None
     if is_htmx(request) and request.headers.get("HX-Target") == EDITOR:
         return HTMLResponse(render("_studio_editor.html", oob=True, **context))
-    return HTMLResponse(render("studio.html", **context, **views.chrome(conn, now=now)))
+    return HTMLResponse(
+        render("studio.html", lit=ui == "lit", **context, **views.chrome(conn, now=now))
+    )
 
 
 @router.post("/studio/{group_id}/console")

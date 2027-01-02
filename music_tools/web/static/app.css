@@ -1217,6 +1217,19 @@ fieldset {
   width: 100%;
 }
 
+/* A row out of the list's view is skipped when the page paints: hundreds of
+   rows of boxes otherwise cost the player its frames while it plays. */
+.markers-list tr {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 2.2em;
+}
+
+/* The Lit player (a spike, `?ui=lit`) and the lists under it paint apart. */
+beemo-studio-wave,
+.studio-work {
+  contain: content;
+}
+
 .markers-list input {
   width: 100%;
   border: 1px solid transparent;
