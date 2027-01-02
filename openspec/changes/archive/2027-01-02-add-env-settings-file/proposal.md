@@ -21,7 +21,7 @@ The app's settings are environment variables spread over the specs and the user 
 
 ## Impact
 
-- `.env.example` (new), `Makefile` (a block above the `include` lines).
+- `.env.example` (new), `mk/common.mk` (shared through frip, so every repository gets `.env` loading).
 - A test that runs `make` in a temporary copy of the Makefile, with and without `.env`.
 - `docs/user-guide.md`: a short section on `.env`.
 - `MUSIC_TOOLS_BEAT_THIS` is listed now but does nothing until #141 merges.
