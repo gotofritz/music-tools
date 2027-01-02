@@ -1,0 +1,8 @@
+{# Above the columns: the chosen module and exercise. Redrawn out of band
+   whenever the columns to its right are. #}
+<nav id="catalogue-path"{% if oob %} hx-swap-oob="true"{% endif %} class="catalogue-path" aria-label="chosen">
+  {%- if module %}
+  <a href="/catalogue?module={{ module.id }}">{{ module.name }}</a>
+  {%- if exercise %} <span class="sep" aria-hidden="true">›</span> <span>{{ exercise.name }}</span>{% endif %}
+  {%- endif %}
+</nav>

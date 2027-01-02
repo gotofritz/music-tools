@@ -937,3 +937,62 @@ def test_search_without_htmx_is_the_page_with_the_list_filled(client, le_freak, 
     assert results(page) == ["Freaky thumbs", "le freak"]
     assert re.search(r'id="catalogue-q"[^>]*value="freak"', page)
     assert unique_ids(page)
+
+
+SEP = "\u203a"  # the path's separator, written out so it is not mistaken for ">"
+
+
+def heading_count(html: str, column: str) -> str:
+    section = re.search(rf'<section id="{column}".*?</h2>', html, flags=re.S)
+    assert section is not None
+    found = re.search(r"data-count>(\d+)<", section.group(0))
+    assert found is not None
+    return found.group(1)
+
+
+def path_text(html: str) -> str:
+    found = re.search(r'<nav id="catalogue-path"[^>]*>(.*?)</nav>', html, flags=re.S)
+    assert found is not None
+    return " ".join(re.sub(r"<[^>]+>", " ", found.group(1)).split())
+
+
+@pytest.fixture
+def six_songs(conn, songs, slap):
+    made = [repo.create_exercise(conn, module_id=songs.id, name=f"song {n}") for n in range(1, 7)]
+    gone = repo.create_exercise(conn, module_id=songs.id, name="old song")
+    catalogue.archive_exercise(conn, gone.id, now=NOW)
+    old = repo.create_module(conn, name="OLD", log_group="OLD")
+    catalogue.archive_module(conn, old.id, now=NOW)
+    return made
+
+
+# scenario (tag as @openspec on archive): catalogue#counts-and-path
+def test_catalogue_headings_count_live_rows_and_the_path_names_the_choice(client, songs, six_songs):
+    chosen = six_songs[2]
+
+    page = client.get(f"/catalogue?module={songs.id}&exercise={chosen.id}").text
+
+    assert heading_count(page, "modules-column") == "2"
+    assert heading_count(page, "exercises-column") == "6"
+    assert path_text(page) == f"SONGS {SEP} song 3"
+
+
+def test_catalogue_path_is_redrawn_out_of_band_with_the_columns(client, songs, six_songs):
+    chosen = six_songs[4]
+
+    card = client.get(
+        f"/catalogue?module={songs.id}&exercise={chosen.id}",
+        headers=hx(**{"HX-Target": "card-column"}),
+    ).text
+    columns = client.get(
+        f"/catalogue?module={songs.id}", headers=hx(**{"HX-Target": "exercises-column"})
+    ).text
+
+    assert 'id="catalogue-path" hx-swap-oob="true"' in card
+    assert path_text(card) == f"SONGS {SEP} song 5"
+    assert path_text(columns) == "SONGS"
+    assert unique_ids(card) and unique_ids(columns)
+
+
+def test_catalogue_path_is_empty_with_nothing_chosen(client, songs):
+    assert path_text(client.get("/catalogue").text) == ""

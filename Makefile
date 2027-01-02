@@ -9,7 +9,7 @@ BEAT_THIS_REV := v1.1.0
 include mk/common.mk
 include mk/python.mk
 
-.PHONY: beat-this db-dump scenarios serve
+.PHONY: beat-this db-dump e2e scenarios serve
 
 qa: scenarios
 
@@ -18,6 +18,9 @@ db-dump: ## Dump the practice database to DUMP_TO (backups/practice.sql)
 
 serve: ## Serve the practice app on 127.0.0.1 (PORT=8567, BROWSER=no to stay closed)
 	uv run python -m beemo.web
+
+e2e: ## Run the browser tests in tests/e2e (Chromium via Playwright; BEEMO_E2E_CHROMIUM to use your own)
+	uv run pytest --tb=short -m e2e tests/e2e $(ARGS)
 
 scenarios: ## Check every scenario in openspec/specs has an @openspec test reference, and every reference resolves
 	uv run pytest --tb=short --no-header -q tests/test_scenarios.py

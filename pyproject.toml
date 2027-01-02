@@ -27,6 +27,7 @@ dev = [
     "httpx2>=2.18.1",
     "pytest>=8.3.4",
     "pytest-cov>=6.0",
+    "pytest-playwright>=0.10.0",
     "ruff>=0.9.0",
     "ty>=0.0.1a5",
 ]
@@ -40,6 +41,9 @@ packages = ["beemo"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The browser tests run apart, in `make e2e`: they need Chromium and a served app.
+addopts = "-m 'not e2e'"
+markers = ["e2e: a browser test, run by make e2e"]
 
 [tool.coverage.run]
 source = ["beemo"]

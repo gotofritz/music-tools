@@ -40,7 +40,7 @@
   </div>
   {% else %}
   <header class="column-head">
-    <h2>{{ module.name }}</h2>
+    <h2>{{ module.name }} <span class="count" data-count>{{ exercises|rejectattr("archived_at")|list|length }}</span></h2>
     <a class="filter{% if archived %} on{% endif %}"
        href="/catalogue?module={{ module.id }}{% if not archived %}&archived=1{% endif %}"
        title="{{ 'hide' if archived else 'show' }} what is archived">{{ "▼" if archived else "▽" }}</a>

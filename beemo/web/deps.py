@@ -19,7 +19,7 @@ from typing import Annotated, Any, NamedTuple
 from urllib.parse import urlsplit
 
 from fastapi import Depends, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from beemo.db.connection import open_db
@@ -33,6 +33,7 @@ from beemo.domain.session import (
     format_when,
 )
 from beemo.domain.tempo import format_tempo, parse_tempo
+from beemo.web import views
 
 TEMPLATES = Path(__file__).parent / "templates"
 STATIC = Path(__file__).parent / "static"
@@ -78,6 +79,13 @@ def exercise_ratio(exercise: Exercise | None) -> float | None:
 def duration_text(entry: PracticeEntry, now: datetime | None) -> str:
     """How long an entry has lasted; a running one counts up to `now`."""
     return format_duration(entry_duration(entry, now=now))
+
+
+def elapsed_text(entry: PracticeEntry, now: datetime | None) -> str:
+    """The running card's clock: 12:00, or 1:02:05 past the hour."""
+    hours, rest = divmod(entry_duration(entry, now=now), 3600)
+    minutes, seconds = divmod(rest, 60)
+    return f"{hours}:{minutes:02}:{seconds:02}" if hours else f"{minutes:02}:{seconds:02}"
 
 
 def file_name(path: str | None) -> str:
@@ -146,6 +154,7 @@ def _environment() -> Environment:
         "tempo_text": tempo_text,
         "exercise_ratio": exercise_ratio,
         "duration_text": duration_text,
+        "elapsed_text": elapsed_text,
         "file_name": file_name,
         "download_name": download_name,
         "group_cells": group_cells,
@@ -169,6 +178,16 @@ def render(template: str, /, **context: object) -> str:
 def is_htmx(request: Request) -> bool:
     """Whether HTMX sent this, as opposed to a plain browser form."""
     return request.headers.get("HX-Request") == "true"
+
+
+def wants_data(request: Request) -> bool:
+    """Whether the studio asked for data (`Accept: application/json`), not HTML."""
+    return "application/json" in request.headers.get("accept", "")
+
+
+def studio_data(conn: sqlite3.Connection, group_id: int) -> JSONResponse:
+    """A studio write's answer when asked for data: the set's whole state."""
+    return JSONResponse(views.studio_state(conn, group_id=group_id).model_dump())
 
 
 def fragment_or_redirect(request: Request, html: str) -> Response:

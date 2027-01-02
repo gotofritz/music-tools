@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}beemo{% endblock %}</title>
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <link rel="stylesheet" href="/static/beemo/tokens.css">
     <link rel="stylesheet" href="/static/app.css">
     {# HTMX drops the body of a 4xx by default, which made every refusal a
        click that did nothing at all. Swapping them lets the message reach the
@@ -15,10 +16,31 @@
     {%- block scripts %}{% endblock %}
   </head>
   <body hx-on::before-request="if (event.detail.requestConfig.verb !== 'get') this.querySelector('#problem').textContent = ''"{% block body_class %}{% endblock %}>
-    <header>
-      <nav>
-        <a href="/">today</a>
-        <a href="/catalogue">catalogue</a>
+    {#- `screen` is set at the top of a page: today, catalogue or studio. #}
+    <header class="bm-header">
+      <a class="bm-brand" href="/" aria-label="beemo">
+        <svg width="103" height="28" viewBox="0 0 236.0 64" class="bm-logo" aria-hidden="true">
+          <g transform="translate(0 0)">
+          <path d="M0 0 H48 V27 H40 V37 H48 V64 H0 Z" fill="var(--bm-line-strong)"/>
+          <rect x="12" y="8" width="26" height="18" fill="var(--bm-text)"/>
+          <path d="M15 17 C17.2 11.5, 19.3 11.5, 21.5 17 S25.8 22.5, 28 17 S32.2 11.5, 34.5 17" fill="none" stroke="var(--bm-wave-fill)" stroke-width="2.6"/>
+          <rect x="12" y="40" width="26" height="16" fill="var(--bm-ground-panel)"/>
+          <rect x="15" y="45" width="9" height="4" fill="var(--bm-fill-signal)"/>
+          <rect x="27" y="43" width="4" height="4" fill="var(--bm-signal-run)"/>
+          <rect x="27" y="50" width="8" height="3" fill="var(--bm-fill-danger)"/>
+          </g>
+          <path transform="translate(55 0)" d="M0 0 H38 V12 H12 V26 H32 V38 H12 V52 H38 V64 H0 Z" fill="var(--bm-text)" fill-rule="evenodd"/>
+          <path transform="translate(100 0)" d="M0 0 H38 V12 H12 V26 H32 V38 H12 V52 H38 V64 H0 Z" fill="var(--bm-text)" fill-rule="evenodd"/>
+          <path transform="translate(145 0)" d="M0 0 H44 V64 H32 V14 H27 V44 H17 V14 H12 V64 H0 Z" fill="var(--bm-text)" fill-rule="evenodd"/>
+          <path transform="translate(196 0)" d="M0 0 H40 V64 H0 Z M12 12 V52 H28 V12 Z" fill="var(--bm-text)" fill-rule="evenodd"/>
+        </svg>
+      </a>
+      <nav class="bm-nav">
+        <a href="/"{% if screen == "today" %} aria-current="page"{% endif %}>today</a>
+        <a href="/catalogue"{% if screen == "catalogue" %} aria-current="page"{% endif %}>catalogue</a>
+        {%- if screen == "studio" %}
+        <a href="/studio/{{ group.id }}" aria-current="page">studio</a>
+        {%- endif %}
       </nav>
       <div id="undo" hx-get="/undo" hx-trigger="load" hx-swap="outerHTML"></div>
     </header>

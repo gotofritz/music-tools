@@ -1,0 +1,20 @@
+{# The studio in Lit (`?ui=lit`, `static/beemo/studio.js`). <beemo-studio> owns
+   the set's state and hands it to its parts; <beemo-player> draws the lanes.
+   Each <beemo-track> is a lane: with the JavaScript off, its <audio controls>
+   is what shows. #}
+<beemo-studio group="{{ card.group.id }}" data-set="{{ 1 if card.is_set else 0 }}">
+  {% set ratio = exercise_ratio(exercise) %}
+  <beemo-player aria-keyshortcuts="Space Enter"
+                speed-url="/exercises/{{ exercise.id }}/speed"
+                ratio="{{ "%g" | format(ratio if ratio is not none else 1) }}"
+                {%- if exercise.target_bpm %} target-bpm="{{ "%g" | format(exercise.target_bpm) }}"{% endif %}>
+    {% for track in card.sources %}
+    {% set name = track.label or file_name(track.path) %}
+    <beemo-track name="{{ name }}" audio="/media/{{ track.id }}/audio" peaks="/media/{{ track.id }}/peaks"
+                 gain="{{ "%g" | format(track.gain) }}" muted="{{ 1 if track.muted else 0 }}"
+                 offset-ms="{{ track.offset_ms }}">
+      <audio controls preload="metadata" src="/media/{{ track.id }}/audio"></audio>
+    </beemo-track>
+    {% endfor %}
+  </beemo-player>
+</beemo-studio>

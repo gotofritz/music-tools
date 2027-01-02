@@ -294,6 +294,31 @@ def test_the_running_entry_counts_up_to_now(client, conn, sample_block):
     assert "00:20" in page  # 22:27 to the pinned 22:47
 
 
+def readout(page: str) -> dict[str, str]:
+    """The running card's readout, by what each figure is."""
+    block = re.search(r'<div class="readout".*?</div>', page, flags=re.S)
+    assert block is not None
+    return dict(re.findall(r'data-readout="(\w+)"[^>]*>([^<]*)<', block.group(0)))
+
+
+# scenario (tag as @openspec on archive): today-page#readout
+def test_the_running_card_reads_out_elapsed_speed_and_bpm(app, client, le_freak):
+    start(client, le_freak.id)
+    app.dependency_overrides[get_now] = lambda: NOW + timedelta(minutes=12)
+
+    page = client.get("/").text
+
+    assert readout(page) == {"elapsed": "12:00", "speed": "66%", "bpm": "87.8"}
+    assert f'data-started="{NOW.isoformat()}"' in page
+
+
+def test_the_readout_counts_hours_past_the_hour(app, client, le_freak):
+    start(client, le_freak.id)
+    app.dependency_overrides[get_now] = lambda: NOW + timedelta(hours=1, minutes=2, seconds=5)
+
+    assert readout(client.get("/").text)["elapsed"] == "1:02:05"
+
+
 # --- Step 3: a module view --------------------------------------------------
 
 
@@ -1993,14 +2018,14 @@ def test_a_track_shows_text_until_a_click(client, conn, le_freak, loop_wav):
     assert 'name="muted"' in drawn  # a checkbox is already a click
 
 
-def test_the_stop_buttons_are_flat_colours_that_step_down_as_a_column():
+def test_the_stop_buttons_fill_only_normal_the_usual_choice():
     css = (Path(deps.__file__).parent / "static" / "app.css").read_text()
 
-    steps = re.findall(r"\.stop-box button:nth-of-type\((\d)\) \{ background: (#\w+); \}", css)
-    assert [n for n, _ in steps] == ["1", "2", "3", "4", "5"]
-    tones = [int(colour[1:3], 16) for _, colour in steps]
-    assert tones == sorted(tones, reverse=True) and len(set(tones)) == 5
-    assert "linear-gradient" not in css[css.index(".stop-box") :]
+    filled = re.search(r"\.stop-box button:nth-of-type\(1\) \{([^}]*)\}", css)
+    assert filled is not None
+    assert "background: var(--bm-fill-primary)" in filled.group(1)
+    assert "color: var(--bm-on-fill)" in filled.group(1)
+    assert not re.search(r"\.stop-box button:nth-of-type\([2-5]\)", css)
 
 
 # --- playback: peaks, extracted audio, pitch ----

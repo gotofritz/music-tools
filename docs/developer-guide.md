@@ -78,6 +78,7 @@ make qa         # all that must pass: lint, types, scenarios, tests with 95% cov
 make test       # the tests; narrow with ARGS="tests/test_web.py -k name"
 make test-cov   # the tests with a coverage report, in htmlcov/
 make scenarios  # every scenario in openspec/specs has a test that names it
+make e2e        # the browser tests in tests/e2e, against the app served for real
 ```
 
 `make help` lists every target. The ones every Python repository shares are in `mk/`, kept in step
@@ -86,7 +87,12 @@ by [frip](https://github.com/gotofritz/fripouille).
 - A practice day runs until 4am, so no test may ask the clock what day it is. The time comes from
   `web/deps.get_now`, which the tests replace.
 - There are no sound files in the tests: they make silence with `AudioSegment.silent(duration=…)`.
-- The JavaScript has no tests. Try the player and editing in place by hand after changing them.
+- The browser tests (`make e2e`) serve the app over a generated set: four four-minute tracks made
+  with ffmpeg and 500 markers. They need Chromium: `uv run playwright install --only-shell
+  chromium`, or point `BEEMO_E2E_CHROMIUM` at one you have. `make test` leaves them out; CI's
+  browser job runs them. They also hold the studio to its speed budget.
+- JavaScript not yet covered by a browser test (today and the catalogue) is still tried by hand
+  after changing it.
 
 ## Release
 

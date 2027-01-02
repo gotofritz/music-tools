@@ -1,0 +1,100 @@
+/* beemo's design tokens: the only place a colour is written out (design-language spec).
+   Every stylesheet and component reads these. The palette is a handheld console's:
+   screen mint for text and data, body teal for structure, the buttons as signals.
+   Names say what a colour is for: --bm-text-* is drawn on any --bm-ground-* at 4.5:1
+   or more, and --bm-on-fill on any --bm-fill-*. tests/test_design_language.py checks it. */
+
+@font-face { font-family: "Chakra Petch"; font-weight: 500; font-display: swap; src: url("/static/vendor/fonts/chakra-petch-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 600; font-display: swap; src: url("/static/vendor/fonts/chakra-petch-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 700; font-display: swap; src: url("/static/vendor/fonts/chakra-petch-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400; font-display: swap; src: url("/static/vendor/fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 500; font-display: swap; src: url("/static/vendor/fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 700; font-display: swap; src: url("/static/vendor/fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2"); }
+
+:root {
+  color-scheme: dark;
+
+  /* grounds, darkest first */
+  --bm-ground-void: #081416;
+  --bm-ground-sunken: #0a1a1d;
+  --bm-ground-panel: #0d1f23;
+  --bm-ground-raised: #10262b;
+  --bm-ground-hover: #163238;
+
+  /* text */
+  --bm-text: #a6d9a0;
+  --bm-text-soft: #8fbfa0;
+  --bm-text-label: #7fb8c2;
+  --bm-text-signal: #f4c430;
+  --bm-text-link: #62d6db;
+  --bm-text-danger: #ff7a83;
+  --bm-text-loop: #9dadf6;
+  --bm-text-ok: #5ccb5f;
+
+  /* filled buttons, and what is written on them */
+  --bm-fill-primary: #a6d9a0;
+  --bm-fill-signal: #f4c430;
+  --bm-fill-danger: #e0434f;
+  --bm-on-fill: #081416;
+
+  /* structure */
+  --bm-line-faint: #16333a;
+  --bm-line: #2e5a63;
+  --bm-line-strong: #4f8f9b;
+  --bm-grid-dot: #11262b;
+
+  /* signals: they differ in lightness as well as hue */
+  --bm-signal-select: #f4c430;
+  --bm-signal-playhead: #e0434f;
+  --bm-signal-run: #5ccb5f;
+  --bm-signal-loop: #8196f5;
+  --bm-tint-select: #f4c4301f;
+  --bm-tint-loop: #8196f524;
+  --bm-tint-run: #5ccb5f1f;
+  --bm-tint-danger: #e0434f24;
+  --bm-scrim: #040a0bcc;
+  --bm-shadow: 0 6px 18px #000000a6;
+  /* A log group keeps one colour on every day: the palette's hues, then tints. */
+  --bm-group-0: #62d6db;
+  --bm-group-1: #f4c430;
+  --bm-group-2: #5ccb5f;
+  --bm-group-3: #ff7a83;
+  --bm-group-4: #8196f5;
+  --bm-group-5: #a6d9a0;
+  --bm-group-6: #e89a4f;
+  --bm-group-7: #c58be0;
+  --bm-group-8: #4f8f9b;
+  --bm-group-9: #7fb8c2;
+
+  /* the waveform and the markers, by kind */
+  --bm-wave: #a6d9a0;
+  --bm-wave-muted: #2e5a63;
+  --bm-wave-fill: #2f5e45;
+  --bm-mark-section: #f4c430;
+  --bm-mark-phrase: #62d6db;
+  --bm-mark-bar: #a6d9a0;
+  --bm-mark-beat: #4f8f9b;
+  --bm-mark-offbeat: #8196f5;
+  --bm-mark-cue: #5ccb5f;
+
+  /* type */
+  --bm-font-label: "Chakra Petch", system-ui, sans-serif;
+  --bm-font-data: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --bm-size-xs: 11px;
+  --bm-size-s: 12px;
+  --bm-size-m: 13px;
+  --bm-size-l: 16px;
+  --bm-size-xl: 22px;
+  --bm-size-display: 30px;
+  --bm-tracking-label: 0.14em;
+
+  /* space */
+  --bm-space-1: 4px;
+  --bm-space-2: 8px;
+  --bm-space-3: 12px;
+  --bm-space-4: 16px;
+  --bm-space-5: 24px;
+  --bm-space-6: 32px;
+  --bm-control: 34px;
+  --bm-bracket: 10px;
+}

@@ -6,7 +6,7 @@ from datetime import datetime
 import pytest
 
 from beemo.db import repository as repo
-from beemo.domain import drills, markers, media
+from beemo.domain import drills, loops, markers, media
 
 pytestmark = pytest.mark.usefixtures("cache_home")
 
@@ -551,3 +551,183 @@ def test_the_console_without_javascript_goes_back_to_the_studio(client, stems, d
 def test_the_console_of_no_set_is_a_404(client):
     answer = client.post("/studio/999/console", data={"script": "M1 += 1s"})
     assert answer.status_code == 404
+
+
+# The studio's state, as data
+
+
+@pytest.fixture
+def marked(conn, drill, stems):
+    """The drill's set, with a custom name on its second bar and a loop over bars 2 and 3."""
+    named = markers.for_group(conn, group_id=stems)
+    bars = [one.marker for one in named if one.marker.kind == "bar"]
+    markers.rename(conn, marker_id=bars[1].id, name="verse", now=NOW)
+    loop = loops.create(conn, group_id=stems, start=bars[1].id, end=bars[3].id, now=NOW)
+    return {"bars": bars, "loop": loop}
+
+
+# scenario (tag as @openspec on archive): studio#answered-in-data
+def test_studio_state_answers_markers_loops_and_drills_as_data(client, stems, drill, marked):
+    answer = client.get(f"/studio/{stems}/state")
+
+    assert answer.status_code == 200
+    assert answer.headers["content-type"].startswith("application/json")
+    state = answer.json()
+    assert state["group"] == stems
+    assert len(state["markers"]) == 16
+    first, second = state["markers"][0], state["markers"][4]
+    assert first == {
+        "id": marked["bars"][0].id,
+        "kind": "bar",
+        "at_ms": 0,
+        "name": "M1",
+        "custom": None,
+        "aliases": ["M1", "B1"],
+        "laid": False,
+    }
+    assert (second["name"], second["custom"], second["at_ms"]) == ("verse", "verse", 1000)
+    assert state["loops"] == [
+        {
+            "id": marked["loop"].id,
+            "name": "verse \u2013 M4",  # an en dash
+            "start_ms": 1000,
+            "end_ms": 3000,
+            "start_marker_id": marked["bars"][1].id,
+            "end_marker_id": marked["bars"][3].id,
+        }
+    ]
+    assert state["drills"] == [
+        {"id": drill.id, "name": "verse", "source": "", "note": "M2 is now called verse"}
+    ]
+    assert state["end_ms"] == 4000
+
+
+def test_studio_state_of_no_set_is_404(client):
+    assert client.get("/studio/999/state").status_code == 404
+
+
+JSON = {"Accept": "application/json"}
+
+
+@pytest.fixture
+def two_loops(conn, marked, stems):
+    """A second loop, over bars 1 and 2, so there are two to merge."""
+    bars = marked["bars"]
+    second = loops.create(conn, group_id=stems, start=bars[0].id, end=bars[1].id, now=NOW)
+    return [marked["loop"].id, second.id]
+
+
+def studio_writes(group: int, bars: list[int], beat: int, loop_ids: list[int], drill: int):
+    """Every write the studio makes: (method, path, form)."""
+    return [
+        ("post", f"/studio/{group}/markers", {"kind": "cue", "at_ms": 600}),
+        ("patch", f"/markers/{bars[0]}", {"name": "intro"}),
+        ("post", f"/studio/{group}/markers/nudge", {"id": [bars[2]], "by_ms": 10}),
+        ("post", f"/studio/{group}/markers/kind", {"id": [bars[2]], "kind": "section"}),
+        ("post", f"/studio/{group}/markers/delete", {"id": [beat]}),
+        ("post", f"/studio/{group}/markers/clear", {"manual": "true"}),
+        ("post", f"/studio/{group}/loops", {"start": bars[0], "end": bars[2]}),
+        ("post", f"/studio/{group}/loops/span", {"start_ms": 1100, "end_ms": 1900}),
+        ("post", f"/studio/{group}/loops/run", {"id": [bars[0], bars[1], bars[2]]}),
+        ("post", f"/studio/{group}/loops/merge", {"id": loop_ids}),
+        ("post", f"/studio/{group}/loops/delete", {"id": [loop_ids[0]]}),
+        ("post", f"/groups/{group}/drills", {"name": "chorus"}),
+        ("post", f"/drills/{drill}/name", {"name": "bridge"}),
+        ("post", f"/drills/{drill}", {"source": "[M1..M2] * 2"}),
+        ("post", f"/drills/{drill}/note/dismiss", {}),
+        ("post", f"/drills/{drill}/delete", {}),
+        ("post", f"/groups/{group}/drills/delete", {"id": [drill]}),
+        ("post", f"/studio/{group}/console", {"script": "M2 += 10ms"}),
+    ]
+
+
+WRITE_NAMES = [
+    "marker add", "marker edit", "nudge", "retype", "marker delete", "clear",
+    "loop make", "loop span", "loop run", "loop merge", "loop delete",
+    "drill make", "drill rename", "drill save", "note dismiss", "drill delete",
+    "drills delete", "console",
+]  # fmt: skip
+
+
+@pytest.fixture
+def writes(stems, drill, marked, two_loops, conn):
+    bars = [bar.id for bar in marked["bars"]]
+    beat = next(
+        one.marker.id
+        for one in markers.for_group(conn, group_id=stems)
+        if one.marker.kind == "beat"
+    )
+    return studio_writes(stems, bars, beat, two_loops, drill.id)
+
+
+def send(client, method: str, path: str, form: dict, **headers: str):
+    return client.request(method, path, data=form, headers=headers, follow_redirects=False)
+
+
+# scenario (tag as @openspec on archive): studio#answered-in-data
+@pytest.mark.parametrize("which", range(len(WRITE_NAMES)), ids=WRITE_NAMES)
+def test_studio_write_asked_for_data_answers_the_state_as_one_step(client, stems, writes, which):
+    method, path, form = writes[which]
+    before = client.get(f"/studio/{stems}/state").json()
+
+    answer = send(client, method, path, form, **JSON)
+
+    assert answer.status_code == 200, answer.text
+    assert answer.headers["content-type"].startswith("application/json")
+    assert answer.json() == client.get(f"/studio/{stems}/state").json() != before
+    assert client.post("/undo", headers={"HX-Request": "true"}).status_code < 400
+    assert client.get(f"/studio/{stems}/state").json() == before
+
+
+@pytest.mark.parametrize("which", range(len(WRITE_NAMES)), ids=WRITE_NAMES)
+def test_studio_write_not_asked_for_data_answers_as_before(client, writes, which):
+    method, path, form = writes[which]
+
+    answer = send(client, method, path, form, **{"HX-Request": "true"})
+
+    assert not answer.headers.get("content-type", "").startswith("application/json")
+
+
+def test_studio_write_refused_asked_for_data_says_why_in_data(client, stems, two_loops):
+    answer = send(client, "post", f"/studio/{stems}/loops/merge", {"id": [two_loops[0]]}, **JSON)
+
+    assert answer.status_code == 400
+    assert answer.json()["detail"]
+
+
+# scenario (tag as @openspec on archive): undo#undo-in-the-studio
+def test_undo_asked_for_data_answers_no_content_and_no_reload(client, stems, marked):
+    before = client.get(f"/studio/{stems}/state").json()
+    send(client, "post", f"/studio/{stems}/loops/delete", {"id": [marked["loop"].id]}, **JSON)
+
+    undone = client.post("/undo", headers=JSON, follow_redirects=False)
+    assert (undone.status_code, undone.headers.get("HX-Refresh")) == (204, None)
+    assert client.get(f"/studio/{stems}/state").json() == before
+
+    redone = client.post("/redo", headers=JSON, follow_redirects=False)
+    assert (redone.status_code, redone.headers.get("HX-Refresh")) == (204, None)
+    assert client.get(f"/studio/{stems}/state").json() != before
+
+
+# The studio in Lit, on request until the switch (group 6)
+
+
+def test_studio_ui_lit_mounts_the_lit_studio_around_the_player(client, stems):
+    page = client.get(f"/studio/{stems}?ui=lit").text
+
+    assert f'<beemo-studio group="{stems}"' in page
+    assert '<script type="module" src="/static/beemo/studio.js"></script>' in page
+    assert 'class="player set"' not in page and "/static/mixer.js" not in page
+    player = section(page, "<beemo-player", "</beemo-player>")
+    assert player.count("<beemo-track ") == 2
+    assert 'name="bass"' in player
+    assert player.count("<audio controls") == 2  # what shows with the JavaScript off
+    assert 'ratio="0.66"' in player and 'target-bpm="133"' in player
+    assert 'speed-url="/exercises/' in player
+    assert 'id="markers-list"' in page and 'id="loops-list"' in page
+
+
+def test_studio_without_ui_lit_keeps_the_old_player(client, stems):
+    page = client.get(f"/studio/{stems}").text
+
+    assert "<beemo-studio" not in page and 'class="player set"' in page
