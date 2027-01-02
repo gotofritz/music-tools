@@ -24,7 +24,7 @@ should place bars from the audio, and the player corrects what it gets wrong.
   the moment rule applies.
 - Corrections use the tools that are already there: drag, nudge, retype, rename, delete,
   and undo, which takes back the whole detection in one step.
-- **Clear grid** becomes **clear markers**, with a box for manual markers and one for
+- **Clear grid** becomes **delete markers**, with a box for manual markers and one for
   automatic (laid and untouched). Each box is greyed out while the set has none of its kind.
   Automatic starts ticked. One undo brings back whatever was cleared.
 - beat-this is a separate install, like ffmpeg. `make beat-this` builds the Rust port and

@@ -211,7 +211,7 @@ def clear(
             raise BadMarkerError(f"there are no {word} markers to clear")
     gone = [m for m in present if (automatic if m.laid else manual)]
     with (
-        undo.step(conn, label=f"clear {len(gone)} markers", now=now),
+        undo.step(conn, label=f"delete {len(gone)} markers", now=now),
         noting(conn, group_id=group_id, now=now),
     ):
         for marker in gone:

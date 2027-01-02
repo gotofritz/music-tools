@@ -378,7 +378,7 @@ delete. A detected marker you touch is yours from then on. Detect the same
 stretch again and it first takes away the detected markers there that nobody
 touched, and leaves yours and the rest of the tune alone.
 
-**Clear markers** takes away markers in one step to undo: tick **automatic** for
+**Delete markers** takes away markers in one step to undo: tick **automatic** for
 the detected ones nobody touched, **manual** for the ones you placed or edited,
 or both. A box is greyed out while the set has none of its kind.
 

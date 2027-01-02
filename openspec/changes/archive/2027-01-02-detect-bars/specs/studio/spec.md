@@ -24,19 +24,19 @@ Without the detector, detect bars SHALL be greyed out, and its title SHALL name 
 - **WHEN** the studio opens and the detector is not installed
 - **THEN** detect bars is greyed out, and its title names `make beat-this`
 
-### Requirement: Clear markers in the studio
-The toolbar SHALL have **clear markers** with a box for manual markers and one for automatic, each greyed out while the set has none of that kind. Automatic SHALL be ticked at first and manual not. Clear markers SHALL be greyed out while no box that can be used is ticked, and SHALL answer with the markers list.
+### Requirement: Delete markers in the studio
+The toolbar SHALL have **delete markers** with a box for manual markers and one for automatic, each greyed out while the set has none of that kind. Automatic SHALL be ticked at first and manual not. Delete markers SHALL be greyed out while no box that can be used is ticked, and SHALL answer with the markers list.
 
 #### Scenario: Boxes follow the set
 - **WHEN** the studio opens for a set with manual markers and no automatic ones
-- **THEN** the manual box can be ticked, the automatic box is greyed out, and clear markers is greyed out until manual is ticked
+- **THEN** the manual box can be ticked, the automatic box is greyed out, and delete markers is greyed out until manual is ticked
 
 #### Scenario: Cleared from the list
-- **WHEN** clear markers is sent with automatic ticked
+- **WHEN** delete markers is sent with automatic ticked
 - **THEN** the answer is the markers list with only the manual markers, and the automatic box is greyed out
 
 ## REMOVED Requirements
 
 ### Requirement: Laying a grid in the studio
 **Reason**: The grid is replaced by detecting bars.
-**Migration**: Use detect bars in the same toolbar. Clear grid is now clear markers, with automatic ticked.
+**Migration**: Use detect bars in the same toolbar. Clear grid is now delete markers, with automatic ticked.

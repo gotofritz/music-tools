@@ -785,7 +785,7 @@ def test_clearing_automatic_markers_leaves_the_manual_ones(conn, tune):
     markers.clear(conn, group_id=tune, manual=False, automatic=True, now=NOW)
 
     assert kinds_at(conn, tune) == {200: "beat"}
-    assert undo.undo(conn, now=NOW) == "clear 3 markers"
+    assert undo.undo(conn, now=NOW) == "delete 3 markers"
     assert len(kinds_at(conn, tune)) == 4
 
 
@@ -797,7 +797,7 @@ def test_clearing_both_leaves_no_markers_in_one_step(conn, tune):
     markers.clear(conn, group_id=tune, manual=True, automatic=True, now=NOW)
 
     assert kinds_at(conn, tune) == {}
-    assert undo.undo(conn, now=NOW) == "clear 4 markers"
+    assert undo.undo(conn, now=NOW) == "delete 4 markers"
 
 
 # @openspec track-markers#none-of-that-kind

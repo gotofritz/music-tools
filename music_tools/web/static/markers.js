@@ -87,7 +87,7 @@
     }
   });
 
-  // Clear markers: a box for each kind, greyed out while the list has none of
+  // Delete markers: a box for each kind, greyed out while the list has none of
   // it, and the button greyed out until a box that can be used is ticked.
   function clearBoxes() {
     var form = document.querySelector(".markers-toolbar");
@@ -336,7 +336,7 @@
       .catch(function (failed) { if (problem) problem.textContent = failed.message; });
   });
 
-  // Detect bars between the two markers picked, or clear markers: each
+  // Detect bars between the two markers picked, or delete markers: each
   // answered with the markers list. Detecting takes seconds, so the button says
   // so and takes no second press until the answer is in.
   var detecting = false;

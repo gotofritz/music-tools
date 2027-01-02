@@ -3,7 +3,7 @@
    to each other; detect bars lays bars from the audio between two picks (START
    and END can be picks), greyed out without beat-this (`detector`). markers.js
    enables them, adds the picks to what they send, and swaps in the answer.
-   Clear markers takes the manual markers, the automatic ones (laid, untouched),
+   Delete markers takes the manual markers, the automatic ones (laid, untouched),
    or both: markers.js greys out each box while the list has none of its kind.
    Change type gives the selected markers one kind, and shows with two or more;
    delete deletes them. The show boxes filter the list's rows by kind: page
@@ -50,12 +50,12 @@
     </span>
   </div>
   <div class="tool-row" title="remove markers of the kinds ticked: one undo brings them back">
-    <span class="tool-label">clear</span>
+    <span class="tool-label">delete</span>
     <span class="tools">
       <label title="markers you placed or edited"><input type="checkbox" name="manual" value="true"> manual</label>
       <label title="markers detected and not touched since"><input type="checkbox" name="automatic" value="true" checked> automatic</label>
       <button type="button" class="clear-markers" disabled
-              title="remove the markers of the kinds ticked: one undo brings them back">clear markers</button>
+              title="remove the markers of the kinds ticked: one undo brings them back">delete markers</button>
     </span>
   </div>
 </form>
