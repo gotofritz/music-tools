@@ -707,3 +707,25 @@ def test_undo_asked_for_data_answers_no_content_and_no_reload(client, stems, mar
     redone = client.post("/redo", headers=JSON, follow_redirects=False)
     assert (redone.status_code, redone.headers.get("HX-Refresh")) == (204, None)
     assert client.get(f"/studio/{stems}/state").json() != before
+
+
+# The studio in Lit, on request until the switch (group 6)
+
+
+def test_studio_ui_lit_mounts_the_lit_studio_around_the_player(client, stems):
+    page = client.get(f"/studio/{stems}?ui=lit").text
+
+    assert f'<beemo-studio group="{stems}"' in page
+    assert '<script type="module" src="/static/beemo/studio.js"></script>' in page
+    assert 'class="player set"' not in page and "/static/mixer.js" not in page
+    player = section(page, "<beemo-player", "</beemo-player>")
+    assert player.count("<beemo-track ") == 2
+    assert 'name="bass"' in player
+    assert player.count("<audio controls") == 2  # what shows with the JavaScript off
+    assert 'id="markers-list"' in page and 'id="loops-list"' in page
+
+
+def test_studio_without_ui_lit_keeps_the_old_player(client, stems):
+    page = client.get(f"/studio/{stems}").text
+
+    assert "<beemo-studio" not in page and 'class="player set"' in page

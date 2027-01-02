@@ -34,10 +34,19 @@ TIMING = """
 })();
 """
 
-PLAYERS = [pytest.param("", id="old", marks=pytest.mark.xfail(strict=True, reason="the lag"))]
+#: The page errors of each page, by id: a player that throws draws nothing, fast.
+ERRORS: dict[int, list[str]] = {}
+
+PLAYERS = [
+    pytest.param("", id="old", marks=pytest.mark.xfail(strict=True, reason="the lag")),
+    pytest.param("lit", id="lit"),
+]
 
 
 def open_studio(page: Page, base_url: str, studio_set: int, ui: str) -> None:
+    """The studio, once it can play. A page error fails the measure that follows."""
+    errors = ERRORS.setdefault(id(page), [])
+    page.on("pageerror", lambda error: errors.append(str(error)))
     page.add_init_script(TIMING)
     query = f"?ui={ui}" if ui else ""
     page.goto(f"{base_url}/studio/{studio_set}{query}")
@@ -85,6 +94,7 @@ def measure(page: Page, seconds: float, action=None) -> dict[str, float]:
     }
     # The numbers are the point: a drift shows here before a failure does.
     print({k: round(v, 2) for k, v in result.items()})  # noqa: T201
+    assert not ERRORS.get(id(page)), ERRORS[id(page)]
     return result
 
 

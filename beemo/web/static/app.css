@@ -1660,3 +1660,15 @@ legend {
 .catalogue-path .sep {
   margin: 0 var(--bm-space-1);
 }
+
+/* A row out of the markers list's view is skipped when the page paints:
+   hundreds of rows of boxes otherwise cost the player its frames. */
+.markers-list tr {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 2.2em;
+}
+
+/* The studio's lists paint apart from the player above them. */
+.studio-work {
+  contain: content;
+}

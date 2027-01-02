@@ -1,0 +1,753 @@
+// <beemo-player>: the studio's lanes, axis, markers, selection, playhead and
+// overview, as one Lit component. It draws from the set's state (state.js),
+// which <beemo-studio> hands it, and writes through it.
+//
+// Built for speed first (design.md, decision 2). The work is split by how
+// often it changes:
+//
+//   - the waves: one canvas a lane, painted only when the view, the size or
+//     the peaks change, at most once a frame however many wheel events come;
+//   - the markers and the selection: one canvas over all the lanes, painted
+//     when the markers, the view or a drag change;
+//   - the playhead and the overview's window: moved with a transform, which
+//     the compositor does without layout or paint;
+//   - the clock: drawn on a canvas when its text changes, since new text in
+//     the page is a layout of the whole page.
+//
+// Lit renders the controls, which change on a click, never on a frame: the
+// position is not reactive state. Colours are read from the tokens once, when
+// the component connects. Audio is `transport.js`.
+import { LitElement, html, css } from "../vendor/lit/lit-core.min.js";
+
+const BUCKETS = 1000;
+const SET_RATE = 22050;
+const LONE_RATE = 44100;
+const MIN_SPAN = 2;
+const STEP = Math.SQRT2;
+const LANE = 76; // px
+const AXIS = 40; // px
+const STEPS = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300];
+const KEYS = { s: "section", p: "phrase", m: "bar", b: "beat", o: "offbeat", c: "cue" };
+//: The token each colour is read from, once, when the player connects.
+const INK_TOKENS = {
+  wave: "--bm-wave",
+  waveMuted: "--bm-wave-muted",
+  waveFill: "--bm-wave-fill",
+  grid: "--bm-line-faint",
+  label: "--bm-text-label",
+  span: "--bm-tint-loop",
+  spanEdge: "--bm-signal-loop",
+  clock: "--bm-text-signal",
+  failed: "--bm-text-danger",
+  section: "--bm-mark-section",
+  phrase: "--bm-mark-phrase",
+  bar: "--bm-mark-bar",
+  beat: "--bm-mark-beat",
+  offbeat: "--bm-mark-offbeat",
+  cue: "--bm-mark-cue",
+};
+
+function readInk(element) {
+  const style = getComputedStyle(element);
+  return Object.fromEntries(
+    Object.entries(INK_TOKENS).map(([name, token]) => [name, style.getPropertyValue(token).trim()]),
+  );
+}
+const CODE = { section: "S", phrase: "P", bar: "M", beat: "B", offbeat: "O", cue: "C" };
+
+function clock(seconds) {
+  const s = Math.max(0, seconds);
+  const minutes = Math.floor(s / 60);
+  return minutes + ":" + (s - minutes * 60).toFixed(2).padStart(5, "0");
+}
+
+function typing(target) {
+  return target.closest && target.closest("input, textarea, select, [contenteditable]");
+}
+
+class BeemoPlayer extends LitElement {
+  static properties = {
+    loaded: { state: true },
+    playing: { state: true },
+    looping: { state: true },
+    status: { state: true },
+    names: { state: true },
+  };
+
+  static styles = css`
+    :host {
+      display: block;
+      color: var(--bm-text);
+      background: var(--bm-ground-void);
+      font: var(--bm-size-m) var(--bm-font-data);
+      border: 1px solid var(--bm-line);
+      user-select: none;
+      contain: content;
+    }
+    .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bm-space-2); padding: 10px 14px; border-bottom: 1px solid var(--bm-line); background: var(--bm-ground-panel); }
+    button { font: 600 var(--bm-size-s) var(--bm-font-label); letter-spacing: var(--bm-tracking-label); text-transform: uppercase; height: var(--bm-control); padding: 0 14px; color: var(--bm-text); background: var(--bm-ground-panel); border: 1px solid var(--bm-line-strong); cursor: pointer; }
+    button:hover { border-color: var(--bm-text-label); }
+    button:disabled { opacity: 0.4; cursor: default; }
+    button.play { background: var(--bm-fill-primary); color: var(--bm-on-fill); border-color: var(--bm-fill-primary); min-width: 76px; }
+    button[aria-pressed="true"] { border-color: var(--bm-signal-loop); color: var(--bm-text-loop); }
+    .clock { display: block; width: 120px; height: 28px; margin-left: 12px; }
+    .grow { flex: 1; }
+    .status { color: var(--bm-text-label); font-size: var(--bm-size-s); }
+    .perf { color: var(--bm-text-label); font-size: var(--bm-size-xs); }
+    .overview { position: relative; height: 22px; border-bottom: 1px solid var(--bm-line); cursor: pointer; }
+    .overview canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .window { position: absolute; top: 1px; bottom: 1px; left: 0; width: 100%; transform-origin: 0 0; outline: 1px solid var(--bm-signal-select); outline-offset: -1px; background: var(--bm-tint-select); will-change: transform; }
+    .body { display: flex; }
+    .sides { flex: 0 0 180px; border-right: 1px solid var(--bm-line); }
+    .sides .view { height: ${AXIS}px; box-sizing: border-box; padding: 6px 12px; border-bottom: 1px solid var(--bm-line); color: var(--bm-text-label); font-size: var(--bm-size-xs); }
+    .side { height: ${LANE}px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; border-bottom: 1px solid var(--bm-line-faint); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .side.muted { color: var(--bm-text-soft); }
+    .main { position: relative; flex: 1; min-width: 0; cursor: crosshair; overflow: hidden; }
+    .main.grab { cursor: ew-resize; }
+    .axis, .lane { display: block; width: 100%; }
+    .axis { height: ${AXIS}px; border-bottom: 1px solid var(--bm-line); }
+    .lane { height: ${LANE}px; border-bottom: 1px solid var(--bm-line-faint); }
+    .marks { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+    .head { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: var(--bm-signal-playhead); pointer-events: none; will-change: transform; }
+  `;
+
+  constructor() {
+    super();
+    this.loaded = false;
+    this.playing = false;
+    this.looping = false;
+    this.status = "Loading…";
+    this.names = [];
+    // Not reactive: these change on a frame, or are drawn, not rendered.
+    this.lanes = [];
+    this.marks = [];
+    this.duration = 0;
+    this.view = { start: 0, span: 0 };
+    this.span = null;
+    this.drag = null;
+    this.from = null;
+    this.width = 0;
+    this.transport = null;
+    this.dirty = { waves: true, marks: true, overview: true };
+    this.frame = 0;
+    this.shown = "";
+    this.perf = new URLSearchParams(location.search).has("perf");
+    this.cost = { frames: 0, worst: 0, total: 0 };
+    this.detailAsk = 0;
+    this.detailTimer = 0;
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    this.isSet = this.dataset.set === "1";
+    this.lanes = Array.from(this.querySelectorAll("beemo-track"), (el) => ({
+      name: el.getAttribute("name"),
+      audio: el.getAttribute("audio"),
+      peaksUrl: el.getAttribute("peaks"),
+      gain: parseFloat(el.getAttribute("gain")) || 1,
+      muted: el.getAttribute("muted") === "1",
+      shift: (parseInt(el.getAttribute("offset-ms"), 10) || 0) / 1000,
+      peaks: null,
+      own: 0,
+      detail: null,
+    }));
+    this.names = this.lanes.map((lane) => ({ name: lane.name, muted: lane.muted }));
+    this.ink = readInk(this);
+    this.on = [
+      ["marker-seek", (event) => this.seek(event.detail.at)],
+      ["loop-play", (event) => this.loopOver(event.detail.start, event.detail.end)],
+      ["keydown", (event) => this.key(event)],
+    ];
+    for (const [name, fn] of this.on) document.addEventListener(name, fn);
+    this.fetchPeaks();
+    this.loadAudio();
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    for (const [name, fn] of this.on) document.removeEventListener(name, fn);
+    cancelAnimationFrame(this.frame);
+    if (this.resizer) this.resizer.disconnect();
+    if (this.transport) this.transport.close();
+  }
+
+  // --- data
+
+  /** The set's state, from <beemo-studio>: the markers are drawn from it. */
+  set state(state) {
+    this._state = state;
+    state.addEventListener("markers", () => this.readMarks());
+    this.readMarks();
+  }
+
+  get state() {
+    return this._state;
+  }
+
+  readMarks() {
+    this.marks = (this._state ? this._state.markers : []).map((marker) => ({
+      id: marker.id,
+      at: marker.at_ms / 1000,
+      kind: marker.kind,
+      name: marker.name,
+      failed: !!marker.failed,
+    }));
+    if (this.drag && !this.drag.moving) this.drag = null;
+    this.invalidate("marks");
+  }
+
+  fetchPeaks() {
+    for (const lane of this.lanes) {
+      fetch(lane.peaksUrl + "?buckets=" + BUCKETS)
+        .then((response) => {
+          if (!response.ok) throw new Error(response.status);
+          return response.json();
+        })
+        .then((body) => {
+          lane.peaks = flat(body.peaks);
+          lane.own = body.duration;
+          this.duration = Math.max(this.duration, body.duration + lane.shift);
+          this.invalidate("waves", "marks", "overview");
+        })
+        .catch(() => { this.status = "Could not draw a waveform; the audio still plays."; });
+    }
+  }
+
+  loadAudio() {
+    const urls = this.lanes.map((lane) => lane.audio + (this.isSet ? "?mono=1" : ""));
+    Transport.decode(urls, {
+      channels: this.isSet ? 1 : 2,
+      rate: this.isSet ? SET_RATE : LONE_RATE,
+      onprogress: (done, total) => { this.status = "Loading " + done + " of " + total + "…"; },
+    }).then((buffers) => {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      this.transport = new Transport(new Context());
+      this.transport.onended = () => { this.playing = false; this.paintHead(); };
+      this.transport.load(buffers, 1, this.lanes.map((lane) => ({ gain: lane.gain, muted: lane.muted, shift: lane.shift })));
+      this.duration = Math.max(this.duration, this.transport.duration());
+      this.loaded = true;
+      this.status = "";
+      this.dispatchEvent(new Event("playable"));
+    }).catch((failed) => { this.status = failed.message; });
+  }
+
+  // Peaks of just the part in view, when zoomed in, a moment after the view
+  // stops moving. An answer for a view since left is dropped.
+  sharpen() {
+    clearTimeout(this.detailTimer);
+    for (const lane of this.lanes) lane.detail = null;
+    if (!this.zoomed() || !this.width) return;
+    this.detailTimer = setTimeout(() => {
+      const ask = ++this.detailAsk;
+      const start = this.viewStart();
+      const end = start + this.viewSpan();
+      const buckets = Math.min(10000, Math.round(this.width * 2));
+      for (const lane of this.lanes) {
+        const from = Math.max(0, start - lane.shift);
+        const to = Math.min(lane.own, end - lane.shift);
+        if (!(to > from)) continue;
+        fetch(`${lane.peaksUrl}?buckets=${buckets}&start=${from}&end=${to}`)
+          .then((response) => (response.ok ? response.json() : null))
+          .then((body) => {
+            if (!body || ask !== this.detailAsk) return;
+            lane.detail = { start: from, end: to, peaks: flat(body.peaks) };
+            this.invalidate("waves");
+          })
+          .catch(() => {});
+      }
+    }, 150);
+  }
+
+  // --- the view
+
+  length() { return this.duration; }
+  viewSpan() {
+    const total = this.length();
+    return this.view.span > 0 ? Math.min(this.view.span, total) : total;
+  }
+  viewStart() {
+    return Math.max(0, Math.min(this.view.start, this.length() - this.viewSpan()));
+  }
+  zoomed() { return this.length() > 0 && this.viewSpan() < this.length(); }
+  xOf(t) { return ((t - this.viewStart()) / this.viewSpan()) * this.width; }
+  tOf(x) { return this.viewStart() + (x / this.width) * this.viewSpan(); }
+  position() { return this.transport ? this.transport.position() : 0; }
+
+  zoomBy(factor, anchor) {
+    const total = this.length();
+    if (!total) return;
+    const span = this.viewSpan();
+    const next = Math.max(MIN_SPAN, Math.min(total, span * factor));
+    const at = anchor === undefined ? this.position() : anchor;
+    const share = (at - this.viewStart()) / span;
+    this.view = { start: at - share * next, span: next >= total ? 0 : next };
+    this.view.start = this.viewStart();
+    this.moved();
+  }
+
+  moveTo(start) {
+    this.view = { start, span: this.view.span };
+    this.view.start = this.viewStart();
+    this.moved();
+  }
+
+  moved() {
+    this.sharpen();
+    this.invalidate("waves", "marks");
+  }
+
+  fit() {
+    if (this.span) {
+      const pad = ((this.span.end - this.span.start) * 30) / Math.max(1, this.width);
+      this.view = { start: this.span.start - pad, span: this.span.end - this.span.start + 2 * pad };
+      this.view.start = this.viewStart();
+    } else {
+      this.view = { start: 0, span: 0 };
+    }
+    this.moved();
+  }
+
+  // --- the transport
+
+  toggle() {
+    const transport = this.transport;
+    if (!transport) return;
+    if (transport.playing) {
+      transport.pause();
+      this.playing = false;
+      this.renderRoot.querySelector("canvas.clock").setAttribute("aria-label", "position " + clock(this.position()));
+    } else {
+      transport.play();
+      this.playing = true;
+      this.loop();
+    }
+  }
+
+  seek(t) {
+    if (!this.transport) return;
+    this.transport.seek(t);
+    this.follow(t);
+    this.paintHead();
+  }
+
+  setSpan(span) {
+    this.span = span;
+    if (this.transport) {
+      this.transport.setLoop(span || (this.looping ? { start: 0, end: this.length() } : null));
+    }
+    this.invalidate("marks");
+  }
+
+  toggleLoop() {
+    this.looping = !this.looping;
+    if (!this.looping) this.span = null;
+    this.setSpan(this.span);
+  }
+
+  loopOver(start, end) {
+    this.looping = true;
+    this.setSpan({ start, end });
+    this.seek(start);
+  }
+
+  // Keep the playhead in view while it plays: a page at a time, not a scroll.
+  follow(at) {
+    if (!this.zoomed()) return;
+    const start = this.viewStart();
+    if (at >= start + this.viewSpan() || at < start) this.moveTo(at);
+  }
+
+  // --- frames
+
+  // Ask for a paint of some layers: many asks in one frame are one paint.
+  invalidate(...layers) {
+    for (const layer of layers) this.dirty[layer] = true;
+    if (!this.frame) this.frame = requestAnimationFrame(() => this.paint());
+  }
+
+  loop() {
+    if (!this.frame) this.frame = requestAnimationFrame(() => this.paint());
+  }
+
+  paint() {
+    this.frame = 0;
+    const began = performance.now();
+    if (!this.width) this.measure();
+    if (this.dirty.waves) this.paintWaves();
+    if (this.dirty.marks) this.paintMarks();
+    if (this.dirty.overview) this.paintOverview();
+    this.dirty = { waves: false, marks: false, overview: false };
+    if (this.transport && this.transport.playing) {
+      this.follow(this.position());
+      if (this._state) this._state.cross(this.position() * 1000);
+    }
+    this.paintHead();
+    if (this.perf) this.measureCost(performance.now() - began);
+    if (this.transport && this.transport.playing) this.loop();
+  }
+
+  paintHead() {
+    const at = this.position();
+    const head = this.renderRoot.querySelector(".main .head");
+    if (head && this.length()) {
+      const x = this.xOf(at);
+      head.style.transform = `translateX(${x < 0 || x > this.width ? -99 : x}px)`;
+    }
+    const small = this.renderRoot.querySelector(".overview .head");
+    const box = this.renderRoot.querySelector(".overview .window");
+    if (small && this.length()) {
+      small.style.transform = `translateX(${(at / this.length()) * this.width}px)`;
+      // Moved and scaled, not resized: a width would be a layout every frame.
+      const share = this.viewSpan() / this.length();
+      box.style.transform = `translateX(${(this.viewStart() / this.length()) * this.width}px) scaleX(${share})`;
+    }
+    // The clock is drawn, not typed: new text in the page is a layout, and a
+    // layout of the whole page, lists and all, 60 times a second.
+    const text = clock(at);
+    if (text !== this.shown) {
+      this.shown = text;
+      const canvas = this.renderRoot.querySelector("canvas.clock");
+      if (canvas) {
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, 120, 28);
+        ctx.font = "22px 'JetBrains Mono', ui-monospace, monospace";
+        ctx.fillStyle = this.ink.clock;
+        ctx.textBaseline = "middle";
+        ctx.fillText(text, 0, 15);
+      }
+    }
+  }
+
+  measureCost(ms) {
+    const cost = this.cost;
+    cost.frames++;
+    cost.total += ms;
+    cost.worst = Math.max(cost.worst, ms);
+    if (cost.frames % 30 === 0) {
+      const out = this.renderRoot.querySelector(".perf");
+      if (out) out.textContent = `frame ${(cost.total / cost.frames).toFixed(2)} ms avg · ${cost.worst.toFixed(2)} ms worst`;
+    }
+  }
+
+  measure() {
+    const main = this.renderRoot.querySelector(".main");
+    if (!main) return;
+    this.width = main.clientWidth;
+    const ratio = window.devicePixelRatio || 1;
+    for (const canvas of this.renderRoot.querySelectorAll("canvas")) {
+      canvas.width = Math.round(canvas.clientWidth * ratio);
+      canvas.height = Math.round(canvas.clientHeight * ratio);
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    }
+  }
+
+  paintWaves() {
+    const total = this.length();
+    const canvases = this.renderRoot.querySelectorAll("canvas.lane");
+    this.lanes.forEach((lane, i) => {
+      const canvas = canvases[i];
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, this.width, LANE);
+      if (!lane.peaks || !total) return;
+      ctx.fillStyle = lane.muted ? this.ink.waveMuted : this.ink.wave;
+      const mid = LANE / 2;
+      const own = lane.own || total;
+      const coarse = lane.peaks;
+      const n = coarse.length / 2;
+      const detail = lane.detail;
+      const dn = detail ? detail.peaks.length / 2 : 0;
+      ctx.beginPath();
+      for (let x = 0; x < this.width; x++) {
+        const t = this.tOf(x) - lane.shift;
+        if (t < 0 || t >= own) continue;
+        let low;
+        let high;
+        if (detail && t >= detail.start && t < detail.end) {
+          const k = Math.min(dn - 1, Math.floor(((t - detail.start) / (detail.end - detail.start)) * dn)) * 2;
+          low = detail.peaks[k];
+          high = detail.peaks[k + 1];
+        } else {
+          const k = Math.min(n - 1, Math.floor((t / own) * n)) * 2;
+          low = coarse[k];
+          high = coarse[k + 1];
+        }
+        const top = mid - high * mid;
+        ctx.rect(x, top, 1, Math.max(1, mid - low * mid - top));
+      }
+      ctx.fill();
+    });
+    this.paintAxis();
+  }
+
+  paintAxis() {
+    const canvas = this.renderRoot.querySelector("canvas.axis");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, this.width, AXIS);
+    const total = this.length();
+    if (!total) return;
+    const span = this.viewSpan();
+    const step = STEPS.find((s) => (s / span) * this.width >= 70) || 600;
+    ctx.font = "10px 'JetBrains Mono', monospace";
+    ctx.fillStyle = this.ink.label;
+    ctx.strokeStyle = this.ink.grid;
+    const first = Math.ceil(this.viewStart() / step) * step;
+    for (let t = first; t <= this.viewStart() + span; t += step) {
+      const x = Math.round(this.xOf(t)) + 0.5;
+      ctx.fillRect(x, 0, 1, 6);
+      ctx.fillText(step < 1 ? clock(t) : clock(t).replace(/\.00$/, ""), x + 3, 12);
+    }
+  }
+
+  // The markers, their names on the axis and the selection: one canvas over
+  // the axis and every lane.
+  paintMarks() {
+    const canvas = this.renderRoot.querySelector("canvas.marks");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const height = canvas.clientHeight;
+    ctx.clearRect(0, 0, this.width, height);
+    if (!this.length()) return;
+    if (this.span) {
+      const a = this.xOf(this.span.start);
+      const b = this.xOf(this.span.end);
+      ctx.fillStyle = this.ink.span;
+      ctx.fillRect(a, AXIS, b - a, height - AXIS);
+      ctx.fillStyle = this.ink.spanEdge;
+      ctx.fillRect(Math.round(a), AXIS, 1, height - AXIS);
+      ctx.fillRect(Math.round(b), AXIS, 1, height - AXIS);
+    }
+    ctx.font = "10px 'JetBrains Mono', monospace";
+    const start = this.viewStart();
+    const end = start + this.viewSpan();
+    let room = -Infinity;
+    for (const mark of this.marks) {
+      const at = this.drag && this.drag.id === mark.id ? this.drag.at : mark.at;
+      if (at < start || at > end) continue;
+      const x = Math.round(this.xOf(at)) + 0.5;
+      const color = mark.failed ? this.ink.failed : this.ink[mark.kind] || this.ink.bar;
+      const strong = mark.kind === "section" || mark.kind === "phrase" || mark.kind === "cue";
+      ctx.globalAlpha = mark.kind === "beat" || mark.kind === "offbeat" ? 0.5 : 0.85;
+      ctx.fillStyle = color;
+      if (mark.kind === "offbeat") {
+        for (let y = AXIS; y < height; y += 6) ctx.fillRect(x - 0.5, y, 1, 3);
+      } else {
+        ctx.fillRect(x - 0.5, 22, strong ? 2 : 1, height - 22);
+      }
+      ctx.globalAlpha = 1;
+      if (x > room) {
+        ctx.fillText(mark.name || CODE[mark.kind] || "", x + 4, 33);
+        room = x + ctx.measureText(mark.name || "").width + 10;
+      }
+    }
+  }
+
+  paintOverview() {
+    const canvas = this.renderRoot.querySelector(".overview canvas");
+    const lane = this.lanes[0];
+    if (!canvas || !lane || !lane.peaks) return;
+    const ctx = canvas.getContext("2d");
+    const height = canvas.clientHeight;
+    ctx.clearRect(0, 0, this.width, height);
+    ctx.fillStyle = this.ink.waveFill;
+    const n = lane.peaks.length / 2;
+    const mid = height / 2;
+    ctx.beginPath();
+    for (let x = 0; x < this.width; x++) {
+      const k = Math.min(n - 1, Math.floor((x / this.width) * n)) * 2;
+      const top = mid - lane.peaks[k + 1] * mid;
+      ctx.rect(x, top, 1, Math.max(1, mid - lane.peaks[k] * mid - top));
+    }
+    ctx.fill();
+  }
+
+  // --- the pointer and the keys
+
+  pointerAt(event) {
+    const rect = this.renderRoot.querySelector(".main").getBoundingClientRect();
+    return event.clientX - rect.left;
+  }
+
+  near(x) {
+    const start = this.viewStart();
+    const end = start + this.viewSpan();
+    let best = null;
+    for (const mark of this.marks) {
+      if (mark.at < start || mark.at > end) continue;
+      const d = Math.abs(this.xOf(mark.at) - x);
+      if (d <= 5 && (!best || d < best.d)) best = { mark, d };
+    }
+    return best && best.mark;
+  }
+
+  down(event) {
+    if (event.button !== 0 || !this.length()) return;
+    const x = this.pointerAt(event);
+    this.from = { x, t: this.tOf(x) };
+    const grabbed = this.near(x);
+    if (grabbed) this.drag = { id: grabbed.id, at: grabbed.at, moving: true, moved: false };
+    const up = (e) => { window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); this.up(e); };
+    const move = (e) => this.move(e);
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", up);
+  }
+
+  move(event) {
+    const x = this.pointerAt(event);
+    if (this.drag && this.drag.moving) {
+      this.drag.at = Math.max(0, Math.min(this.length(), this.tOf(x)));
+      this.drag.moved = this.drag.moved || Math.abs(x - this.from.x) >= 4;
+      this.invalidate("marks");
+    } else if (this.from && Math.abs(x - this.from.x) >= 4) {
+      const t = this.tOf(x);
+      this.span = { start: Math.min(this.from.t, t), end: Math.max(this.from.t, t) };
+      this.invalidate("marks");
+    }
+  }
+
+  hover(event) {
+    if (this.from) return;
+    this.renderRoot.querySelector(".main").classList.toggle("grab", !!this.near(this.pointerAt(event)));
+  }
+
+  up(event) {
+    if (!this.from) return;
+    const x = this.pointerAt(event);
+    const to = Math.max(0, Math.min(this.length(), this.tOf(x)));
+    const still = Math.abs(x - this.from.x) < 4;
+    const drag = this.drag;
+    this.from = null;
+    if (drag && drag.moved) {
+      // The state moves it at once; the drag ends when it says so.
+      drag.moving = false;
+      if (this._state) this._state.editMarker(drag.id, { atMs: Math.round(to * 1000) });
+      return;
+    }
+    this.drag = null;
+    if (still) {
+      if (this.span && (to < this.span.start || to >= this.span.end)) this.setSpan(null);
+      this.seek(to);
+    } else if (this.span) {
+      this.looping = true;
+      this.setSpan(this.span);
+      this.seek(this.span.start);
+    }
+  }
+
+  wheel(event) {
+    const total = this.length();
+    if (!total) return;
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+      this.zoomBy(event.deltaY > 0 ? STEP : 1 / STEP, this.tOf(this.pointerAt(event)));
+    } else if (this.zoomed() && (Math.abs(event.deltaX) > Math.abs(event.deltaY) || event.shiftKey)) {
+      event.preventDefault();
+      const delta = event.deltaX || event.deltaY;
+      this.moveTo(this.viewStart() + (delta / this.width) * this.viewSpan());
+    }
+  }
+
+  overviewDown(event) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const go = (e) => {
+      const t = ((e.clientX - rect.left) / rect.width) * this.length();
+      this.moveTo(t - this.viewSpan() / 2);
+    };
+    go(event);
+    const up = () => { window.removeEventListener("mousemove", go); window.removeEventListener("mouseup", up); };
+    window.addEventListener("mousemove", go);
+    window.addEventListener("mouseup", up);
+  }
+
+  key(event) {
+    if (typing(event.target) || event.altKey || event.ctrlKey) return;
+    const k = event.key.toLowerCase();
+    if (event.key === " ") {
+      event.preventDefault();
+      this.toggle();
+    } else if (event.key === "Enter" && !event.target.closest("button, a")) {
+      event.preventDefault();
+      this.seek(this.span ? this.span.start : 0);
+    } else if (event.metaKey && event.key === "ArrowRight") {
+      event.preventDefault();
+      this.zoomBy(1 / STEP);
+    } else if (event.metaKey && event.key === "ArrowLeft") {
+      event.preventDefault();
+      this.zoomBy(STEP);
+    } else if (event.metaKey) {
+      return;
+    } else if (k === "+" || k === "=") {
+      this.zoomBy(1 / STEP);
+    } else if (k === "-") {
+      this.zoomBy(STEP);
+    } else if (k === "0") {
+      this.fit();
+    } else if (KEYS[k] && !event.shiftKey && this._state) {
+      event.preventDefault();
+      this._state.addMarkers([{ kind: KEYS[k], atMs: Math.round(this.position() * 1000) }]);
+    }
+  }
+
+  // --- Lit
+
+  firstUpdated() {
+    this.resizer = new ResizeObserver(() => {
+      this.measure();
+      this.invalidate("waves", "marks", "overview");
+    });
+    this.resizer.observe(this.renderRoot.querySelector(".main"));
+  }
+
+  updated(changed) {
+    if (changed.has("names")) {
+      this.measure();
+      this.invalidate("waves", "marks", "overview");
+    }
+  }
+
+  render() {
+    const height = AXIS + LANE * this.names.length;
+    return html`
+      <div class="bar">
+        <button class="play" ?disabled=${!this.loaded} @click=${() => this.toggle()}>${this.playing ? "pause" : "play"}</button>
+        <button aria-pressed=${String(this.looping)} @click=${() => this.toggleLoop()}>loop</button>
+        <canvas class="clock" role="timer" aria-label="position"></canvas>
+        <span class="grow"></span>
+        <span class="status" role="status">${this.status}</span>
+        ${this.perf ? html`<span class="perf"></span>` : ""}
+        <button aria-label="zoom out" @click=${() => this.zoomBy(STEP)}>−</button>
+        <button aria-label="zoom in" @click=${() => this.zoomBy(1 / STEP)}>+</button>
+        <button @click=${() => this.fit()}>fit</button>
+      </div>
+      <div class="overview" @mousedown=${(e) => this.overviewDown(e)}>
+        <canvas aria-label="the whole tune: click or drag to move the view"></canvas>
+        <div class="window"></div>
+        <div class="head"></div>
+      </div>
+      <div class="body">
+        <div class="sides">
+          <div class="view">view</div>
+          ${this.names.map((one) => html`<div class="side ${one.muted ? "muted" : ""}" title=${one.name}>${one.name}</div>`)}
+        </div>
+        <div class="main" id="studio-lanes" style="height:${height}px"
+             @mousedown=${(e) => this.down(e)} @mousemove=${(e) => this.hover(e)} @wheel=${(e) => this.wheel(e)}>
+          <canvas class="axis" aria-hidden="true"></canvas>
+          ${this.names.map(() => html`<canvas class="lane" aria-hidden="true"></canvas>`)}
+          <canvas class="marks" aria-hidden="true"></canvas>
+          <div class="head"></div>
+        </div>
+      </div>
+    `;
+  }
+}
+
+// [[min, max], ...] as one flat Float32Array: min, max, min, max...
+function flat(pairs) {
+  const out = new Float32Array(pairs.length * 2);
+  pairs.forEach((pair, i) => { out[2 * i] = pair[0]; out[2 * i + 1] = pair[1]; });
+  return out;
+}
+
+customElements.define("beemo-player", BeemoPlayer);

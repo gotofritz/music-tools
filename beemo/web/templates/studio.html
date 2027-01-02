@@ -8,7 +8,11 @@
 {% block title %}studio — {{ exercise.name }}{% endblock %}
 {% block scripts %}
     <script src="/static/transport.js" defer></script>
+    {%- if lit %}
+    <script type="module" src="/static/beemo/studio.js"></script>
+    {%- else %}
     <script src="/static/mixer.js" defer></script>
+    {%- endif %}
     <script src="/static/drill_editor.js" defer></script>
     <script src="/static/markers.js" defer></script>
     <script src="/static/drills.js" defer></script>
@@ -16,7 +20,7 @@
 {% endblock %}
 {% block main %}
 <h1>{{ exercise.name }}{% if group.label %} <span class="muted">{{ group.label }}</span>{% endif %}</h1>
-{% include "_player.html" %}
+{% if lit %}{% include "_studio_lit.html" %}{% else %}{% include "_player.html" %}{% endif %}
 {% include "_drill_render.html" %}
 <div class="studio-work">
   <fieldset class="studio-list">
