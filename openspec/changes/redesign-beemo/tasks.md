@@ -2,15 +2,15 @@
 
 ## 1. Tokens, fonts and the speed tests
 
-- [ ] 1.1 Vendor Chakra Petch and JetBrains Mono as woff2 with their OFL licences in `static/vendor/fonts/`, and Lit 3.3.3 (`lit-core.min.js` and licence) in `static/vendor/lit/`; verify the files and licences are there and the sha256 of Lit is recorded in its folder's README
-- [ ] 1.2 Tests first (`@openspec design-language#...`): every page loads `tokens.css`; only `tokens.css` writes a colour in full; each text and ground pair passes 4.5:1; no page refers to another host. Then write `static/beemo/tokens.css` from the design board; verify the tests pass
-- [ ] 1.3 Add `pytest-playwright` as a dev dependency and a `make e2e` target (own target, below the includes, with `## ` help), with a fixture that serves the app over a generated set of four four-minute tracks and 500 markers; verify `make e2e` runs one smoke test, and CI's browser job runs it
-- [ ] 1.4 Write the *Smooth playback* tests (`@openspec studio#smooth-playback#...`) against `?ui=lit` and mark them expected to fail on the old player; verify they print layout, script and frame numbers and fail for the old player for the reason expected
+- [x] 1.1 Vendor Chakra Petch and JetBrains Mono as woff2 with their OFL licences in `static/vendor/fonts/`, and Lit 3.3.3 (`lit-core.min.js` and licence) in `static/vendor/lit/`; verify the files and licences are there and the sha256 of Lit is recorded in its folder's README
+- [x] 1.2 Tests first (`@openspec design-language#...`): every page loads `tokens.css`; each text and ground pair passes 4.5:1; fonts are served with their licences; no page refers to another host. Then write `static/beemo/tokens.css` from the design board; verify the tests pass
+- [x] 1.3 Add `pytest-playwright` as a dev dependency and a `make e2e` target (own target, below the includes, with `## ` help), with a fixture that serves the app over a generated set of four four-minute tracks and 500 markers; verify `make e2e` runs one smoke test, and CI's browser job runs it
+- [x] 1.4 Write the *Smooth playback* tests (`@openspec studio#smooth-playback#...`) against `?ui=lit` and mark them expected to fail on the old player; verify they print layout, script and frame numbers and fail for the old player for the reason expected
 
 ## 2. The header, today and the catalogue
 
 - [ ] 2.1 Tests first for *The header* scenarios; then restyle `base.html` and the header on the tokens; verify the tests pass and the undo buttons still work by hand
-- [ ] 2.2 Rewrite `app.css` on the tokens for today and the catalogue to the mockups, at desktop and phone width; verify `make test` passes and check both pages by eye at 1440 and 390 px wide
+- [ ] 2.2 Test first for *No stray colours* (only `tokens.css` writes a colour in full); then rewrite `app.css` on the tokens for today and the catalogue to the mockups, at desktop and phone width; verify `make test` passes and check both pages by eye at 1440 and 390 px wide
 - [ ] 2.3 Tests first for the *Readout* scenario of the running card; then add the readout (server-drawn elapsed time, speed, BPM) and a few lines of `app.js` that count the time on; verify the test passes and the time counts by hand
 - [ ] 2.4 Tests first for *Counts and path*; then add the counts to the column headings and the path above them, redrawn out of band with the columns; verify the tests pass
 - [ ] 2.5 `docs/user-guide.md`: new screenshots and wording for today and the catalogue; verify every screenshot in the guide is current
