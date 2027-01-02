@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from beemo.domain import undo
-from beemo.web.deps import Conn, Now, is_htmx, render
+from beemo.web.deps import Conn, Now, is_htmx, render, wants_data
 
 router = APIRouter()
 
@@ -55,7 +55,13 @@ def redo_step(
 
 
 def _reload(request: Request) -> Response:
-    """The whole page again: HTMX refreshes it, a plain form goes back to it."""
+    """The whole page again: HTMX refreshes it, a plain form goes back to it.
+
+    The studio asks for data and fetches its state again itself, so the audio,
+    the playhead and the view stay: it gets no content and no reload.
+    """
+    if wants_data(request):
+        return Response(status_code=204)
     if is_htmx(request):
         return Response(headers={"HX-Refresh": "true"})
     back = urlsplit(request.headers.get("Referer", "/"))

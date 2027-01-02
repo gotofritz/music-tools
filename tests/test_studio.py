@@ -693,3 +693,17 @@ def test_studio_write_refused_asked_for_data_says_why_in_data(client, stems, two
 
     assert answer.status_code == 400
     assert answer.json()["detail"]
+
+
+# scenario (tag as @openspec on archive): undo#undo-in-the-studio
+def test_undo_asked_for_data_answers_no_content_and_no_reload(client, stems, marked):
+    before = client.get(f"/studio/{stems}/state").json()
+    send(client, "post", f"/studio/{stems}/loops/delete", {"id": [marked["loop"].id]}, **JSON)
+
+    undone = client.post("/undo", headers=JSON, follow_redirects=False)
+    assert (undone.status_code, undone.headers.get("HX-Refresh")) == (204, None)
+    assert client.get(f"/studio/{stems}/state").json() == before
+
+    redone = client.post("/redo", headers=JSON, follow_redirects=False)
+    assert (redone.status_code, redone.headers.get("HX-Refresh")) == (204, None)
+    assert client.get(f"/studio/{stems}/state").json() != before

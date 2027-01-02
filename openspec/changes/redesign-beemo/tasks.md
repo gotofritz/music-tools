@@ -19,7 +19,7 @@
 
 - [x] 3.1 Tests first for *Answered in data* (`@openspec studio#answered-in-data`): `GET /studio/{group}/state` answers the set's markers with their names, its loops with names and times, and its drills; then write it through `views`; verify the tests pass
 - [x] 3.2 Tests first: every studio write (markers add, patch, nudge, delete, clear; loops make, merge, delete; drills make, rename, save, delete; console run) answers the same state with `Accept: application/json`, and its HTML as before without it, and stays one undo step; then add it; verify the tests and `test_undo.py` pass
-- [ ] 3.3 `static/beemo/state.js`: the shared state, its events (including `passed` when the playhead crosses a marker), writes sent one at a time, changes applied first and put back on a refusal; verify with browser tests for *Changes shown before the answer* and *Undo in the studio*
+- [x] 3.3 `static/beemo/state.js`: the shared state, its events (including `passed` when the playhead crosses a marker), writes sent one at a time, changes applied first and put back on a refusal; verify with browser tests for *Changes shown before the answer* and *Undo in the studio*
 
 ## 4. The studio's player
 
