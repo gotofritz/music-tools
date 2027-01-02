@@ -35,8 +35,7 @@ together, and keeps it fast.
   in place of checkboxes.
 - The Architecture section's "No Node and no JavaScript framework" becomes "No Node and no build
   step: Lit, vendored, for the studio's components".
-- Order of work: this change starts after the rename to beemo (PR #146) is merged. See
-  design.md.
+- Order of work: the look first, then the studio one piece a PR. See design.md.
 
 ## Capabilities
 

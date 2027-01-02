@@ -1,8 +1,5 @@
 # Tasks
 
-Start from the renamed tree once PR #146 is merged (design.md, decision 7). Group 1 may start
-before that, and merges the renamed `main` before group 2.
-
 ## 1. Tokens, fonts and the speed tests
 
 - [ ] 1.1 Vendor Chakra Petch and JetBrains Mono as woff2 with their OFL licences in `static/vendor/fonts/`, and Lit 3.3.3 (`lit-core.min.js` and licence) in `static/vendor/lit/`; verify the files and licences are there and the sha256 of Lit is recorded in its folder's README

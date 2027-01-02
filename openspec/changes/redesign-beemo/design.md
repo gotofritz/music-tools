@@ -17,8 +17,8 @@
   a second of script, no layout and no late frames.
 - The mockups are on the design canvas "beemo redesign: today, catalogue, studio": a design
   language board and the three screens.
-- The rename (PR #146, not yet accepted) moves `music_tools/` to `beemo/` and renames the
-  settings. It changes no markup beyond the tab titles.
+- The rename to beemo (#146) has merged: the package is `beemo/` and the repository
+  `gotofritz/beemo`. Paths here (`web/static/`, `web/templates/`) are under `beemo/`.
 
 ## Goals / Non-Goals
 
@@ -123,23 +123,17 @@ writes a colour out in full, and that each text and ground pair passes 4.5:1. Th
 woff2 files in `static/vendor/fonts/`, with their OFL licences, loaded by `@font-face` in
 `tokens.css`.
 
-### 7. Order of work, and the rename
+### 7. Order of work
 
-The rename (PR #146) moves every file under `music_tools/` to `beemo/`. This change rewrites much
-of `web/static/` and `web/templates/`. Git follows renames through a merge, but new files
-created under the old path on one branch do not move on the other. So:
+The rename (#146) has merged, so every piece starts from the renamed tree.
 
-1. Merge the rename first. This change's implementation starts from the renamed tree. If the
-   rename is still waiting when this change is accepted, group 1 (tokens, fonts, tests) can start,
-   because it only adds files under `web/static/`. It then merges the renamed `main` before
-   group 2.
-2. Tokens, fonts and the header, then today and the catalogue. These are small and low-risk, and
+1. Tokens, fonts and the header, then today and the catalogue. These are small and low-risk, and
    they set the look before the studio work.
-3. The studio, one piece a PR, each behind `?ui=lit` until the last one lands: the player
+2. The studio, one piece a PR, each behind `?ui=lit` until the last one lands: the player
    (waves, markers, playhead, overview), then its controls and readout, then the mixer strip,
    then the markers list. Then `?ui=lit` becomes the default, and `mixer.js` and `markers.js`
    are deleted.
-4. Loops, drills and the console restyled.
+3. Loops, drills and the console restyled.
 
 ## Risks / Trade-offs
 
